@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GestureEngine } from './gesture';
 import { centredZone } from './playZone';
 import { syntheticHand } from './synthetic';
-import { DEFAULT_THROW, land, scoreAt, ThrowEstimator, ThrowOutcome, ThrowShot, wobble } from './throwModel';
+import { accuracyAt, DEFAULT_THROW, land, scoreAt, ThrowEstimator, ThrowOutcome, ThrowShot, turnResult, wobble } from './throwModel';
 import { HandFrame } from './types';
 
 const ASPECT = 4 / 3;
@@ -213,5 +213,22 @@ describe('dartboard scoring', () => {
   it('the segment next to 20, clockwise, is 1', () => {
     const a = (18 * Math.PI) / 180;
     expect(scoreAt({ x: 60 * Math.sin(a), y: -60 * Math.cos(a) }).label).toBe('1');
+  });
+});
+
+describe('bullseye accuracy', () => {
+  it('is 100% in the bull, falls to 0 at the edge, 0 off the board', () => {
+    expect(accuracyAt({ x: 0, y: 0 })).toMatchObject({ accuracy: 100, word: 'Bullseye!' });
+    expect(accuracyAt({ x: 0, y: -12 }).tier).toBe('excellent');
+    expect(accuracyAt({ x: 0, y: -103 }).accuracy).toBe(41);
+    expect(accuracyAt({ x: 0, y: -169 }).accuracy).toBe(1);
+    expect(accuracyAt({ x: 0, y: -171 })).toMatchObject({ accuracy: 0, tier: 'miss' });
+  });
+
+  it('gives 0-3 stars from the average, and a star for any hit', () => {
+    expect(turnResult([100, 81, 0])).toEqual({ accuracy: 60, stars: 2 });
+    expect(turnResult([90, 80])).toEqual({ accuracy: 85, stars: 3 });
+    expect(turnResult([10, 0, 0])).toEqual({ accuracy: 3, stars: 1 });
+    expect(turnResult([0, 0])).toEqual({ accuracy: 0, stars: 0 });
   });
 });

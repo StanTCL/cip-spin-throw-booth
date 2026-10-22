@@ -177,7 +177,7 @@ export function drawBoardOverlay(canvas: HTMLCanvasElement, v: BoardView): void 
       ctx.textBaseline = 'bottom';
       ctx.lineWidth = 5;
       ctx.strokeStyle = 'rgba(2,6,23,0.85)';
-      const text = d.points ? `${d.label}  +${d.points}` : 'MISS';
+      const text = d.points ? `${d.label}  ${d.points}%` : 'Missed';
       const ty = p.y - (v.flatDarts ? 26 : 52 * mm + 20);
       ctx.strokeText(text, p.x, ty);
       ctx.fillStyle = d.points ? '#fde047' : '#94a3b8';

@@ -334,3 +334,37 @@ export function scoreAt(p: Pt): Score {
   if (r >= 162) return { points: 2 * n, label: `D${n}` };
   return { points: n, label: String(n) };
 }
+
+/**
+ * Bullseye accuracy (what players see, chosen by Stan on 22 Oct: "26 points" means little to
+ * people who don't play darts). Aim for the centre: 100% in the bull, falling evenly to 0% at
+ * the board's edge; off the board is 0%.
+ */
+export interface DartResult {
+  accuracy: number; // 0-100
+  /** Plain words for the hit. */
+  word: string;
+  tier: 'bull' | 'excellent' | 'close' | 'good' | 'board' | 'miss';
+}
+
+const BULL_R = 6.35;
+const EDGE_R = 170;
+
+export function accuracyAt(p: Pt): DartResult {
+  const r = Math.hypot(p.x, p.y);
+  if (r <= BULL_R) return { accuracy: 100, word: 'Bullseye!', tier: 'bull' };
+  if (r > EDGE_R) return { accuracy: 0, word: 'Missed the board', tier: 'miss' };
+  const accuracy = Math.max(1, Math.round(100 * (1 - (r - BULL_R) / (EDGE_R - BULL_R))));
+  if (accuracy >= 85) return { accuracy, word: 'Excellent', tier: 'excellent' };
+  if (accuracy >= 65) return { accuracy, word: 'Close', tier: 'close' };
+  if (accuracy >= 35) return { accuracy, word: 'Good', tier: 'good' };
+  return { accuracy, word: 'On the board', tier: 'board' };
+}
+
+/** The turn's result: average accuracy and 0-3 stars (any hit earns at least one). */
+export function turnResult(accuracies: number[]): { accuracy: number; stars: number } {
+  if (!accuracies.length) return { accuracy: 0, stars: 0 };
+  const accuracy = Math.round(accuracies.reduce((a, b) => a + b, 0) / accuracies.length);
+  const stars = accuracy >= 75 ? 3 : accuracy >= 45 ? 2 : accuracies.some((a) => a > 0) ? 1 : 0;
+  return { accuracy, stars };
+}

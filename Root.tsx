@@ -58,7 +58,7 @@ const Root: React.FC = () => {
           eyebrow="Common ICT Programme"
           title="Spin & Throw"
           body={`Answer ${plural(config.questionsPerPlayer, 'question')} to earn darts, then throw them with your hand.`}
-          hint="Press OK to start"
+          hint="Press to start"
           builtIn="Phase 9"
           onContinue={start}
         />
@@ -89,7 +89,7 @@ const Root: React.FC = () => {
         <StagePlaceholder
           eyebrow="Your reward"
           title="IT career card"
-          body={`Dart score: ${session.dartScore} · Quiz: ${session.correct} / ${session.questionIds.length}`}
+          body={`Dart accuracy: ${session.dartScore}% · Quiz: ${session.correct} / ${session.questionIds.length}`}
           hint="Continue"
           builtIn="Phase 7"
           onContinue={next}

@@ -29,9 +29,11 @@ The wheel tells the game two things only: each answer (right or wrong), and when
 - **Steadiness:** the circle around your aim shows how far the dart may scatter. It grows when your hand wobbles before the throw.
 - **Hand lost mid-throw** (fast hands blur on camera) still counts as a throw. Lost while still, the dart comes back.
 
-**Your darts:** each player throws exactly the darts they earned in Part 1: one per correct answer, minimum 1. The darts left show at the top right of the board. Gentle let-gos that return the dart don't use one. When the last dart has landed, the total shows and the game moves on after 10 seconds (or on OK). Mid-turn, OK has to be pressed twice to end the turn early, so a stray press doesn't end someone's game. To change how many darts players can earn, change **Wheel questions per player** in the staff menu (e.g. 5 on a slow open-house day, 3 on a busy one).
+**Your darts:** each player throws exactly the darts they earned in Part 1: one per correct answer, minimum 1. The darts left show at the top right of the board. Gentle let-gos that return the dart don't use one.
 
-**Sounds:** a tick when a dart is picked up, a whoosh as it flies, a thud as it lands (duller for a miss), a chime that grows with the score (single, double, treble, 25, bull), a soft blip when a dart comes back, and a fanfare at the end of the turn. They are made in code like the wheel's sounds, so they work offline. Turn them off with **Dart sounds** in the staff menu.
+**Result: bullseye accuracy.** Players aim for the centre. Each dart scores by how close it lands to the bullseye: 100% in the bullseye, falling to 0% at the board's edge (off the board is 0%), with a plain word (Bullseye!, Excellent, Close, Good, On the board, Missed the board). When the last dart has landed, "All darts thrown!" shows the average accuracy, 0–3 stars (3 stars from 75%, 2 from 45%, 1 for any hit) and each dart, then moves on after 10 seconds or on [ENTER]. Mid-turn, [ENTER] has to be pressed twice to end the turn early, so a stray press doesn't end someone's game. To change how many darts players can earn, change **Wheel questions per player** in the staff menu (e.g. 5 on a slow open-house day, 3 on a busy one).
+
+**Sounds:** a tick when a dart is picked up, a whoosh as it flies, a thud as it lands (duller for a miss), a chime that grows the closer the dart lands to the bullseye, a soft blip when a dart comes back, and a fanfare at the end of the turn. They are made in code like the wheel's sounds, so they work offline. Turn them off with **Dart sounds** in the staff menu.
 
 The settings come from Stan's recordings: normal throws reach about 2–5, very fast ones more. A throw needs at least 1.5; the sweet spot is 2.6–3.8. A backwards flick usually flies high or misses. Turns (the darts earned in Part 1), the 3D board and the final scoring come in Phase 4.
 
@@ -105,6 +107,8 @@ To throw away what Chrome has saved and start again from these files, use **Relo
 ## What changed in your wheel's code
 
 Unchanged: `Wheel.tsx`, `ResultOverlay.tsx`, `MediaPlayer.tsx`, `Background.tsx`. The only differences elsewhere:
+
+- **Spin button icon (asked for on 22 Oct):** while the wheel spins, the button showed an anticlockwise arrow turning clockwise, the same way as the wheel. It now shows the clockwise arrow (`RotateCw` instead of `RotateCcw` in `App.tsx`), so arrow, animation and wheel all agree.
 
 - **Joining the flow (`App.tsx`):** two optional hooks, `onAnswered` and `onResultClosed`, so the game knows each answer and when the result screen closes. Nothing else in the wheel's behaviour depends on them.
 - **Offline media (`App.tsx`, `QuestionModal.tsx`):** image, logo, video and song addresses pass through `lib/media.ts`, which uses the downloaded copy when there is one. Downloaded question images also show when Chrome reports being offline.

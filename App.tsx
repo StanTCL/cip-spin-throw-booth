@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Settings, RotateCcw, ChevronRight, Move, Maximize, Minimize, Moon, Sun, Ghost, Eye, EyeOff, Plus, Minus } from 'lucide-react';
+import { Settings, RotateCw, ChevronRight, Move, Maximize, Minimize, Moon, Sun, Ghost, Eye, EyeOff, Plus, Minus } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { GameContent, GameState } from './types';
 import { INITIAL_CONTENT, STORAGE_KEY, DEFAULT_LOGO_URL } from './constants';
@@ -508,7 +508,7 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
               <ChevronRight className={`w-12 h-12 md:w-16 md:h-16 transition-transform ${gameState.isSpinning ? 'scale-0 opacity-0' : 'group-hover/btn:translate-x-3'} text-white`} />
               <span className="text-xl md:text-3xl font-black tracking-tighter uppercase italic drop-shadow-lg text-white">Spin</span>
             </div>
-            {gameState.isSpinning && <div className="absolute inset-0 bg-black/40 flex items-center justify-center animate-in fade-in"><RotateCcw className="w-14 h-14 md:w-20 md:h-20 animate-spin text-white" /></div>}
+            {gameState.isSpinning && <div className="absolute inset-0 bg-black/40 flex items-center justify-center animate-in fade-in"><RotateCw className="w-14 h-14 md:w-20 md:h-20 animate-spin text-white" /></div>}
           </button>
           <div className={`hidden sm:block text-xs font-bold uppercase tracking-[0.3em] text-center max-w-[250px] ${isLight ? 'bg-black/5 border-black/5 text-slate-600' : isTransparent ? 'bg-white/5 border-white/10 text-white/60' : 'bg-slate-900/40 border-white/5 text-slate-500'} p-3 rounded-full backdrop-blur-sm border`}>
             Press <span className="text-red-500">[ENTER]</span>

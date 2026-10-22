@@ -5,7 +5,7 @@
  *   pickup   a small "tick" when a dart is picked up
  *   whoosh   swept air noise while the dart flies
  *   thud     the dart hitting the board (a duller knock when it misses)
- *   score    a chime that grows with the hit: single, double, treble, 25, bull
+ *   score    a chime that grows the closer the dart is to the bullseye
  *   returned a soft falling blip when a gentle let-go returns the dart
  *   turnEnd  a short fanfare when the last dart has landed
  *
@@ -123,23 +123,23 @@ export const sfx = {
     hiss(c, t + 0.005, 0.08, 0.12, 'bandpass', 900, 400, 3);
   },
 
-  /** A chime that grows with the hit. `label` is the score label (e.g. "T20", "D5", "7", "25", "BULL", "MISS"). */
-  score(label: string): void {
+  /** A chime that grows with how close the dart is to the bullseye. */
+  score(tier: 'bull' | 'excellent' | 'close' | 'good' | 'board' | 'miss'): void {
     const c = ac();
     if (!c) return;
     const t = c.currentTime + 0.05;
     const notes = (freqs: number[], step: number, last: number, vol = 0.1, type: OscillatorType = 'triangle') =>
       freqs.forEach((f, i) => tone(c, f, t + i * step, i === freqs.length - 1 ? last : step * 1.6, vol, type));
-    if (label === 'MISS') {
+    if (tier === 'miss') {
       tone(c, 150, t, 0.4, 0.07, 'sawtooth', 75);
-    } else if (label === 'BULL') {
+    } else if (tier === 'bull') {
       notes([523.25, 659.25, 783.99, 1046.5], 0.09, 0.6, 0.12);
       tone(c, 1568, t + 0.36, 0.5, 0.04, 'sine');
-    } else if (label === '25') {
+    } else if (tier === 'excellent') {
       notes([659.25, 783.99, 1046.5], 0.08, 0.45);
-    } else if (label.startsWith('T')) {
+    } else if (tier === 'close') {
       notes([523.25, 659.25, 783.99], 0.07, 0.4);
-    } else if (label.startsWith('D')) {
+    } else if (tier === 'good') {
       notes([523.25, 783.99], 0.08, 0.35);
     } else {
       tone(c, 659.25, t, 0.16, 0.06, 'triangle');

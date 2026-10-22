@@ -122,7 +122,7 @@ const DartsEarned: React.FC<DartsEarnedProps> = ({ darts, marks, autoContinueSec
             className="flex items-center gap-4 px-10 py-5 bg-red-600 hover:bg-red-500 rounded-2xl text-xl font-black uppercase italic tracking-tighter shadow-xl shadow-red-600/30 transition-all active:scale-95"
           >
             Let's throw <ArrowRight className="w-6 h-6" />
-            <span className="opacity-50 text-xs font-bold not-italic">OK</span>
+            <span className="opacity-50 text-xs font-bold not-italic">[ENTER]</span>
           </button>
           {autoContinueSeconds > 0 && (
             <div className="w-56 h-1.5 rounded-full overflow-hidden bg-white/10">

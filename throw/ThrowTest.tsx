@@ -5,7 +5,8 @@ import { lab, useLab } from './lab';
 import { handRecorder, recorderInfo } from './recording';
 import { useHandStream, StreamFrame } from './useHandStream';
 import { drawBoardOverlay, drawPreview, drawRatioGraph, Flight, HistoryPoint, Stuck } from './draw';
-import { land, LiveThrow, PowerVerdict, scoreAt, ThrowEstimator, ThrowParams } from './throwModel';
+import { accuracyAt, DartResult, land, LiveThrow, PowerVerdict, ThrowEstimator, ThrowParams, turnResult } from './throwModel';
+import { Star } from 'lucide-react';
 import Dartboard from './Dartboard';
 import DartIcon from './DartIcon';
 import { sfx } from './sfx';
@@ -40,7 +41,7 @@ interface Props {
 }
 
 interface Turn {
-  scores: { label: string; points: number }[];
+  scores: DartResult[];
   thrown: number;
   finished: boolean;
 }
@@ -57,7 +58,7 @@ interface LastThrow {
   power: number;
   verdict: PowerVerdict;
   label: string;
-  points: number;
+  accuracy: number;
   vx: number;
   vy: number;
   flick: number;
@@ -96,7 +97,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
   practiceRef.current = practice;
   const dartsRef = useRef(dartsEarned);
   dartsRef.current = dartsEarned;
-  const turnRef = useRef({ thrown: 0, landed: 0, total: 0, finished: false });
+  const turnRef = useRef({ thrown: 0, landed: 0, total: 0, finished: false, accuracies: [] as number[] });
   const [turn, setTurn] = useState<Turn>({ scores: [], thrown: 0, finished: false });
   const confirmUntil = useRef(0);
   const engineRef = useRef<GestureEngine>(new GestureEngine(params));
@@ -146,7 +147,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
     darts3d.current?.clear();
     setCounts({ throws: 0, returned: 0, best: 0 });
     setLast(null);
-    turnRef.current = { thrown: 0, landed: 0, total: 0, finished: false };
+    turnRef.current = { thrown: 0, landed: 0, total: 0, finished: false, accuracies: [] };
     setTurn({ scores: [], thrown: 0, finished: false });
   }, [replay?.run, labPractice]);
 
@@ -215,19 +216,20 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
         setTurn((t) => ({ ...t, thrown: tr.thrown }));
         sfx.whoosh(FLIGHT_MS);
         const l = land(outcome, tp);
-        const score = scoreAt(l.at);
+        const hit = accuracyAt(l.at);
         flightsRef.current.push({ from: outcome.from, to: l.at, t0: now, dur: FLIGHT_MS, verdict: l.verdict });
         darts3d.current?.throwDart(outcome.from, l.at, now, FLIGHT_MS);
         lockUntilRef.current = now + FLIGHT_MS + LOCK_MS;
         window.setTimeout(() => {
-          stuckRef.current.push({ at: l.at, label: score.label, points: score.points, verdict: l.verdict, t: performance.now() });
+          stuckRef.current.push({ at: l.at, label: hit.word, points: hit.accuracy, verdict: l.verdict, t: performance.now() });
           if (stuckRef.current.length > MAX_STUCK) stuckRef.current.shift();
-          sfx.thud(score.points === 0);
-          sfx.score(score.label);
+          sfx.thud(hit.tier === 'miss');
+          sfx.score(hit.tier);
           const t = turnRef.current;
           t.landed++;
-          t.total += score.points;
-          setTurn((x) => ({ ...x, scores: [...x.scores, { label: score.label, points: score.points }] }));
+          t.accuracies.push(hit.accuracy);
+          t.total = turnResult(t.accuracies).accuracy;
+          setTurn((x) => ({ ...x, scores: [...x.scores, hit] }));
           // Last earned dart has landed: the turn is over (after a moment to see it).
           if (!practiceRef.current && t.landed >= dartsRef.current) {
             window.setTimeout(() => {
@@ -237,8 +239,8 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
             }, 900);
           }
         }, FLIGHT_MS);
-        setLast({ power: outcome.power, verdict: l.verdict, label: score.label, points: score.points, vx: outcome.vx, vy: outcome.vy, flick: outcome.flick });
-        setCounts((c) => ({ ...c, throws: c.throws + 1, best: Math.max(c.best, score.points) }));
+        setLast({ power: outcome.power, verdict: l.verdict, label: hit.word, accuracy: hit.accuracy, vx: outcome.vx, vy: outcome.vy, flick: outcome.flick });
+        setCounts((c) => ({ ...c, throws: c.throws + 1, best: Math.max(c.best, hit.accuracy) }));
       } else {
         setCounts((c) => ({ ...c, returned: c.returned + 1 }));
         sfx.returned();
@@ -295,7 +297,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
           onContinue(turnRef.current.total);
         } else {
           confirmUntil.current = performance.now() + 3000;
-          flashRef.current('Press OK again to end your turn now.');
+          flashRef.current('Press [ENTER] again to end your turn now.');
         }
       } else if (e.key === 't' || e.key === 'T') {
         lab.toggleTuning();
@@ -317,6 +319,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
   const fps = stats?.trackFps ?? 0;
   const fpsTone = fps >= TARGET_FPS ? 'text-emerald-400' : fps >= 15 ? 'text-amber-400' : 'text-red-400';
   const allThrown = !practice && turn.thrown >= dartsEarned;
+  const result = turnResult(turn.scores.map((x) => x.accuracy));
   const phase = allThrown ? { label: 'All darts thrown', tone: 'bg-white/10 text-slate-300' } : PHASE_TEXT[readout.phase];
   const verdictText: Record<PowerVerdict, string> = { soft: 'too soft', good: 'on target', hard: 'too hard' };
   const loading = !replay && !info && !modelError && !cameraError;
@@ -384,18 +387,26 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
             {turn.finished && (
               <div className="absolute inset-0 flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px]">
                 <div className="flex flex-col items-center gap-4 rounded-3xl border border-white/10 bg-slate-900/90 px-10 py-8 shadow-2xl text-center">
-                  <p className="text-xs font-black uppercase tracking-[0.3em] text-slate-400">Turn over</p>
-                  <p className="text-6xl font-black italic tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 leading-none pb-1 pl-[0.05em] pr-[0.18em]">
-                    {turn.scores.reduce((n, x) => n + x.points, 0)} points
-                  </p>
-                  <div className="flex flex-wrap justify-center gap-2">
-                    {turn.scores.map((x, i) => (
-                      <span key={i} className={`px-3 py-1.5 rounded-xl text-sm font-black ${x.points ? 'bg-white/10 text-white' : 'bg-white/5 text-slate-500'}`}>
-                        {!x.points ? 'Miss' : x.label === String(x.points) ? x.label : `${x.label} · ${x.points}`}
-                      </span>
+                  <p className="text-xs font-black uppercase tracking-[0.3em] text-slate-400">All darts thrown!</p>
+                  <div className="flex gap-1.5" aria-label={`${result.stars} of 3 stars`}>
+                    {[0, 1, 2].map((i) => (
+                      <Star key={i} className={`w-11 h-11 ${i < result.stars ? 'fill-amber-400 text-amber-400' : 'text-slate-600'}`} strokeWidth={1.5} />
                     ))}
                   </div>
-                  <p className="text-sm font-bold text-slate-300">Press OK to see your card</p>
+                  <p className="text-5xl font-black italic tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 leading-none pb-1 pl-[0.05em] pr-[0.18em]">
+                    Accuracy {result.accuracy}%
+                  </p>
+                  <p className="text-xs font-bold text-slate-400 -mt-2">100% = every dart in the bullseye</p>
+                  <div className="flex flex-col gap-1.5 w-full min-w-[260px]">
+                    {turn.scores.map((x, i) => (
+                      <div key={i} className="flex items-center justify-between gap-6 rounded-xl bg-white/5 px-4 py-2 text-sm font-bold">
+                        <span className="text-slate-400">Dart {i + 1}</span>
+                        <span className={x.tier === 'miss' ? 'text-slate-500' : x.tier === 'bull' ? 'text-amber-300' : 'text-white'}>{x.word}</span>
+                        <span className="tabular-nums text-slate-200 w-12 text-right">{x.accuracy}%</span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-sm font-bold text-slate-300">Press [ENTER] to see your card</p>
                   <div className="w-48 h-1.5 rounded-full overflow-hidden bg-white/10">
                     <div className="h-full rounded-full origin-left bg-white/60" style={{ animation: `cip-countdown ${AUTO_CONTINUE_S}s linear forwards` }} />
                   </div>
@@ -422,7 +433,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
             <div className="flex items-start gap-2">
               <Hand className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" />
               <p className="text-[13px] text-slate-300 leading-snug">
-                <b className="text-white">Pinch, aim, throw.</b> Throw towards the screen and open your fingers. Too soft drops low, too hard flies high.
+                <b className="text-white">Aim for the bullseye.</b> Pinch to pick up a dart, then throw towards the screen and open your fingers. Too soft drops low, too hard flies high.
               </p>
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -430,12 +441,12 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
                 <>
                   <Stat label="Throws" value={counts.throws} />
                   <Stat label="Returned" value={counts.returned} />
-                  <Stat label="Best" value={counts.best} />
+                  <Stat label="Best" value={`${counts.best}%`} />
                 </>
               ) : (
                 <>
                   <Stat label="Darts left" value={Math.max(0, dartsEarned - turn.thrown)} />
-                  <Stat label="Score" value={turn.scores.reduce((n, x) => n + x.points, 0)} />
+                  <Stat label="Accuracy" value={turn.scores.length ? `${result.accuracy}%` : '–'} />
                   <Stat label="Returned" value={counts.returned} />
                 </>
               )}
@@ -450,7 +461,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
               <PowerMeter p={throwParams} last={last?.power ?? null} live={readout.live?.flicking ? readout.live.power : null} />
               {last && (
                 <p className="text-[11px] text-slate-500 tabular-nums truncate">
-                  {last.points ? `${last.label} (+${last.points})` : 'Miss'} · side {(last.vx / 400).toFixed(1)} · up {(-last.vy / 400).toFixed(1)}
+                  {last.label} ({last.accuracy}%) · side {(last.vx / 400).toFixed(1)} · up {(-last.vy / 400).toFixed(1)}
                 </p>
               )}
             </div>
@@ -512,14 +523,16 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
             </select>
           )}
 
+          {(practice || turn.finished) && (
           <button
             onClick={() => onContinue(turnRef.current.total)}
             className="mt-auto flex items-center justify-center gap-3 px-6 py-3 bg-red-600 hover:bg-red-500 rounded-2xl text-lg font-black uppercase italic tracking-tighter shadow-lg shadow-red-600/30 transition-all active:scale-95 flex-shrink-0"
           >
-            Continue <ArrowRight className="w-5 h-5" />
+            {turn.finished ? 'See my card' : 'Continue'} <ArrowRight className="w-5 h-5" />
             <span className="opacity-50 text-xs font-bold not-italic">[ENTER]</span>
           </button>
-          <p className="text-[11px] text-slate-600 text-center -mt-1">{practice ? 'Practice: darts are not counted' : `Darts earned in the quiz: ${dartsEarned}`}</p>
+          )}
+          {practice && <p className="text-[11px] text-slate-600 text-center -mt-1">Practice: darts are not counted</p>}
         </aside>
       </main>
     </div>

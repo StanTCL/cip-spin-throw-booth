@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { dartsFor, initialState, sessionReducer, SessionAction, SessionState } from './session';
+
+const challenge = () => initialState({ mode: 'challenge', questionsPerPlayer: 3 });
+const run = (state: SessionState, ...actions: SessionAction[]) => actions.reduce(sessionReducer, state);
+const answer = (id: string, correct: boolean): SessionAction => ({ type: 'answered', questionId: id, correct });
+
+describe('dartsFor', () => {
+  it('gives one dart per correct answer, minimum 1', () => {
+    expect([0, 1, 2, 3].map(dartsFor)).toEqual([1, 1, 2, 3]);
+  });
+});
+
+describe('freeplay mode (Phase 0 default)', () => {
+  it('starts on the wheel and never leaves it', () => {
+    let s = initialState();
+    expect(s.session.stage).toBe('spin');
+    for (let i = 0; i < 6; i++) s = run(s, answer(`q${i}`, true), { type: 'resultClosed' });
+    expect(s.session.stage).toBe('spin');
+    expect(s.session.correct).toBe(6);
+  });
+});
+
+describe('challenge mode', () => {
+  it('runs a full session in order and returns to attract for the next player', () => {
+    let s = challenge();
+    expect(s.session.stage).toBe('attract');
+    s = run(s, { type: 'start' });
+    expect(s.session.stage).toBe('spin');
+
+    s = run(s, answer('q1', true), { type: 'resultClosed' }, answer('q2', false), { type: 'resultClosed' });
+    expect(s.session.stage).toBe('spin');
+    s = run(s, answer('q3', true));
+    expect(s.session.stage).toBe('spin'); // still showing the third result
+    s = run(s, { type: 'resultClosed' });
+    expect(s.session.stage).toBe('dartsEarned');
+    expect(s.session.dartsEarned).toBe(2);
+
+    s = run(s, { type: 'next' });
+    expect(s.session.stage).toBe('tutorial');
+    s = run(s, { type: 'next' });
+    expect(s.session.stage).toBe('throw');
+    s = run(s, { type: 'throwDone', score: 85 });
+    expect(s.session).toMatchObject({ stage: 'reveal', dartScore: 85 });
+    s = run(s, { type: 'next' });
+    expect(s.session.stage).toBe('claim');
+    s = run(s, { type: 'next' });
+    expect(s.session.stage).toBe('attract');
+    expect(s.session.correct).toBe(0);
+    expect(s.playersServed).toBe(1);
+  });
+
+  it('still gives one dart when every answer is wrong', () => {
+    const s = run(
+      challenge(),
+      { type: 'start' },
+      ...['q1', 'q2', 'q3'].flatMap((id) => [answer(id, false), { type: 'resultClosed' } as SessionAction]),
+    );
+    expect(s.session).toMatchObject({ stage: 'dartsEarned', dartsEarned: 1 });
+  });
+
+  it('counts a double-reported answer once', () => {
+    const s = run(challenge(), { type: 'start' }, answer('q1', true), answer('q1', true));
+    expect(s.session.questionIds).toEqual(['q1']);
+    expect(s.session.correct).toBe(1);
+  });
+
+  it('ignores answers outside the spin stage', () => {
+    const s = run(challenge(), answer('q1', true));
+    expect(s.session.correct).toBe(0);
+  });
+
+  it('honours a different number of questions per player', () => {
+    const s = run(
+      initialState({ mode: 'challenge', questionsPerPlayer: 1 }),
+      { type: 'start' },
+      answer('q1', true),
+      { type: 'resultClosed' },
+    );
+    expect(s.session).toMatchObject({ stage: 'dartsEarned', dartsEarned: 1 });
+  });
+
+  it('switching mode starts a fresh session', () => {
+    const s = run(challenge(), { type: 'start' }, answer('q1', true), { type: 'setMode', mode: 'freeplay' });
+    expect(s.config.mode).toBe('freeplay');
+    expect(s.session).toMatchObject({ stage: 'spin', correct: 0 });
+  });
+
+  it('developer jump to a Part 2 stage fills in darts earned', () => {
+    const s = run(challenge(), { type: 'goto', stage: 'throw' });
+    expect(s.session).toMatchObject({ stage: 'throw', dartsEarned: 1 });
+  });
+});

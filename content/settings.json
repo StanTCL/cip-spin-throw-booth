@@ -1,0 +1,314 @@
+{
+  "version": "1.1.0",
+  "theme": "transparent",
+  "themeSongUrl": "https://od.lk/s/MjBfMzEwNjY4Mjdf/CIP_song.mp3",
+  "backgroundVideoUrl": "https://assets.mixkit.co/videos/preview/mixkit-abstract-technology-connection-lines-render-animation-27150-large.mp4",
+  "logoPosition": {
+    "x": 20,
+    "y": 20
+  },
+  "logoScale": 1,
+  "titlePosition": {
+    "x": 20,
+    "y": 80
+  },
+  "titleScale": 1,
+  "subtitlePosition": {
+    "x": 20,
+    "y": 130
+  },
+  "subtitleScale": 1,
+  "settingsPosition": {
+    "x": -20,
+    "y": 20
+  },
+  "settingsScale": 1,
+  "spinPosition": {
+    "x": 0,
+    "y": 0
+  },
+  "spinScale": 1,
+  "wheelPosition": {
+    "x": 0,
+    "y": 0
+  },
+  "wheelScale": 1,
+  "musicPlayerPosition": {
+    "x": 0,
+    "y": 0
+  },
+  "musicPlayerScale": 1,
+  "lyricsPosition": {
+    "x": 0,
+    "y": 0
+  },
+  "lyricsScale": 1,
+  "lyrics": [
+    {
+      "startTime": 0.2,
+      "endTime": 3.589,
+      "text": "We gather in the morning light"
+    },
+    {
+      "startTime": 3.589,
+      "endTime": 8.28,
+      "text": "Talks that sparkle day and night"
+    },
+    {
+      "startTime": 8.28,
+      "endTime": 11.853,
+      "text": "Journeys to the heart of dreams"
+    },
+    {
+      "startTime": 11.853,
+      "endTime": 15.48,
+      "text": "Industry visits like sunbeams"
+    },
+    {
+      "startTime": 15.48,
+      "endTime": 19.21,
+      "text": "With ECG our pathways shine"
+    },
+    {
+      "startTime": 19.21,
+      "endTime": 23.48,
+      "text": "Mapping futures one design"
+    },
+    {
+      "startTime": 23.48,
+      "endTime": 26.945,
+      "text": "Choices in the SOI"
+    },
+    {
+      "startTime": 26.945,
+      "endTime": 31.8,
+      "text": "Where we learn to soar and fly"
+    },
+    {
+      "startTime": 31.8,
+      "endTime": 36,
+      "text": "CIP it's our melody"
+    },
+    {
+      "startTime": 36,
+      "endTime": 39.499,
+      "text": "Building us with harmony"
+    },
+    {
+      "startTime": 39.499,
+      "endTime": 43.285,
+      "text": "Experiential growth we feel"
+    },
+    {
+      "startTime": 43.285,
+      "endTime": 47.28,
+      "text": "Turning moments into real"
+    },
+    {
+      "startTime": 47.28,
+      "endTime": 51.4,
+      "text": "In seminars the knowledge flows"
+    },
+    {
+      "startTime": 51.4,
+      "endTime": 55.23,
+      "text": "Elevating highs and lows"
+    },
+    {
+      "startTime": 55.23,
+      "endTime": 59.03,
+      "text": "Exploring paths we didn't know"
+    },
+    {
+      "startTime": 59.03,
+      "endTime": 62.6,
+      "text": "All the seeds we'll come to sow"
+    },
+    {
+      "startTime": 62.6,
+      "endTime": 64.648,
+      "text": "From every lab and every chart"
+    },
+    {
+      "startTime": 64.648,
+      "endTime": 66.6,
+      "text": "We connect with hands and heart"
+    },
+    {
+      "startTime": 66.6,
+      "endTime": 68.656,
+      "text": "With industry visits deep and wide"
+    },
+    {
+      "startTime": 68.656,
+      "endTime": 70.8,
+      "text": "We gain strength and future guide"
+    },
+    {
+      "startTime": 70.8,
+      "endTime": 74.602,
+      "text": "In the SOI module we stand"
+    },
+    {
+      "startTime": 74.602,
+      "endTime": 78.56,
+      "text": "Crafting futures hand in hand"
+    },
+    {
+      "startTime": 78.56,
+      "endTime": 82.36,
+      "text": "Building dreams with every note"
+    },
+    {
+      "startTime": 82.36,
+      "endTime": 86.96,
+      "text": "Through the halls our voices float"
+    },
+    {
+      "startTime": 86.96,
+      "endTime": 90.685,
+      "text": "CIP it's our melody"
+    },
+    {
+      "startTime": 90.685,
+      "endTime": 94.68,
+      "text": "Building us with harmony"
+    },
+    {
+      "startTime": 94.68,
+      "endTime": 99.17,
+      "text": "Experiential growth we feel"
+    },
+    {
+      "startTime": 99.17,
+      "endTime": 102.102,
+      "text": "Turning moments into real"
+    },
+    {
+      "startTime": 102.102,
+      "endTime": 117.967,
+      "text": "~music~"
+    },
+    {
+      "startTime": 117.967,
+      "endTime": 122.24,
+      "text": "In seminars the knowledge flows"
+    },
+    {
+      "startTime": 122.24,
+      "endTime": 126.16,
+      "text": "Elevating highs and lows"
+    },
+    {
+      "startTime": 126.16,
+      "endTime": 130,
+      "text": "Exploring paths we didn't know"
+    },
+    {
+      "startTime": 130,
+      "endTime": 133.96,
+      "text": "All the seeds we'll come to sow"
+    },
+    {
+      "startTime": 133.96,
+      "endTime": 135.922,
+      "text": "From every lab and every chart"
+    },
+    {
+      "startTime": 135.922,
+      "endTime": 137.92,
+      "text": "We connect with hands and heart"
+    },
+    {
+      "startTime": 137.92,
+      "endTime": 140,
+      "text": "With industry visits deep and wide"
+    },
+    {
+      "startTime": 140,
+      "endTime": 141.84,
+      "text": "We gain strength and future guide"
+    },
+    {
+      "startTime": 141.84,
+      "endTime": 144.066,
+      "text": "In seminars the knowledge flows"
+    },
+    {
+      "startTime": 144.066,
+      "endTime": 145.8,
+      "text": "Elevating highs and lows"
+    },
+    {
+      "startTime": 145.8,
+      "endTime": 147.942,
+      "text": "Exploring paths we didn't know"
+    },
+    {
+      "startTime": 147.942,
+      "endTime": 152.503,
+      "text": "All the seeds we'll come to sow"
+    },
+    {
+      "startTime": 152.503,
+      "endTime": 156.492,
+      "text": "we'll come to sow"
+    },
+    {
+      "startTime": 156.492,
+      "endTime": 160.603,
+      "text": "we'll come to sow"
+    },
+    {
+      "startTime": 160.603,
+      "endTime": 165.275,
+      "text": "we'll come to sow"
+    },
+    {
+      "startTime": 165.275,
+      "endTime": 167.151,
+      "text": "From every lab and every chart"
+    },
+    {
+      "startTime": 167.151,
+      "endTime": 168.96,
+      "text": "We connect with hands and heart"
+    },
+    {
+      "startTime": 168.96,
+      "endTime": 171,
+      "text": "With industry visits deep and wide"
+    },
+    {
+      "startTime": 171,
+      "endTime": 174.28,
+      "text": "We gain strength and future guide"
+    },
+    {
+      "startTime": 174.28,
+      "endTime": 177.749,
+      "text": "In the SOI module we stand"
+    },
+    {
+      "startTime": 177.749,
+      "endTime": 180.84,
+      "text": "Crafting futures hand in hand"
+    },
+    {
+      "startTime": 180.84,
+      "endTime": 184.301,
+      "text": "Building dreams with every note"
+    },
+    {
+      "startTime": 184.301,
+      "endTime": 188.982,
+      "text": "Through the halls our voices float"
+    },
+    {
+      "startTime": 188.982,
+      "endTime": 197.1,
+      "text": "~music~"
+    }
+  ],
+  "logoUrl": "https://i.imgur.com/ZLGVOAB.png"
+}

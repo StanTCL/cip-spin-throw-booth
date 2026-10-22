@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import App from './App';
 import StagePlaceholder from './screens/StagePlaceholder';
 import DartsEarned from './screens/DartsEarned';
+import CardReveal from './screens/CardReveal';
+import { CardData, cardToParams } from './cards/params';
 import StaffMenu from './screens/StaffMenu';
 import ThrowTest from './throw/ThrowTest';
 import { getHandTracker } from './throw/handTracker';
@@ -41,6 +43,7 @@ const Root: React.FC = () => {
   );
   const onResultClosed = useCallback(() => dispatch({ type: 'resultClosed' }), [dispatch]);
   const next = useCallback(() => dispatch({ type: 'next' }), [dispatch]);
+  const cardDrawn = useCallback((card: CardData) => dispatch({ type: 'cardDrawn', card }), [dispatch]);
   const start = useCallback(() => dispatch({ type: 'start' }), [dispatch]);
   const throwDone = useCallback((score: number) => dispatch({ type: 'throwDone', score }), [dispatch]);
   const setZone = useCallback((playZone: number) => dispatch({ type: 'updateSettings', patch: { playZone } }), [dispatch]);
@@ -86,12 +89,13 @@ const Root: React.FC = () => {
       break;
     case 'reveal':
       screen = (
-        <StagePlaceholder
-          eyebrow="Your reward"
-          title="IT career card"
-          body={`Dart accuracy: ${session.dartScore}% · Quiz: ${session.correct} / ${session.questionIds.length}`}
-          hint="Continue"
-          builtIn="Phase 7"
+        <CardReveal
+          card={session.card}
+          accuracy={session.dartScore}
+          correct={session.correct}
+          questions={session.questionIds.length || config.questionsPerPlayer}
+          serial={state.playersServed + 1}
+          onDrawn={cardDrawn}
           onContinue={next}
         />
       );
@@ -101,7 +105,21 @@ const Root: React.FC = () => {
         <StagePlaceholder
           eyebrow="Take it with you"
           title="Scan to claim"
-          body="A QR code for this player's card appears here."
+          body={
+            <>
+              A QR code for this player's card appears here.
+              {session.card && (
+                <a
+                  href={`/card.html?${cardToParams(session.card)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block mt-4 text-base text-sky-400 underline underline-offset-4"
+                >
+                  Open the phone card page (testing)
+                </a>
+              )}
+            </>
+          }
           hint="Next player"
           builtIn="Phase 7"
           onContinue={next}

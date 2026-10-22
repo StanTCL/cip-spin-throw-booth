@@ -2,7 +2,7 @@
 
 Booth game for the Common ICT Programme. **Part 1, Spin:** your wheel-of-fortune quiz, unchanged; each correct answer earns a dart (minimum 1). **Part 2, Pinch and Throw:** darts thrown with your hand in front of the webcam (in progress; for now it is throw practice on a dartboard). The full plan is in the *CIP Spin & Throw Challenge — Architecture and Build Plan* doc.
 
-This folder covers **Phases 0 to 3**: your wheel works offline and is joined into the game flow, with button-panel support and a staff menu; Part 2 has throw practice (pinch, aim, throw; the dart flies and scores), which also collects hand data for tuning. **The wheel's own design and behaviour are as you built them.**
+This folder covers **Phases 0 to 4, and the start of Phase 7**: your wheel works offline and is joined into the game flow, with button-panel support and a staff menu; Part 2 has throw practice (pinch, aim, throw; the dart flies and scores), which also collects hand data for tuning. **The wheel's own design and behaviour are as you built them.**
 
 ## Run it
 
@@ -18,6 +18,18 @@ Your questions and layout carry over: they are saved in Chrome for `localhost:30
 Start screen (press OK) → **your wheel** for the set number of questions → "N darts!" (one per correct answer, minimum 1; moves on after 8 s or on OK) → Pinch and Throw intro → throw practice → card → QR → next player. Screens after the darts are placeholders until their phases are built; each says which phase.
 
 The wheel tells the game two things only: each answer (right or wrong), and when its result screen is closed. After the last question's result is closed, the game moves on to the darts.
+
+## IT career cards (Phase 7, in progress)
+
+After the darts, each player gets a collectible card: one of 24 IT roles (picked evenly at random) in one of five editions (Common, Uncommon, Rare, Epic, Legendary). A better result (60% dart accuracy + 40% quiz) improves the odds of a rarer edition, never the role.
+
+**The reveal:** the card arrives face-down with a glow in its edition's colour (longer for rarer cards), spins, and lands face-up. Rare and up get a light burst; Epic and Legendary get confetti and a fanfare. Then it drifts gently so the holographic shine shows. [ENTER] continues to the claim screen.
+
+**The card:** a 3D holographic card. It tilts towards the mouse, follows a finger dragging it, or follows the phone's tilt, with the light layers moving with it. Tap it (or press "Turn over") to flip between front and back. Every card has glare; Uncommon and up have a shine sweep, Rare and up have light rays behind the figure, Epic has rainbow foil on the picture, and Legendary has foil over the whole card plus glitter. The effect is our own code, inspired by the look of simeydotme/pokemon-cards-css; none of its code is used (that project is GPL-3.0).
+
+**Card art:** put the 25 images from ChatGPT (see `cip-card-art-prompts.md`) in `public/cards/`, named exactly as in that file (`role-01-software-engineer.png` … `role-24-pre-sales-consultant.png`, `card-back.png`). Until a file is there, the card shows a placeholder figure in the track's colour, and the built-in back design.
+
+**Phone page:** `card.html` is the page the QR code will open (Phase 7 hosts it online). For now the claim screen has an "Open the phone card page (testing)" link. "Tilt with your phone" needs the secure (https) link that hosting provides; dragging and tapping work anywhere.
 
 ## Throw practice (Part 2, Phases 2 and 3)
 

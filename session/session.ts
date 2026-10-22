@@ -11,6 +11,7 @@
  *   - freeplay: the wheel as it was before, endless spins, no darts.
  */
 import { BoothSettings, DEFAULT_SETTINGS } from './settings';
+import type { CardData } from '../cards/params';
 
 export type Stage = 'attract' | 'spin' | 'dartsEarned' | 'tutorial' | 'throw' | 'reveal' | 'claim';
 export type { Mode } from './settings';
@@ -27,7 +28,9 @@ export interface Session {
   correct: number;
   dartsEarned: number; // set when Part 1 ends: max(1, correct)
   dartScore: number;
-  cardId: string | null; // set at the reveal (Phase 7)
+  cardId: string | null; // set when the card is stored online (Phase 7)
+  /** The career card drawn at the reveal (role and edition), kept for the claim screen. */
+  card: CardData | null;
 }
 
 export interface SessionState {
@@ -42,6 +45,7 @@ export type SessionAction =
   | { type: 'resultClosed' }
   | { type: 'next' }
   | { type: 'throwDone'; score: number }
+  | { type: 'cardDrawn'; card: CardData }
   | { type: 'reset' }
   | { type: 'updateSettings'; patch: Partial<BoothSettings> }
   | { type: 'goto'; stage: Stage; darts?: number }; // staff menu and testing only
@@ -57,6 +61,7 @@ export function newSession(config: SessionConfig): Session {
     dartsEarned: 0,
     dartScore: 0,
     cardId: null,
+    card: null,
   };
 }
 
@@ -117,6 +122,10 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         session: { ...session, stage: 'dartsEarned', dartsEarned: dartsFor(session.correct) },
       };
     }
+
+    case 'cardDrawn':
+      // Drawn once per player: a re-render or a second reveal keeps the same card.
+      return session.card ? state : { ...state, session: { ...session, card: action.card } };
 
     case 'throwDone':
       if (session.stage !== 'throw') return state;

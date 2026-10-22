@@ -159,4 +159,44 @@ export const sfx = {
     [523.25, 659.25, 783.99].forEach((f, i) => tone(c, f, t + i * 0.12, 0.2, 0.1, 'triangle'));
     [523.25, 659.25, 783.99, 1046.5].forEach((f) => tone(c, f, t + 0.38, 0.9, 0.06, 'triangle'));
   },
+
+  /** Building anticipation before a card flips: a rising shimmer, longer for rarer cards. */
+  riser(ms: number): void {
+    const c = ac();
+    if (!c) return;
+    const t = c.currentTime;
+    const d = ms / 1000;
+    hiss(c, t, d, 0.08, 'bandpass', 400, 4000, 2);
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(220, t);
+    o.frequency.exponentialRampToValueAtTime(880, t + d);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.05, t + d * 0.9);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.05);
+    o.connect(g).connect(c.destination);
+    o.start(t);
+    o.stop(t + d + 0.1);
+  },
+
+  /** The card turning face-up: a chime, growing with the edition. */
+  reveal(edition: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'): void {
+    const c = ac();
+    if (!c) return;
+    const t = c.currentTime;
+    const chord = (freqs: number[], at: number, dur: number, vol: number) => freqs.forEach((f) => tone(c, f, t + at, dur, vol, 'triangle'));
+    if (edition === 'common' || edition === 'uncommon') {
+      chord([523.25, 659.25, 783.99], 0, 0.7, 0.06);
+      if (edition === 'uncommon') tone(c, 1046.5, t + 0.12, 0.5, 0.05, 'triangle');
+      return;
+    }
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(c, f, t + i * 0.08, 0.3, 0.08, 'triangle'));
+    chord([523.25, 659.25, 783.99, 1046.5], 0.34, 1.2, 0.05);
+    if (edition === 'epic' || edition === 'legendary') {
+      [1318.5, 1568, 2093].forEach((f, i) => tone(c, f, t + 0.4 + i * 0.07, 0.6, 0.03, 'sine'));
+      hiss(c, t + 0.3, 1.2, 0.05, 'highpass', 6000);
+    }
+    if (edition === 'legendary') chord([392, 523.25, 659.25, 783.99, 1046.5], 0.9, 1.6, 0.05);
+  },
 };

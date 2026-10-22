@@ -7,6 +7,8 @@ export default {
     './screens/**/*.{ts,tsx}',
     './session/**/*.{ts,tsx}',
     './throw/**/*.{ts,tsx}',
+    './cards/**/*.{ts,tsx}',
+    './card.html',
   ],
   theme: { extend: {} },
   plugins: [],

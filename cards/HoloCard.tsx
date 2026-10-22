@@ -1,0 +1,330 @@
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import './holo.css';
+import { CardData } from './params';
+import { roleById, TRACKS } from './roles';
+import { EDITION_STYLE } from './edition';
+
+/**
+ * A collectible career card with a 3D holographic effect.
+ *
+ * - Tilts towards the pointer (mouse), under a finger (drag), or with the phone (motion
+ *   sensor, after `enableGyro()`); the light layers follow the tilt.
+ * - Tap (or `flip()`) turns it over: front ↔ back, with a springy turn.
+ * - `spin(turns)` is the booth reveal: from face-down, several turns, landing face-up.
+ * - `idle`: drifts gently by itself when nobody is touching it (booth screen).
+ */
+
+export interface HoloCardHandle {
+  flip(): void;
+  setFlipped(back: boolean): void;
+  /** Spin `turns` full turns from face-down, ending face-up, over `ms`. Resolves when done. */
+  spin(turns: number, ms: number): Promise<void>;
+  /** Ask for the phone's motion sensor (iPhone needs a tap first). Resolves true if it works. */
+  enableGyro(): Promise<boolean>;
+}
+
+interface Props {
+  card: CardData;
+  /** Card width in px; everything inside scales with it. */
+  width: number;
+  /** Start face-down (for the reveal). */
+  startFlipped?: boolean;
+  /** Drift gently by itself when not being touched. */
+  idle?: boolean;
+  /** Tap to flip (default on). */
+  tapToFlip?: boolean;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+const MAX_RX = 16; // deg, up/down
+const MAX_RY = 22; // deg, left/right
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** Placeholder figure in the track colour, used until the role's art file is added. */
+const PlaceholderArt: React.FC<{ colour: string }> = ({ colour }) => (
+  <svg viewBox="0 0 200 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <radialGradient id="ph-glow" cx="50%" cy="38%" r="55%">
+        <stop offset="0" stopColor={colour} stopOpacity="0.9" />
+        <stop offset="1" stopColor={colour} stopOpacity="0" />
+      </radialGradient>
+      <linearGradient id="ph-body" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#e2e8f0" stopOpacity="0.95" />
+        <stop offset="1" stopColor="#94a3b8" stopOpacity="0.7" />
+      </linearGradient>
+    </defs>
+    <circle cx="100" cy="105" r="95" fill="url(#ph-glow)" />
+    <circle cx="100" cy="88" r="34" fill="url(#ph-body)" />
+    <path d="M38 260 C40 180 70 140 100 140 C130 140 160 180 162 260 Z" fill="url(#ph-body)" />
+    <circle cx="100" cy="105" r="70" fill="none" stroke={colour} strokeOpacity="0.6" strokeWidth="2" strokeDasharray="6 8" />
+  </svg>
+);
+
+const CardBack: React.FC = () => {
+  const [img, setImg] = useState(true);
+  return (
+    <div className="holo__backart">
+      {img && <img src="/cards/card-back.png" alt="" onError={() => setImg(false)} draggable={false} />}
+      {!img && (
+        <>
+          <svg viewBox="0 0 100 100" style={{ position: 'relative', width: '52%' }} aria-hidden="true">
+            {Array.from({ length: 12 }, (_, i) => {
+              const a0 = (i * 30 * Math.PI) / 180;
+              const a1 = ((i + 1) * 30 * Math.PI) / 180;
+              const c = ['#dc2626', '#f97316', '#f59e0b'][i % 3];
+              return <path key={i} d={`M50 50 L${50 + 46 * Math.cos(a0)} ${50 + 46 * Math.sin(a0)} A46 46 0 0 1 ${50 + 46 * Math.cos(a1)} ${50 + 46 * Math.sin(a1)} Z`} fill={c} opacity={0.85} />;
+            })}
+            <circle cx="50" cy="50" r="30" fill="#0f172a" />
+            <circle cx="50" cy="50" r="22" fill="none" stroke="#f8fafc" strokeWidth="3" />
+            <circle cx="50" cy="50" r="13" fill="none" stroke="#f97316" strokeWidth="3" />
+            <circle cx="50" cy="50" r="5" fill="#dc2626" />
+          </svg>
+          <div className="holo__backtitle">Spin &amp; Throw</div>
+          <div className="holo__backsub">Common ICT Programme</div>
+        </>
+      )}
+      <div className="holo__glare" />
+    </div>
+  );
+};
+
+const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped = false, idle = false, tapToFlip = true, className, style }, ref) => {
+  const role = roleById(card.roleId);
+  const track = TRACKS[role.track];
+  const ed = EDITION_STYLE[card.edition];
+  const [artOk, setArtOk] = useState(true);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // Motion state (refs: updated every frame without re-rendering).
+  const m = useRef({
+    rx: 0, ry: 0, px: 50, py: 50, // current
+    trx: 0, try: 0, tpx: 50, tpy: 50, // targets
+    flip: startFlipped ? 180 : 0, flipV: 0, flipTarget: startFlipped ? 180 : 0,
+    tween: null as null | { from: number; to: number; t0: number; ms: number; done: () => void },
+    pointer: false, lastInput: 0,
+    gyro: null as null | { b0: number; g0: number; rx: number; ry: number },
+    down: null as null | { x: number; y: number; t: number },
+  });
+
+  useImperativeHandle(ref, () => ({
+    flip() {
+      const s = m.current;
+      s.flipTarget = Math.round(s.flipTarget / 180) * 180 + 180;
+    },
+    setFlipped(back: boolean) {
+      const s = m.current;
+      const base = Math.round(s.flipTarget / 360) * 360;
+      s.flipTarget = base + (back ? 180 : 0);
+    },
+    spin(turns: number, ms: number) {
+      return new Promise<void>((resolve) => {
+        const s = m.current;
+        const from = s.flip;
+        // Land face-up: the next multiple of 360 at least `turns` turns away.
+        const to = Math.ceil((from + turns * 360 - 1) / 360) * 360;
+        s.tween = { from, to, t0: performance.now(), ms, done: resolve };
+      });
+    },
+    async enableGyro() {
+      try {
+        const DOE = (window as unknown as { DeviceOrientationEvent?: { requestPermission?: () => Promise<string> } }).DeviceOrientationEvent;
+        if (DOE && typeof DOE.requestPermission === 'function') {
+          const res = await DOE.requestPermission();
+          if (res !== 'granted') return false;
+        }
+        if (!('DeviceOrientationEvent' in window)) return false;
+        m.current.gyro = { b0: NaN, g0: NaN, rx: 0, ry: 0 };
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  }));
+
+  // Phone tilt: relative to how the phone was held when it was switched on.
+  useEffect(() => {
+    const onOrient = (e: DeviceOrientationEvent) => {
+      const g = m.current.gyro;
+      if (!g || e.beta === null || e.gamma === null) return;
+      if (Number.isNaN(g.b0)) {
+        g.b0 = e.beta;
+        g.g0 = e.gamma;
+      }
+      g.rx = clamp(-(e.beta - g.b0) * 0.8, -MAX_RX, MAX_RX);
+      g.ry = clamp((e.gamma - g.g0) * 0.9, -MAX_RY, MAX_RY);
+    };
+    window.addEventListener('deviceorientation', onOrient);
+    return () => window.removeEventListener('deviceorientation', onOrient);
+  }, []);
+
+  // Animation loop: springs for tilt and flip, writes CSS variables.
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const s = m.current;
+      const el = rootRef.current;
+
+      // Where the card should lean: the pointer, else the phone, else idle drift, else flat.
+      if (!s.pointer) {
+        if (s.gyro && !Number.isNaN(s.gyro.b0)) {
+          s.trx = s.gyro.rx;
+          s.try = s.gyro.ry;
+        } else if (idle && now - s.lastInput > 1500) {
+          const t = now / 1000;
+          s.trx = 7 * Math.sin(t * 0.9);
+          s.try = 13 * Math.sin(t * 0.55 + 1);
+        } else {
+          s.trx = 0;
+          s.try = 0;
+        }
+        s.tpx = 50 + (s.try / MAX_RY) * 45;
+        s.tpy = 50 - (s.trx / MAX_RX) * 45;
+      }
+      const k = 1 - Math.exp(-dt * 10);
+      s.rx += (s.trx - s.rx) * k;
+      s.ry += (s.try - s.ry) * k;
+      s.px += (s.tpx - s.px) * k;
+      s.py += (s.tpy - s.py) * k;
+
+      // Flip: a scripted reveal spin, or a spring towards the target side.
+      if (s.tween) {
+        const u = Math.min(1, (now - s.tween.t0) / s.tween.ms);
+        const e = 1 - Math.pow(1 - u, 3);
+        s.flip = s.tween.from + (s.tween.to - s.tween.from) * e;
+        if (u >= 1) {
+          s.flip = 0;
+          s.flipTarget = 0;
+          s.flipV = 0;
+          const done = s.tween.done;
+          s.tween = null;
+          done();
+        }
+      } else {
+        const acc = (s.flipTarget - s.flip) * 140 - s.flipV * 16;
+        s.flipV += acc * dt;
+        s.flip += s.flipV * dt;
+      }
+
+      if (el) {
+        const hyp = clamp(Math.hypot(s.px - 50, s.py - 50) / 50, 0, 1);
+        el.style.setProperty('--rx', `${s.rx.toFixed(2)}deg`);
+        el.style.setProperty('--ry', `${s.ry.toFixed(2)}deg`);
+        el.style.setProperty('--px', `${s.px.toFixed(1)}%`);
+        el.style.setProperty('--py', `${s.py.toFixed(1)}%`);
+        el.style.setProperty('--hyp', hyp.toFixed(3));
+        el.style.setProperty('--flip', `${s.flip.toFixed(2)}deg`);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [idle]);
+
+  const aim = (e: React.PointerEvent) => {
+    const r = rootRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const x = clamp((e.clientX - r.left) / r.width, 0, 1);
+    const y = clamp((e.clientY - r.top) / r.height, 0, 1);
+    const s = m.current;
+    s.pointer = true;
+    s.lastInput = performance.now();
+    s.tpx = x * 100;
+    s.tpy = y * 100;
+    s.try = (x - 0.5) * 2 * MAX_RY;
+    s.trx = -(y - 0.5) * 2 * MAX_RX;
+  };
+
+  const release = () => {
+    m.current.pointer = false;
+    m.current.lastInput = performance.now();
+  };
+
+  return (
+    <div
+      ref={rootRef}
+      className={`holo ${className ?? ''}`}
+      data-edition={card.edition}
+      style={{ width, fontSize: width / 20, ['--ed' as string]: ed.colour, ['--ed2' as string]: ed.colour2, ['--track' as string]: track.colour, ...style }}
+      onPointerMove={(e) => (e.pointerType === 'mouse' || m.current.down) && aim(e)}
+      onPointerDown={(e) => {
+        (e.target as Element).setPointerCapture?.(e.pointerId);
+        m.current.down = { x: e.clientX, y: e.clientY, t: performance.now() };
+        aim(e);
+      }}
+      onPointerUp={(e) => {
+        const d = m.current.down;
+        m.current.down = null;
+        if (e.pointerType !== 'mouse') release();
+        // A quick tap (not a drag) turns the card over.
+        if (tapToFlip && d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10 && performance.now() - d.t < 400) {
+          const s = m.current;
+          if (!s.tween) s.flipTarget = Math.round(s.flipTarget / 180) * 180 + 180;
+        }
+      }}
+      onPointerLeave={release}
+      onPointerCancel={() => {
+        m.current.down = null;
+        release();
+      }}
+    >
+      <div className="holo__body">
+        <div className="holo__face holo__front">
+          <div className="holo__frame">
+            <div className="holo__inner">
+              <div className="holo__head">
+                <div>
+                  <div className="holo__name">{role.name}</div>
+                  <div className="holo__track">{track.name}</div>
+                </div>
+                <div className="holo__badge">{ed.name}</div>
+              </div>
+              <div className="holo__art">
+                {artOk ? (
+                  <img src={`/cards/${role.art}`} alt="" draggable={false} onError={() => setArtOk(false)} />
+                ) : (
+                  <PlaceholderArt colour={track.colour} />
+                )}
+                {(card.edition === 'epic' || card.edition === 'legendary') && <div className="holo__foil" />}
+              </div>
+              <div className="holo__does">{role.does}</div>
+              <div className="holo__ability">
+                <b>⚡ {role.ability.split(':')[0]}</b>
+                {role.ability.includes(':') && <>: {role.ability.split(':').slice(1).join(':').trim()}</>}
+              </div>
+              <div className="holo__stats">
+                <div className="holo__stat">
+                  <span>Accuracy</span>
+                  <b>{card.accuracy}%</b>
+                </div>
+                <div className="holo__stat">
+                  <span>Quiz</span>
+                  <b>
+                    {card.correct}/{card.questions}
+                  </b>
+                </div>
+              </div>
+              <div className="holo__foot">
+                <span>Common ICT Programme</span>
+                <span>#{String(card.serial).padStart(4, '0')}</span>
+              </div>
+            </div>
+          </div>
+          {card.edition !== 'common' && <div className="holo__shine" />}
+          {card.edition === 'legendary' && <div className="holo__foil" style={{ opacity: 'calc(0.06 + var(--hyp) * 0.2)' }} />}
+          {card.edition === 'legendary' && <div className="holo__sparkle" />}
+          <div className="holo__glare" />
+        </div>
+        <div className="holo__face holo__back">
+          <CardBack />
+        </div>
+      </div>
+    </div>
+  );
+});
+
+export default HoloCard;

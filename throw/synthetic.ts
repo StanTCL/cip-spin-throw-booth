@@ -4,8 +4,10 @@ import { HandFrame, Point3 } from './types';
  * A simple, hand-shaped set of 21 landmarks, for tests and demo recordings.
  * Hand upright, palm to the camera. `open` = 0 (tips touching) … 1 (wide open);
  * the pinch ratio comes out as about 0.8 × open. Coordinates are 0-1 of the picture.
+ * `tilt` 0 … 1 tips the fingers towards the camera (as in a dart flick): everything
+ * above the wrist is foreshortened, so the hand looks shorter on camera.
  */
-export function syntheticHand(cx: number, cy: number, size: number, open: number, aspect = 4 / 3): Point3[] {
+export function syntheticHand(cx: number, cy: number, size: number, open: number, aspect = 4 / 3, tilt = 0): Point3[] {
   const sx = size / aspect; // horizontal offsets, scaled so the hand looks right on a 4:3 picture
   const P = (x: number, y: number): Point3 => ({ x: cx + x * sx, y: cy + y * size, z: 0 });
   const lerp = (a: Point3, b: Point3, k: number): Point3 => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: 0 });
@@ -41,6 +43,7 @@ export function syntheticHand(cx: number, cy: number, size: number, open: number
   finger(middleKnuckle, 0.85, 9);
   finger(ringKnuckle, 0.78, 13);
   finger(pinkyKnuckle, 0.6, 17);
+  if (tilt) for (let i = 1; i < 21; i++) lm[i] = { ...lm[i], y: wrist.y + (lm[i].y - wrist.y) * (1 - tilt) };
   return lm;
 }
 

@@ -47,7 +47,7 @@ interface LastThrow {
   points: number;
   vx: number;
   vy: number;
-  vz: number;
+  flick: number;
 }
 
 type Badge = GesturePhase | 'flicking';
@@ -61,7 +61,7 @@ const PHASE_TEXT: Record<Badge, { label: string; tone: string }> = {
 
 /** Power meter: grey = the dart returns, amber = too soft, green = on target, red = too hard. */
 const PowerMeter: React.FC<{ p: ThrowParams; last: number | null; live: number | null }> = ({ p, last, live }) => {
-  const max = Math.max(12, p.bandHigh * 1.35);
+  const max = Math.max(5, p.bandHigh * 1.4);
   const pct = (v: number) => `${(Math.min(max, Math.max(0, v)) / max) * 100}%`;
   return (
     <div className="relative h-4 rounded-full overflow-hidden bg-white/5">
@@ -166,7 +166,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
           stuckRef.current.push({ at: l.at, label: score.label, points: score.points, verdict: l.verdict, t: performance.now() });
           if (stuckRef.current.length > MAX_STUCK) stuckRef.current.shift();
         }, FLIGHT_MS);
-        setLast({ power: outcome.power, verdict: l.verdict, label: score.label, points: score.points, vx: outcome.vx, vy: outcome.vy, vz: outcome.vz });
+        setLast({ power: outcome.power, verdict: l.verdict, label: score.label, points: score.points, vx: outcome.vx, vy: outcome.vy, flick: outcome.flick });
         setCounts((c) => ({ ...c, throws: c.throws + 1, best: Math.max(c.best, score.points) }));
       } else {
         setCounts((c) => ({ ...c, returned: c.returned + 1 }));
@@ -326,7 +326,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
               <PowerMeter p={throwParams} last={last?.power ?? null} live={readout.live?.flicking ? readout.live.power : null} />
               {last && (
                 <p className="text-[11px] text-slate-500 tabular-nums truncate">
-                  {last.points ? `${last.label} (+${last.points})` : 'Miss'} · side {(last.vx / 400).toFixed(1)} · up {(-last.vy / 400).toFixed(1)} · forward {last.vz.toFixed(1)}
+                  {last.points ? `${last.label} (+${last.points})` : 'Miss'} · side {(last.vx / 400).toFixed(1)} · up {(-last.vy / 400).toFixed(1)}
                 </p>
               )}
             </div>

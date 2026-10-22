@@ -14,6 +14,7 @@ interface Step {
   cx?: [number, number]; // from → to over the step
   cy?: [number, number];
   size?: [number, number];
+  tilt?: [number, number];
   gone?: boolean;
 }
 
@@ -30,7 +31,7 @@ function play(steps: Step[], params = DEFAULT_THROW) {
       const lerp = (r: [number, number] | undefined, d: number) => (r ? r[0] + (r[1] - r[0]) * k : d);
       const hands: HandFrame[] = s.gone
         ? []
-        : [{ t, landmarks: syntheticHand(lerp(s.cx, 0.5), lerp(s.cy, 0.55), lerp(s.size, 0.18), s.open), handedness: 'Right', score: 1 }];
+        : [{ t, landmarks: syntheticHand(lerp(s.cx, 0.5), lerp(s.cy, 0.55), lerp(s.size, 0.18), s.open, 4 / 3, lerp(s.tilt, 0)), handedness: 'Right', score: 1 }];
       const st = engine.update(hands, t, ASPECT, zone);
       const r = est.update(st);
       if (r.live) maxPower = Math.max(maxPower, r.live.power);
@@ -44,8 +45,10 @@ const hold: Step[] = [
   { n: 8, open: 1 },
   { n: 20, open: 0.05 },
 ];
-// A quick throw: in 5 frames (~0.15 s) the hand comes forward (grows) and moves up, then opens.
-const flick: Step = { n: 5, open: 0.05, cy: [0.55, 0.37], size: [0.18, 0.3] };
+// A quick throw as the camera sees it (from Stan's recordings): the fingers swing down to
+// point at the camera, so the hand foreshortens by ~70% in ~0.25 s while the pinch point drops.
+const flick: Step = { n: 8, open: 0.05, cy: [0.55, 0.62], tilt: [0, 0.7] };
+const after: Step = { n: 4, open: 1, cy: [0.62, 0.62], tilt: [0.7, 0.7] };
 
 describe('throw estimator', () => {
   it('a gentle let-go with a still hand does not throw (the dart returns)', () => {
@@ -55,17 +58,16 @@ describe('throw estimator', () => {
   });
 
   it('a flick then opening throws, with power above the minimum', () => {
-    const { outcomes } = play([...hold, flick, { n: 4, open: 1, cy: [0.37, 0.35], size: [0.3, 0.31] }]);
+    const { outcomes } = play([...hold, flick, after]);
     expect(outcomes).toHaveLength(1);
     const shot = outcomes[0] as ThrowShot;
     expect(shot.kind).toBe('throw');
     expect(shot.power).toBeGreaterThan(DEFAULT_THROW.minPower);
-    expect(shot.vz).toBeGreaterThan(1);
-    expect(shot.vy).toBeLessThan(0); // moving up
+    expect(shot.flick).toBe(shot.power);
   });
 
   it('aims where the hand was before the flick, not where the flick took it', () => {
-    const { outcomes } = play([...hold, flick, { n: 4, open: 1, cy: [0.37, 0.35], size: [0.3, 0.31] }]);
+    const { outcomes } = play([...hold, flick, after]);
     const shot = outcomes[0] as ThrowShot;
     // The hand moved ~180 mm up during the flick; the aim should stay near the held position.
     expect(Math.abs(shot.aim.y - shot.from.y)).toBeGreaterThan(80);
@@ -102,31 +104,31 @@ describe('wobble', () => {
 
 describe('landing', () => {
   const shot = (power: number, vx = 0, jitter = 0): ThrowShot => ({
-    kind: 'throw', t: 0, aim: { x: 0, y: -103 }, from: { x: 0, y: 150 }, vx, vy: -500, vz: 3, power, jitter, viaLost: false,
+    kind: 'throw', t: 0, aim: { x: 0, y: -103 }, from: { x: 0, y: 150 }, vx, vy: -500, flick: power, power, jitter, viaLost: false,
   });
   const noScatter = () => 0.5; // cos(π) path: u = 0.5, v = 0.5 → a fixed offset; use centre instead
 
   it('lands where aimed inside the power band', () => {
-    const l = land(shot(6), DEFAULT_THROW, noScatter);
+    const l = land(shot(3.2), DEFAULT_THROW, noScatter);
     expect(l.verdict).toBe('good');
     expect(l.centre).toEqual({ x: 0, y: -103 });
   });
 
   it('too soft drops low, too hard flies high', () => {
-    expect(land(shot(3.5), DEFAULT_THROW).centre.y).toBeGreaterThan(-103);
-    expect(land(shot(3.5), DEFAULT_THROW).verdict).toBe('soft');
-    expect(land(shot(10), DEFAULT_THROW).centre.y).toBeLessThan(-103);
-    expect(land(shot(10), DEFAULT_THROW).verdict).toBe('hard');
+    expect(land(shot(2), DEFAULT_THROW).centre.y).toBeGreaterThan(-103);
+    expect(land(shot(2), DEFAULT_THROW).verdict).toBe('soft');
+    expect(land(shot(5), DEFAULT_THROW).centre.y).toBeLessThan(-103);
+    expect(land(shot(5), DEFAULT_THROW).verdict).toBe('hard');
   });
 
   it('a clear sideways flick pushes the dart sideways; a little sideways speed does not', () => {
-    expect(land(shot(6, 100), DEFAULT_THROW).centre.x).toBe(0);
-    expect(land(shot(6, 600), DEFAULT_THROW).centre.x).toBeGreaterThan(20);
-    expect(land(shot(6, -600), DEFAULT_THROW).centre.x).toBeLessThan(-20);
+    expect(land(shot(3.2, 100), DEFAULT_THROW).centre.x).toBe(0);
+    expect(land(shot(3.2, 600), DEFAULT_THROW).centre.x).toBeGreaterThan(20);
+    expect(land(shot(3.2, -600), DEFAULT_THROW).centre.x).toBeLessThan(-20);
   });
 
   it('scatter grows with the wobble before the flick', () => {
-    expect(land(shot(6, 0, 10), DEFAULT_THROW).sigma).toBeGreaterThan(land(shot(6, 0, 0), DEFAULT_THROW).sigma);
+    expect(land(shot(3.2, 0, 10), DEFAULT_THROW).sigma).toBeGreaterThan(land(shot(3.2, 0, 0), DEFAULT_THROW).sigma);
   });
 
   it('scatter averages out around the aim', () => {
@@ -136,7 +138,7 @@ describe('landing', () => {
     let sy = 0;
     const n = 2000;
     for (let i = 0; i < n; i++) {
-      const l = land(shot(6), DEFAULT_THROW, rand);
+      const l = land(shot(3.2), DEFAULT_THROW, rand);
       sx += l.at.x;
       sy += l.at.y;
     }

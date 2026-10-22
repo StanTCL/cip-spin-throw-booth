@@ -10,7 +10,8 @@ import type { HandDataFile } from './recording';
  */
 
 export const PARAMS_KEY = 'cipGestureParams_v1';
-export const THROW_KEY = 'cipThrowParams_v1';
+// v2: the throw model changed on 22 Oct (power is now flick speed), so v1 values no longer apply.
+export const THROW_KEY = 'cipThrowParams_v2';
 
 export interface Slider {
   key: keyof GestureParams;
@@ -42,11 +43,11 @@ export interface ThrowSlider {
 }
 
 export const THROW_SLIDERS: ThrowSlider[] = [
-  { key: 'onsetSpeed', label: 'Flick starts above', hint: 'hand speed; lower = slower flicks count', min: 0.8, max: 4, step: 0.1 },
-  { key: 'minPower', label: 'Weakest throw', hint: 'below this, letting go just returns the dart', min: 0.5, max: 8, step: 0.1 },
-  { key: 'bandLow', label: 'Sweet spot from', hint: 'power that lands where aimed…', min: 1, max: 12, step: 0.1 },
-  { key: 'bandHigh', label: 'Sweet spot to', hint: '…up to this; wider = easier', min: 2, max: 16, step: 0.1 },
-  { key: 'dropPerPower', label: 'Drop / rise off the sweet spot', hint: 'mm per unit of power too soft or too hard', min: 0, max: 100, step: 5 },
+  { key: 'onsetSpeed', label: 'Flick starts above', hint: 'flick speed; the aim circle turns orange', min: 0.5, max: 4, step: 0.1 },
+  { key: 'minPower', label: 'Weakest throw', hint: 'below this, letting go just returns the dart', min: 0.5, max: 5, step: 0.1 },
+  { key: 'bandLow', label: 'Sweet spot from', hint: 'power that lands where aimed…', min: 0.5, max: 8, step: 0.1 },
+  { key: 'bandHigh', label: 'Sweet spot to', hint: '…up to this; wider = easier', min: 1, max: 10, step: 0.1 },
+  { key: 'dropPerPower', label: 'Drop / rise off the sweet spot', hint: 'mm per unit of power too soft or too hard', min: 0, max: 150, step: 5 },
   { key: 'sideGain', label: 'Sideways push', hint: 'how far a sideways flick moves the dart', min: 0, max: 200, step: 5 },
   { key: 'scatter', label: 'Base scatter (mm)', hint: 'plan: kids 8 · visitor 12 · challenge 20', min: 0, max: 40, step: 1 },
   { key: 'jitterK', label: 'Wobble penalty', hint: 'extra scatter for a shaky aim', min: 0, max: 4, step: 0.1 },

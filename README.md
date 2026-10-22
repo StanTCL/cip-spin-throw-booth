@@ -23,13 +23,13 @@ The wheel tells the game two things only: each answer (right or wrong), and when
 
 **How to throw:** pinch your thumb and first finger to pick up a dart, aim, then **flick your hand towards the board and open your fingers**. The dart flies along an arc, sticks in the board and shows its score.
 
-- **Aim** is taken the moment the flick starts, so moving your hand during the throw doesn't steer it.
-- **Power** comes from how fast your hand comes forward and up. The power bar shows where each throw fell: grey (too gentle, the dart comes back and nothing is used), amber (too soft, it drops low), green (on target), red (too hard, it flies high).
+- **Aim** is where your hand was when fully drawn back, just before the flick, so the hand dropping as you throw doesn't move it.
+- **Power** comes from how fast you flick: the fingertips swinging forward towards the screen, like a real dart throw (the wrist barely moves). The power bar shows where each throw fell: grey (too gentle, the dart comes back and nothing is used), amber (too soft, it drops low), green (on target), red (too hard, it flies high).
 - **Sideways:** a clear sideways flick pushes the dart sideways.
 - **Steadiness:** the circle around your aim shows how far the dart may scatter. It grows when your hand wobbles before the flick.
 - **Hand lost mid-flick** (fast hands blur on camera) still counts as a throw. Lost while still, the dart comes back.
 
-The power band is a first guess: slow let-gos in your first recording reached about 2.3 at most, so a throw needs at least 3. Your throw recording sets the real band. Turns (the darts earned in Part 1), the 3D board and the final scoring come in Phase 4.
+The settings come from Stan's recordings: quick throws reach 2.5–4.5, slow let-gos 0–1.0. A throw needs at least 1.2; the sweet spot is 2.6–3.8. Turns (the darts earned in Part 1), the 3D board and the final scoring come in Phase 4.
 
 **Testing is recording.** While anyone plays, the game keeps the hand points (21 dots per frame, no pictures) from the last ~20 pinches in memory. To send them for tuning:
 

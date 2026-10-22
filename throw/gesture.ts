@@ -67,8 +67,10 @@ export interface GestureState {
   rawAim: Aim | null;
   /** Wrist to middle knuckle, in image-height units (grows as the hand comes closer). */
   handSize: number | null;
-  /** Largest palm measure (less affected by the hand tilting); used for forward speed. */
+  /** Largest palm measure (less affected by the hand tilting). */
   palmSize: number | null;
+  /** Wrist to pinch point (image-height units). Shrinks fast when the fingers flick towards the camera. */
+  reach: number | null;
   /** Midpoint of thumb and index tips in full-picture camera coordinates (for drawing). */
   pinchPoint: Point3 | null;
   events: GestureEvent[];
@@ -128,7 +130,7 @@ export class GestureEngine {
         if (this.phase === 'aiming') events.push({ type: 'lost', t, aim: this.lastAim, heldMs: t - this.grabT });
         this.reset();
       }
-      return { phase: this.phase, t, ratio: null, aim: this.phase === 'idle' ? null : this.lastAim, rawAim: null, handSize: null, palmSize: null, pinchPoint: null, events };
+      return { phase: this.phase, t, ratio: null, aim: this.phase === 'idle' ? null : this.lastAim, rawAim: null, handSize: null, palmSize: null, reach: null, pinchPoint: null, events };
     }
 
     this.missing = 0;
@@ -142,6 +144,7 @@ export class GestureEngine {
       y: (lm[THUMB_TIP].y + lm[INDEX_TIP].y) / 2,
       z: (lm[THUMB_TIP].z + lm[INDEX_TIP].z) / 2,
     };
+    const reach = dist(pinchPoint, lm[WRIST]);
     const rawAim = aimFromPoint(pinchPoint, zone, p.aimSpan);
     const aim = { x: this.fx.filter(rawAim.x * 1000, t) / 1000, y: this.fy.filter(rawAim.y * 1000, t) / 1000 };
     this.lastAim = aim;
@@ -164,6 +167,6 @@ export class GestureEngine {
       }
     }
 
-    return { phase: this.phase, t, ratio, aim, rawAim, handSize, palmSize, pinchPoint, events };
+    return { phase: this.phase, t, ratio, aim, rawAim, handSize, palmSize, reach, pinchPoint, events };
   }
 }

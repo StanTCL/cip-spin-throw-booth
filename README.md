@@ -1,15 +1,39 @@
 # CIP Spin & Throw Challenge
 
-Booth game for the Common ICT Programme. **Part 1, Spin:** the existing wheel-of-fortune quiz. **Part 2, Throw:** pinch-and-throw darts with the webcam (in progress). The full plan is in the *CIP Spin & Throw Challenge — Architecture and Build Plan* doc.
+Booth game for the Common ICT Programme. **Part 1, Spin:** your wheel-of-fortune quiz, unchanged; each correct answer earns a dart (minimum 1). **Part 2, Throw:** pinch-and-throw darts with the webcam (in progress; for now it shows the webcam check). The full plan is in the *CIP Spin & Throw Challenge — Architecture and Build Plan* doc.
 
-This folder is **Phase 0**: the wheel moved into the shared project, working offline, with the session controller skeleton and the webcam check.
+This folder covers **Phases 0 and 1**: your wheel works offline and is joined into the game flow, with button-panel support and a staff menu for the flow settings. **The wheel's own design and behaviour are as you built them.**
 
 ## Run it
 
 1. Copy your `nodejs` folder (the one `run.bat` used before) into this folder.
-2. Double-click **`run.bat`**. The first run installs new packages, so it needs internet once. Chrome opens at http://localhost:3000.
+2. Double-click **`run.bat`**. The first run after an update installs new packages, so it needs internet once. Chrome opens at http://localhost:3000.
 
-Your questions and layout carry over: they are saved in Chrome for `localhost:3000`, the same address as before.
+Your questions and layout carry over: they are saved in Chrome for `localhost:3000`.
+
+**Installing an update:** close the black `run.bat` window, copy everything from the new zip's `spin-throw` folder over your folder (your `nodejs`, `node_modules` and downloaded `public/media` and `public/models` stay), then double-click **`fetch-media.bat`** once. It re-links your downloaded media in a second, without internet. Then start `run.bat` again.
+
+## How the game flows (challenge mode)
+
+Start screen (press OK) → **your wheel** for the set number of questions → "N darts!" (one per correct answer, minimum 1; moves on after 8 s or on OK) → pinch tutorial → webcam check → card → QR → next player. Screens after the darts are placeholders until their phases are built; each says which phase.
+
+The wheel tells the game two things only: each answer (right or wrong), and when its result screen is closed. After the last question's result is closed, the game moves on to the darts.
+
+## The staff menu (` key)
+
+Press **`` ` ``** (top-left of the keyboard, under Esc) to open or close it. The button panel can't send that key, so visitors can't open it. Changes are saved at once.
+
+| Setting | Choices | Default |
+| --- | --- | --- |
+| Mode | Challenge (start → wheel → darts → throw) · Freeplay (your wheel on its own, as before) | Challenge |
+| Wheel questions per player | 1–5 | 3 |
+| Play zone (camera, Part 2) | Off · 80% · 65% · 50% of the picture tracked | 50% |
+
+**Buttons:** Enter and the A–D keys always work, exactly as your wheel already uses them. For a button panel, press **Learn all** and press each button when asked (OK, then A, B, C, D). Panels that act as a keyboard and panels that act as a game controller both work. Held-down buttons and switch bounce (two presses within 150 ms) count once. "Last press" shows what the game just received, which helps when wiring.
+
+**Tools:** restart this player; reload the question bank from the project files; jump to any screen for testing.
+
+The hand tracker loads in the background on the start screen, so Part 2 starts at once. This does not switch the camera on.
 
 ## Make it work with Wi-Fi off
 
@@ -29,17 +53,9 @@ Already offline with no extra steps: the styling (Tailwind), the Inter font, ico
 
 ## Make your bank the project default
 
-The game starts from `content/questions.json` and `content/settings.json` when Chrome has nothing saved (e.g. on a new laptop). To make your edits the default, save **Export Bank** as `content/questions.json` and **Export Config** as `content/settings.json`.
+The game starts from `content/questions.json` and `content/settings.json` when Chrome has nothing saved (e.g. on a new laptop). To make your edits the default, save **Export Bank** as `content/questions.json` and **Export Config** as `content/settings.json`. The bank in this folder has all 16 questions as A–D multiple choice.
 
-To throw away what Chrome has saved and start again from these files, open http://localhost:3000/?reset=1, or use the developer menu below.
-
-## Phase 0 check (your part)
-
-1. Press the **`` ` ``** key (top-left of the keyboard) to open the developer menu, then click **throw**. Or open http://localhost:3000/?stage=throw.
-2. Allow the camera. The first time, the tracker tests the graphics card and the processor and keeps the faster one (this can take ~10 s once; later starts take ~2 s).
-3. Hold a hand up 1.5–2 m away. A white skeleton should follow it; pinch thumb and first finger and the line between them turns red.
-4. Note down from the right-hand panel: **Tracking rate** (target 25+ fps), **Camera** fps, **Tracking time**, **Engine** and its start-up test numbers.
-5. Try the booth lighting; take 2 photos of the setup.
+To throw away what Chrome has saved and start again from these files, use **Reload content from files** in the staff menu, or open http://localhost:3000/?reset=1.
 
 ## Stopping the game and the camera
 
@@ -47,30 +63,31 @@ To throw away what Chrome has saved and start again from these files, open http:
 - **The game itself:** close the black `run.bat` window (or press Ctrl+C in it, then Y). Any game tab left open then stops working.
 - **Camera light still on?** Look for a tab with a camera icon: press Ctrl+Shift+A in Chrome and type `localhost` to list every game tab. In Windows, Settings → Privacy & security → Camera shows which app used the camera recently.
 
-## Developer menu and shortcuts
+## Testing shortcuts
 
-| Key / address | What it does |
+| Address | What it does |
 | --- | --- |
-| `` ` `` | Opens the developer menu: jump to any stage, switch **freeplay** / **challenge**, reset the session, reload content from the project files |
-| `?stage=throw` | Opens a stage directly (`attract`, `spin`, `dartsEarned`, `tutorial`, `throw`, `reveal`, `claim`). It is used once and removed from the address, so a reload goes back to the wheel |
+| `?stage=throw` | Opens a screen directly (`attract`, `spin`, `dartsEarned`, `tutorial`, `throw`, `reveal`, `claim`). Used once, then removed from the address |
 | `?reset=1` | Forgets the bank and layout saved in Chrome and reloads from `content/` |
-| `?delegate=cpu`, `gpu` or `auto` | Forces the tracking engine, or re-runs the start-up test |
+| `?delegate=cpu`, `gpu` or `auto` | Forces the tracking engine, or re-runs its start-up test |
+| `?hands=2` | Tracks up to 2 hands (slower; for comparison) |
 
-**Modes.** *Freeplay* (the default) is the wheel exactly as before: endless spins. *Challenge* previews the full flow: start screen, 3 questions, "You earned N darts" (one per correct answer, minimum 1), pinch tutorial, webcam check, card, QR claim, next player. The screens after the quiz are placeholders until their phases are built; each is labelled with its phase.
+## What changed in your wheel's code
 
-## What changed in the existing code
+Unchanged: `Wheel.tsx`, `ResultOverlay.tsx`, `MediaPlayer.tsx`, `Background.tsx`. The only differences elsewhere:
 
-- **Offline:** Tailwind and the Inter font are installed locally instead of loaded from the internet; the AI Studio import map, the unused Gemini key file and the missing `index.css` link are removed. Media goes through `lib/media.ts`, which swaps in downloaded copies.
-- **Content:** the starting bank and settings are files in `content/` (previously one blank question in `constants.ts`). The logo address is now a setting (`logoUrl`).
-- **Answer check** moved unchanged into `lib/answers.ts`. Sounds and confetti now play once: React's development mode was running them twice.
-- **Build fix:** `npm run build` failed on a type error (the question screen was passed zoom settings it did not declare). It now builds.
-- **`run.bat`** re-installs packages when they change, and no longer stops after the first install (it was missing `call`).
-- **New:** `Root.tsx` (stage router), `session/` (session controller), `screens/` (placeholders, developer menu), `throw/` (camera, hand tracker, webcam check), `scripts/` (offline helpers).
+- **Joining the flow (`App.tsx`):** two optional hooks, `onAnswered` and `onResultClosed`, so the game knows each answer and when the result screen closes. Nothing else in the wheel's behaviour depends on them.
+- **Offline media (`App.tsx`, `QuestionModal.tsx`):** image, logo, video and song addresses pass through `lib/media.ts`, which uses the downloaded copy when there is one. Downloaded question images also show when Chrome reports being offline.
+- **Bug fix, answer check:** moved into `lib/answers.ts`. An answer that is a small number (e.g. "3") was also read as option number 3, so the 4th option was marked right too. Your other answers are checked exactly as before.
+- **Bug fix, double sounds:** in development (`npm run dev`) every sound played twice and an answer would have been counted twice. The answer handling now runs once.
+- **Build fix:** `npm run build` failed on a type error (the question screen was passed zoom settings it didn't declare); they are now declared, unused as before.
+- `AdminPanel.tsx` imports the wheel colours from `lib/segments.ts` (same colours), so the starting bank and your admin panel build the same wheel.
+- **Outside the wheel:** Tailwind and the Inter font are installed locally; the AI Studio import map, the unused Gemini key file and the missing `index.css` link are removed; `run.bat` re-installs packages when they change and no longer stops after the first install.
 
 ## For developers
 
 ```
-npm test            # unit tests (session rules, answer check, media, pinch ratio)
+npm test            # unit tests (session, settings, buttons, answer check, media, pinch, play zone)
 npm run build       # type-check and production build
 npm run fetch-media # same as fetch-media.bat
 ```

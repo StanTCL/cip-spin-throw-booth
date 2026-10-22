@@ -96,15 +96,26 @@ async function main() {
   const failed = [];
 
   console.log(`Downloading ${urls.size} media file(s) and the hand model...\n`);
+  const onDisk = fs.readdirSync(mediaDir);
+  let restored = 0;
   for (const url of urls) {
     const existing = map[url];
     if (existing && fs.existsSync(path.join(root, 'public', existing))) {
       skipped++;
       continue;
     }
+    // Files are named after their link, so one downloaded earlier is found even if
+    // media-map.json was replaced (e.g. by copying an update over this folder).
+    const prefix = crypto.createHash('sha1').update(url).digest('hex').slice(0, 12);
+    const already = onDisk.find((f) => f.startsWith(`${prefix}.`));
+    if (already) {
+      map[url] = `/media/${already}`;
+      restored++;
+      continue;
+    }
     try {
       const { bytes, type } = await download(url);
-      const name = `${crypto.createHash('sha1').update(url).digest('hex').slice(0, 12)}.${extFor(url, type)}`;
+      const name = `${prefix}.${extFor(url, type)}`;
       fs.writeFileSync(path.join(mediaDir, name), bytes);
       map[url] = `/media/${name}`;
       ok++;
@@ -130,7 +141,7 @@ async function main() {
   }
 
   fs.writeFileSync(mapFile, JSON.stringify(map, null, 2) + '\n');
-  console.log(`\nDone: ${ok} downloaded, ${skipped} already here, ${failed.length} failed.`);
+  console.log(`\nDone: ${ok} downloaded, ${skipped + restored} already here${restored ? ` (${restored} re-linked)` : ''}, ${failed.length} failed.`);
   if (failed.length) {
     console.log('The game still works online for the failed files. See README to add them by hand.');
     process.exitCode = 1;

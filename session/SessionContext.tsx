@@ -1,31 +1,9 @@
 import React, { createContext, useContext, useEffect, useMemo, useReducer } from 'react';
-import {
-  DEFAULT_CONFIG,
-  initialState,
-  Mode,
-  SessionAction,
-  sessionReducer,
-  SessionConfig,
-  SessionState,
-  Stage,
-  STAGES,
-} from './session';
-
-const CONFIG_KEY = 'cipSessionConfig_v1';
-
-function loadConfig(): SessionConfig {
-  try {
-    const saved = JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}');
-    const mode: Mode = saved.mode === 'challenge' ? 'challenge' : 'freeplay';
-    const n = Number(saved.questionsPerPlayer);
-    return { mode, questionsPerPlayer: Number.isInteger(n) && n > 0 ? n : DEFAULT_CONFIG.questionsPerPlayer };
-  } catch {
-    return DEFAULT_CONFIG;
-  }
-}
+import { initialState, SessionAction, sessionReducer, SessionState, Stage, STAGES } from './session';
+import { loadSettings, saveSettings } from './settings';
 
 function boot(): SessionState {
-  let state = initialState(loadConfig());
+  let state = initialState(loadSettings());
   // Developer shortcut: open e.g. http://localhost:3000/?stage=throw to jump to a stage.
   const params = new URLSearchParams(window.location.search);
   const stage = params.get('stage') as Stage | null;
@@ -50,13 +28,8 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, dispatch] = useReducer(sessionReducer, undefined, boot);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(CONFIG_KEY, JSON.stringify(state.config));
-    } catch {
-      /* storage unavailable: the setting just won't persist */
-    }
-  }, [state.config]);
+  // The booth settings are the session's config: save them whenever staff change one.
+  useEffect(() => saveSettings(state.config), [state.config]);
 
   const value = useMemo(() => ({ state, dispatch }), [state]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

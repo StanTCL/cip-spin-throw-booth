@@ -17,7 +17,6 @@ const TARGET_FPS = 25;
 const PINCH_CLOSE = 0.25;
 const PINCH_OPEN = 0.4;
 const CAMERA_KEY = 'cipCameraId';
-const ZONE_KEY = 'cipPlayZone';
 
 interface HandReadout {
   handedness: 'Left' | 'Right';
@@ -105,10 +104,18 @@ function drawHands(canvas: HTMLCanvasElement, hands: HandFrame[], zone: Zone): v
 
 interface WebcamSpikeProps {
   dartsEarned: number;
+  /** Play zone from the booth settings (share of the picture tracked). */
+  zoneSize?: number;
+  onZoneChange?: (size: number) => void;
   onContinue: () => void;
 }
 
-const WebcamSpike: React.FC<WebcamSpikeProps> = ({ dartsEarned, onContinue }) => {
+const WebcamSpike: React.FC<WebcamSpikeProps> = ({
+  dartsEarned,
+  zoneSize = DEFAULT_ZONE_SIZE,
+  onZoneChange = () => {},
+  onContinue,
+}) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const trackerRef = useRef<HandTracker | null>(null);
@@ -126,24 +133,10 @@ const WebcamSpike: React.FC<WebcamSpikeProps> = ({ dartsEarned, onContinue }) =>
   });
   const [stats, setStats] = useState<Stats | null>(null);
   const [visible, setVisible] = useState(() => document.visibilityState !== 'hidden');
-  const [zoneSize, setZoneSize] = useState<number>(() => {
-    try {
-      const saved = Number(localStorage.getItem(ZONE_KEY));
-      return (ZONE_SIZES as readonly number[]).includes(saved) && saved > 0 ? saved : DEFAULT_ZONE_SIZE;
-    } catch {
-      return DEFAULT_ZONE_SIZE;
-    }
-  });
   // Read by the frame loop without restarting the camera when the zone changes.
   const zoneRef = useRef<Zone>(centredZone(zoneSize));
-  useEffect(() => {
-    zoneRef.current = centredZone(zoneSize);
-    try {
-      localStorage.setItem(ZONE_KEY, String(zoneSize));
-    } catch {
-      /* ignore */
-    }
-  }, [zoneSize]);
+  zoneRef.current = centredZone(zoneSize);
+  const setZoneSize = onZoneChange;
 
   // Switch the camera off while this tab is hidden or minimised, and back on when it returns.
   useEffect(() => {

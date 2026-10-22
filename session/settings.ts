@@ -1,0 +1,98 @@
+/**
+ * Booth settings: the game-flow choices staff may change on the day from the staff
+ * menu (the ` key). They never change the wheel itself. Saved in this browser.
+ */
+
+export type Mode = 'freeplay' | 'challenge';
+
+export type ButtonAction = 'ok' | 'a' | 'b' | 'c' | 'd';
+export type Binding = { kind: 'key'; key: string } | { kind: 'pad'; button: number };
+
+export interface BoothSettings {
+  /** challenge: start screen → wheel → darts → Part 2. freeplay: the wheel on its own, as before. */
+  mode: Mode;
+  /** Wheel questions each player answers before Part 2 (one dart per correct answer, minimum 1). */
+  questionsPerPlayer: number;
+  /** Share of the camera picture tracked in Part 2 (see throw/playZone.ts). */
+  playZone: number;
+  /**
+   * Extra inputs for each button, learned from the button panel. The keyboard keys
+   * Enter and A-D always work as well.
+   */
+  buttons: Partial<Record<ButtonAction, Binding>>;
+}
+
+export const BUTTON_ACTIONS: ButtonAction[] = ['ok', 'a', 'b', 'c', 'd'];
+/** The key each action stands for (what the wheel already listens to). */
+export const ACTION_KEYS: Record<ButtonAction, string> = { ok: 'Enter', a: 'a', b: 'b', c: 'c', d: 'd' };
+
+export const CHOICES = {
+  questionsPerPlayer: [1, 2, 3, 4, 5],
+  playZone: [1, 0.8, 0.65, 0.5],
+};
+
+export const DEFAULT_SETTINGS: BoothSettings = {
+  mode: 'challenge',
+  questionsPerPlayer: 3,
+  playZone: 0.5,
+  // Common default for USB arcade encoders that appear as a game controller.
+  buttons: {
+    ok: { kind: 'pad', button: 0 },
+    a: { kind: 'pad', button: 1 },
+    b: { kind: 'pad', button: 2 },
+    c: { kind: 'pad', button: 3 },
+    d: { kind: 'pad', button: 4 },
+  },
+};
+
+function pick<T>(value: unknown, allowed: readonly T[], fallback: T): T {
+  return allowed.includes(value as T) ? (value as T) : fallback;
+}
+
+function validBinding(b: unknown): Binding | undefined {
+  if (!b || typeof b !== 'object') return undefined;
+  const o = b as Record<string, unknown>;
+  if (o.kind === 'key' && typeof o.key === 'string' && o.key) return { kind: 'key', key: o.key };
+  if (o.kind === 'pad' && Number.isInteger(o.button) && (o.button as number) >= 0) return { kind: 'pad', button: o.button as number };
+  return undefined;
+}
+
+/** Fill in anything missing or invalid with the defaults (older saved settings are ignored safely). */
+export function normalizeSettings(raw: unknown): BoothSettings {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const d = DEFAULT_SETTINGS;
+  const buttons: BoothSettings['buttons'] = {};
+  const rawButtons = (r.buttons && typeof r.buttons === 'object' ? r.buttons : d.buttons) as Record<string, unknown>;
+  for (const a of BUTTON_ACTIONS) {
+    const b = validBinding(rawButtons[a]);
+    if (b) buttons[a] = b;
+  }
+  return {
+    mode: pick(r.mode, ['freeplay', 'challenge'] as Mode[], d.mode),
+    questionsPerPlayer: pick(r.questionsPerPlayer, CHOICES.questionsPerPlayer, d.questionsPerPlayer),
+    playZone: pick(r.playZone, CHOICES.playZone, d.playZone),
+    buttons,
+  };
+}
+
+const SETTINGS_KEY = 'cipBoothSettings_v1';
+
+export function loadSettings(): BoothSettings {
+  try {
+    const saved = localStorage.getItem(SETTINGS_KEY);
+    if (saved) return normalizeSettings(JSON.parse(saved));
+    // First run of this version: keep the play zone chosen in the Phase 0 webcam check.
+    const zone = Number(localStorage.getItem('cipPlayZone'));
+    return normalizeSettings({ ...DEFAULT_SETTINGS, playZone: zone || DEFAULT_SETTINGS.playZone });
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+export function saveSettings(s: BoothSettings): void {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+  } catch {
+    /* storage unavailable: settings last until the page is closed */
+  }
+}

@@ -11,9 +11,9 @@ describe('dartsFor', () => {
   });
 });
 
-describe('freeplay mode (Phase 0 default)', () => {
+describe('freeplay mode', () => {
   it('starts on the wheel and never leaves it', () => {
-    let s = initialState();
+    let s = initialState({ mode: 'freeplay' });
     expect(s.session.stage).toBe('spin');
     for (let i = 0; i < 6; i++) s = run(s, answer(`q${i}`, true), { type: 'resultClosed' });
     expect(s.session.stage).toBe('spin');
@@ -81,9 +81,21 @@ describe('challenge mode', () => {
   });
 
   it('switching mode starts a fresh session', () => {
-    const s = run(challenge(), { type: 'start' }, answer('q1', true), { type: 'setMode', mode: 'freeplay' });
+    const s = run(challenge(), { type: 'start' }, answer('q1', true), { type: 'updateSettings', patch: { mode: 'freeplay' } });
     expect(s.config.mode).toBe('freeplay');
     expect(s.session).toMatchObject({ stage: 'spin', correct: 0 });
+  });
+
+  it('challenge is the default mode', () => {
+    expect(initialState().session.stage).toBe('attract');
+  });
+
+  it('a pace change applies to the current player without restarting', () => {
+    let s = run(challenge(), { type: 'start' }, answer('q1', true), { type: 'resultClosed' });
+    s = run(s, { type: 'updateSettings', patch: { questionsPerPlayer: 2 } });
+    expect(s.session).toMatchObject({ stage: 'spin', correct: 1 });
+    s = run(s, answer('q2', true), { type: 'resultClosed' });
+    expect(s.session).toMatchObject({ stage: 'dartsEarned', dartsEarned: 2 });
   });
 
   it('developer jump to a Part 2 stage fills in darts earned', () => {

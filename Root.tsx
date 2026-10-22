@@ -1,18 +1,36 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import App from './App';
 import StagePlaceholder from './screens/StagePlaceholder';
-import DevBar from './screens/DevBar';
+import DartsEarned from './screens/DartsEarned';
+import StaffMenu from './screens/StaffMenu';
 import WebcamSpike from './throw/WebcamSpike';
+import { getHandTracker } from './throw/handTracker';
 import { useSession } from './session/SessionContext';
+import { installButtonLayer } from './input/buttons';
 
 /**
  * Top of the app: shows the screen for the current session stage.
- * Part 1 (spin) is the existing wheel, unchanged. Part 2 is the webcam spike for now.
- * The other stages are placeholders that later phases replace.
+ * Part 1 (spin) is the original wheel, unchanged; it only reports each answer and
+ * when its result screen closes. Part 2 is the webcam check for now.
+ * Placeholders mark stages that later phases build.
  */
 const Root: React.FC = () => {
   const { state, dispatch } = useSession();
   const { session, config } = state;
+  const challenge = config.mode === 'challenge';
+
+  // Button panel: debounce, learned buttons and game-controller panels (input/buttons.ts).
+  const buttonsRef = useRef(config.buttons);
+  buttonsRef.current = config.buttons;
+  useEffect(() => installButtonLayer(() => buttonsRef.current), []);
+
+  // Load the hand tracker in the background on the start screen, so Part 2 never waits.
+  // The camera is not switched on by this.
+  useEffect(() => {
+    if (!challenge || session.stage !== 'attract') return;
+    const ric = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1500));
+    ric(() => getHandTracker().catch(() => {}));
+  }, [challenge, session.stage]);
 
   const onAnswered = useCallback(
     (questionId: string, correct: boolean) => dispatch({ type: 'answered', questionId, correct }),
@@ -22,6 +40,7 @@ const Root: React.FC = () => {
   const next = useCallback(() => dispatch({ type: 'next' }), [dispatch]);
   const start = useCallback(() => dispatch({ type: 'start' }), [dispatch]);
   const throwDone = useCallback(() => dispatch({ type: 'throwDone', score: 0 }), [dispatch]);
+  const setZone = useCallback((playZone: number) => dispatch({ type: 'updateSettings', patch: { playZone } }), [dispatch]);
 
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -43,16 +62,7 @@ const Root: React.FC = () => {
       );
       break;
     case 'dartsEarned':
-      screen = (
-        <StagePlaceholder
-          eyebrow="Part 1 complete"
-          title={`You earned ${plural(session.dartsEarned, 'dart')}!`}
-          body={`${session.correct} of ${session.questionIds.length} correct`}
-          hint="Continue"
-          builtIn="Phase 1"
-          onContinue={next}
-        />
-      );
+      screen = <DartsEarned darts={session.dartsEarned} marks={session.marks} autoContinueSeconds={8} onContinue={next} />;
       break;
     case 'tutorial':
       screen = (
@@ -67,7 +77,9 @@ const Root: React.FC = () => {
       );
       break;
     case 'throw':
-      screen = <WebcamSpike dartsEarned={session.dartsEarned} onContinue={throwDone} />;
+      screen = (
+        <WebcamSpike dartsEarned={session.dartsEarned} zoneSize={config.playZone} onZoneChange={setZone} onContinue={throwDone} />
+      );
       break;
     case 'reveal':
       screen = (
@@ -98,7 +110,7 @@ const Root: React.FC = () => {
   return (
     <>
       {screen}
-      <DevBar />
+      <StaffMenu />
     </>
   );
 };

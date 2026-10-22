@@ -6,24 +6,24 @@
  * Pure functions only (no React, no timers), so every rule is unit-tested in
  * session.test.ts. The React wiring is in SessionContext.tsx.
  *
- * Two modes:
- *   - freeplay  (Phase 0 default): the wheel behaves exactly as before, endless spins.
- *   - challenge: the full Spin & Throw flow. Phase 1 makes it the booth default.
+ * Two modes (a booth setting):
+ *   - challenge (default): the full Spin & Throw flow.
+ *   - freeplay: the wheel as it was before, endless spins, no darts.
  */
+import { BoothSettings, DEFAULT_SETTINGS } from './settings';
 
 export type Stage = 'attract' | 'spin' | 'dartsEarned' | 'tutorial' | 'throw' | 'reveal' | 'claim';
-export type Mode = 'freeplay' | 'challenge';
+export type { Mode } from './settings';
 
 export const STAGES: Stage[] = ['attract', 'spin', 'dartsEarned', 'tutorial', 'throw', 'reveal', 'claim'];
 
-export interface SessionConfig {
-  mode: Mode;
-  questionsPerPlayer: number;
-}
+/** The session runs on the booth settings (mode, questions per player, ...). */
+export type SessionConfig = BoothSettings;
 
 export interface Session {
   stage: Stage;
   questionIds: string[]; // answered this session, in order
+  marks: boolean[]; // right or wrong for each, same order
   correct: number;
   dartsEarned: number; // set when Part 1 ends: max(1, correct)
   dartScore: number;
@@ -43,15 +43,16 @@ export type SessionAction =
   | { type: 'next' }
   | { type: 'throwDone'; score: number }
   | { type: 'reset' }
-  | { type: 'setMode'; mode: Mode }
-  | { type: 'goto'; stage: Stage }; // developer menu only
+  | { type: 'updateSettings'; patch: Partial<BoothSettings> }
+  | { type: 'goto'; stage: Stage }; // staff menu only
 
-export const DEFAULT_CONFIG: SessionConfig = { mode: 'freeplay', questionsPerPlayer: 3 };
+export const DEFAULT_CONFIG: SessionConfig = DEFAULT_SETTINGS;
 
 export function newSession(config: SessionConfig): Session {
   return {
     stage: config.mode === 'freeplay' ? 'spin' : 'attract',
     questionIds: [],
+    marks: [],
     correct: 0,
     dartsEarned: 0,
     dartScore: 0,
@@ -59,8 +60,9 @@ export function newSession(config: SessionConfig): Session {
   };
 }
 
-export function initialState(config: SessionConfig = DEFAULT_CONFIG): SessionState {
-  return { config, session: newSession(config), playersServed: 0 };
+export function initialState(config: Partial<SessionConfig> = {}): SessionState {
+  const full = { ...DEFAULT_CONFIG, ...config };
+  return { config: full, session: newSession(full), playersServed: 0 };
 }
 
 /** Each correct answer earns a dart, with a minimum of 1 so every player throws. */
@@ -99,6 +101,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         session: {
           ...session,
           questionIds: [...session.questionIds, action.questionId],
+          marks: [...session.marks, action.correct],
           correct: session.correct + (action.correct ? 1 : 0),
         },
       };
@@ -129,9 +132,11 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
     case 'reset':
       return { ...state, session: newSession(config) };
 
-    case 'setMode': {
-      const nextConfig = { ...config, mode: action.mode };
-      return { ...state, config: nextConfig, session: newSession(nextConfig) };
+    case 'updateSettings': {
+      const nextConfig = { ...config, ...action.patch };
+      // A new mode starts a fresh session; anything else applies to the current player.
+      const session = nextConfig.mode !== config.mode ? newSession(nextConfig) : state.session;
+      return { ...state, config: nextConfig, session };
     }
 
     case 'goto': {

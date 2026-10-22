@@ -1,0 +1,221 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useSession } from '../session/SessionContext';
+import { STAGES } from '../session/session';
+import { BoothSettings, BUTTON_ACTIONS, ButtonAction, CHOICES, DEFAULT_SETTINGS } from '../session/settings';
+import { describeBinding, InputSeen, learnNext, onInput } from '../input/buttons';
+import { STORAGE_KEY } from '../constants';
+
+/**
+ * Staff menu, toggled with the ` key (top-left of the keyboard). The button panel
+ * can't send that key, so visitors can't open it. It only changes the game flow
+ * around the wheel, never the wheel itself. Changes are saved at once.
+ */
+
+const ACTION_LABEL: Record<ButtonAction, string> = { ok: 'OK / Spin', a: 'A', b: 'B', c: 'C', d: 'D' };
+
+interface SegProps<T> {
+  label: string;
+  hint?: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (v: T) => void;
+}
+
+function Seg<T extends string | number>({ label, hint, value, options, onChange }: SegProps<T>) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">{label}</span>
+        {hint && <span className="text-[11px] text-slate-500 text-right">{hint}</span>}
+      </div>
+      <div className="flex gap-1">
+        {options.map((o) => (
+          <button
+            key={String(o.value)}
+            onClick={() => onChange(o.value)}
+            className={`flex-1 px-1.5 py-2 rounded-lg text-[12px] font-bold transition-colors ${
+              o.value === value ? 'bg-red-600 text-white' : 'bg-white/5 text-slate-300 hover:bg-white/10'
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+  <section className="flex flex-col gap-4 py-5 border-t border-white/10 first:border-0 first:pt-0">
+    <h3 className="text-xs font-black uppercase tracking-[0.25em] text-red-400">{title}</h3>
+    {children}
+  </section>
+);
+
+const StaffMenu: React.FC = () => {
+  const { state, dispatch } = useSession();
+  const [open, setOpen] = useState(false);
+  const [learning, setLearning] = useState<ButtonAction[]>([]);
+  const [lastInput, setLastInput] = useState<InputSeen | null>(null);
+  const { session, config: s } = state;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === '`') setOpen((o) => !o);
+      if (e.key === 'Escape') setLearning([]);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => (open ? onInput(setLastInput) : undefined), [open]);
+
+  // Learning: the next button press is recorded for the first button in the queue.
+  const settingsRef = useRef(s);
+  settingsRef.current = s;
+  useEffect(() => {
+    if (!learning.length) return;
+    const [action, ...rest] = learning;
+    return learnNext((binding) => {
+      const buttons = { ...settingsRef.current.buttons };
+      // One input can only mean one button.
+      for (const a of BUTTON_ACTIONS) {
+        const b = buttons[a];
+        const same =
+          b &&
+          ((b.kind === 'pad' && binding.kind === 'pad' && b.button === binding.button) ||
+            (b.kind === 'key' && binding.kind === 'key' && b.key === binding.key));
+        if (same) delete buttons[a];
+      }
+      buttons[action] = binding;
+      dispatch({ type: 'updateSettings', patch: { buttons } });
+      setLearning(rest);
+    });
+  }, [learning, dispatch]);
+
+  if (!open) return null;
+
+  const set = (patch: Partial<BoothSettings>) => dispatch({ type: 'updateSettings', patch });
+
+  const reloadFromFiles = () => {
+    if (!window.confirm('Replace the question bank and layout saved in this browser with the project files (content/)? Export first if you want to keep your edits.')) return;
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
+    window.location.reload();
+  };
+
+  const small = 'px-3 py-2 rounded-lg text-[12px] font-bold bg-white/5 text-slate-200 hover:bg-white/10 transition-colors';
+
+  return (
+    <div
+      className="fixed top-0 right-0 z-[1000] h-screen w-[min(100vw,420px)] overflow-y-auto scrollbar-hide border-l border-white/10 bg-slate-900/[0.97] backdrop-blur-xl px-6 py-6 text-white shadow-2xl font-sans"
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      <div className="flex items-start justify-between mb-5">
+        <div>
+          <p className="text-lg font-black uppercase tracking-tight">Staff menu</p>
+          <p className="text-[12px] text-slate-400">
+            Players today: {state.playersServed} · now: {session.stage}
+            {s.mode === 'challenge' && session.stage === 'spin' && ` (${session.questionIds.length}/${s.questionsPerPlayer} answered)`}
+          </p>
+        </div>
+        <button onClick={() => setOpen(false)} className="text-[12px] text-slate-400 hover:text-white">
+          ` to close
+        </button>
+      </div>
+
+      <Section title="Game flow">
+        <Seg
+          label="Mode"
+          hint={s.mode === 'freeplay' ? 'the wheel on its own' : 'wheel → darts → throw'}
+          value={s.mode}
+          options={[
+            { value: 'challenge', label: 'Challenge' },
+            { value: 'freeplay', label: 'Freeplay' },
+          ]}
+          onChange={(v) => set({ mode: v })}
+        />
+        <Seg
+          label="Wheel questions per player"
+          hint="1 dart per correct answer"
+          value={s.questionsPerPlayer}
+          options={CHOICES.questionsPerPlayer.map((v) => ({ value: v, label: String(v) }))}
+          onChange={(v) => set({ questionsPerPlayer: v })}
+        />
+        <Seg
+          label="Play zone (camera, Part 2)"
+          hint="tracked share of the picture"
+          value={s.playZone}
+          options={CHOICES.playZone.map((v) => ({ value: v, label: v === 1 ? 'Off' : `${Math.round(v * 100)}%` }))}
+          onChange={(v) => set({ playZone: v })}
+        />
+      </Section>
+
+      <Section title="Buttons">
+        <p className="text-[12px] text-slate-400 -mt-2">
+          Enter and the A-D keys always work. To use a button panel, press <b>Learn all</b> and press each button when asked.
+        </p>
+        <div className="flex flex-col gap-1.5">
+          {BUTTON_ACTIONS.map((a) => (
+            <div key={a} className={`flex items-center gap-3 rounded-lg px-3 py-2 ${learning[0] === a ? 'bg-amber-500/20 ring-1 ring-amber-400' : 'bg-white/5'}`}>
+              <span className="w-20 text-sm font-black">{ACTION_LABEL[a]}</span>
+              <span className="flex-1 text-[12px] text-slate-300">
+                {learning[0] === a ? 'Press this button now…' : describeBinding(s.buttons[a])}
+              </span>
+              <button onClick={() => setLearning([a])} className="text-[11px] font-bold text-slate-300 hover:text-white">
+                Learn
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => setLearning([...BUTTON_ACTIONS])} className={small}>
+            Learn all
+          </button>
+          {learning.length > 0 && (
+            <button onClick={() => setLearning([])} className={small}>
+              Cancel (Esc)
+            </button>
+          )}
+          <button onClick={() => set({ buttons: DEFAULT_SETTINGS.buttons })} className={small}>
+            Reset buttons
+          </button>
+        </div>
+        <p className="text-[12px] text-slate-500">
+          Last press:{' '}
+          {lastInput ? `${describeBinding(lastInput.binding)} → ${lastInput.action ? ACTION_LABEL[lastInput.action] : 'not assigned'}` : 'none yet'}
+        </p>
+      </Section>
+
+      <Section title="Tools">
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => dispatch({ type: 'reset' })} className={small}>
+            Restart this player
+          </button>
+          <button onClick={reloadFromFiles} className={small}>
+            Reload content from files
+          </button>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-500">Jump to screen (testing)</span>
+          <div className="flex flex-wrap gap-1">
+            {STAGES.map((st) => (
+              <button
+                key={st}
+                onClick={() => dispatch({ type: 'goto', stage: st })}
+                className={`px-2 py-1 rounded-md text-[11px] font-bold ${st === session.stage ? 'bg-red-600 text-white' : 'bg-white/5 text-slate-400 hover:bg-white/10'}`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+        </div>
+      </Section>
+    </div>
+  );
+};
+
+export default StaffMenu;

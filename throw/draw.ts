@@ -104,6 +104,8 @@ export interface BoardView {
   flights: Flight[];
   stuck: Stuck[];
   now: number;
+  /** Draw darts flat on this canvas (only when the 3D darts can't run). */
+  flatDarts: boolean;
 }
 
 const ease = (u: number) => 1 - (1 - u) * (1 - u);
@@ -155,12 +157,14 @@ export function drawBoardOverlay(canvas: HTMLCanvasElement, v: BoardView): void 
   v.stuck.forEach((d, i) => {
     const p = px(d.at);
     const age = v.stuck.length - 1 - i;
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.6)';
-    ctx.shadowBlur = 6;
-    ctx.shadowOffsetY = 3;
-    drawDartBack(ctx, p.x, p.y, Math.max(12, 22 * mm), 0.4 + i, Math.max(0.35, 1 - age * 0.12));
-    ctx.restore();
+    if (v.flatDarts) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.6)';
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 3;
+      drawDartBack(ctx, p.x, p.y, Math.max(12, 22 * mm), 0.4 + i, Math.max(0.35, 1 - age * 0.12));
+      ctx.restore();
+    }
     // The newest dart shows its score for a moment.
     const since = v.now - d.t;
     if (age === 0 && since < 1800) {
@@ -174,7 +178,7 @@ export function drawBoardOverlay(canvas: HTMLCanvasElement, v: BoardView): void 
       ctx.lineWidth = 5;
       ctx.strokeStyle = 'rgba(2,6,23,0.85)';
       const text = d.points ? `${d.label}  +${d.points}` : 'MISS';
-      const ty = p.y - 26;
+      const ty = p.y - (v.flatDarts ? 26 : 52 * mm + 20);
       ctx.strokeText(text, p.x, ty);
       ctx.fillStyle = d.points ? '#fde047' : '#94a3b8';
       ctx.fillText(text, p.x, ty);
@@ -189,8 +193,8 @@ export function drawBoardOverlay(canvas: HTMLCanvasElement, v: BoardView): void 
     }
   });
 
-  // Darts in flight: from below the board (the player's hand) along an arc into the board.
-  for (const f of v.flights) {
+  // Darts in flight (flat fallback only; normally the 3D darts draw these).
+  for (const f of v.flatDarts ? v.flights : []) {
     const u = Math.min(1, Math.max(0, (v.now - f.t0) / f.dur));
     const start = px({ x: f.from.x * 0.6, y: AREA_H * 0.62 });
     const end = px(f.to);

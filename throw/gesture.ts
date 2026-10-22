@@ -95,6 +95,9 @@ export class GestureEngine {
   private missing = 0;
   private grabT = 0;
   private lastAim: Aim | null = null;
+  /** Palm size when the dart was picked up, and the last few before it. */
+  private holdSize = 0;
+  private recentPalm: number[] = [];
   private fx: OneEuroFilter;
   private fy: OneEuroFilter;
 
@@ -115,6 +118,8 @@ export class GestureEngine {
     this.openCount = 0;
     this.missing = 0;
     this.lastAim = null;
+    this.holdSize = 0;
+    this.recentPalm = [];
     this.fx.reset();
     this.fy.reset();
   }
@@ -135,10 +140,15 @@ export class GestureEngine {
 
     this.missing = 0;
     const lm = hand.landmarks;
-    const ratio = pinchRatio(lm, aspect);
     const dist = (a: Point3, b: Point3) => Math.hypot((a.x - b.x) * aspect, a.y - b.y);
     const handSize = dist(lm[WRIST], lm[MIDDLE_KNUCKLE]);
     const palmSize = Math.max(handSize, dist(lm[INDEX_KNUCKLE], lm[PINKY_KNUCKLE]) * 1.25, dist(lm[WRIST], lm[INDEX_KNUCKLE]), dist(lm[WRIST], lm[PINKY_KNUCKLE]));
+    const gap = dist(lm[THUMB_TIP], lm[INDEX_TIP]);
+    // Before a grab: gap ÷ hand size (pinchRatio). While holding: gap ÷ the larger of the palm now
+    // and 70% of the palm at pick-up. Drawing the hand back for a throw tips it, so it looks much
+    // shorter on camera while the fingers stay pinched; dividing by that shrinking size made the
+    // pinch look open and dropped the dart mid wind-up (Stan's recording, 22 Oct).
+    const ratio = this.phase === 'aiming' && this.holdSize ? gap / Math.max(palmSize, 0.7 * this.holdSize) : pinchRatio(lm, aspect);
     const pinchPoint = {
       x: (lm[THUMB_TIP].x + lm[INDEX_TIP].x) / 2,
       y: (lm[THUMB_TIP].y + lm[INDEX_TIP].y) / 2,
@@ -151,9 +161,12 @@ export class GestureEngine {
 
     if (this.phase !== 'aiming') {
       this.phase = 'tracking';
+      this.recentPalm.push(palmSize);
+      if (this.recentPalm.length > 4) this.recentPalm.shift();
       this.closeCount = ratio < p.closeRatio ? this.closeCount + 1 : 0;
       if (this.closeCount >= p.closeFrames) {
         this.phase = 'aiming';
+        this.holdSize = Math.max(...this.recentPalm);
         this.grabT = t;
         this.openCount = 0;
         events.push({ type: 'grab', t, aim });
@@ -164,6 +177,8 @@ export class GestureEngine {
         events.push({ type: 'release', t, aim, heldMs: t - this.grabT });
         this.phase = 'tracking';
         this.closeCount = 0;
+        this.holdSize = 0;
+        this.recentPalm = [];
       }
     }
 

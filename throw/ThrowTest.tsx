@@ -7,6 +7,7 @@ import { useHandStream, StreamFrame } from './useHandStream';
 import { drawBoardOverlay, drawPreview, drawRatioGraph, Flight, HistoryPoint, Stuck } from './draw';
 import { land, LiveThrow, PowerVerdict, scoreAt, ThrowEstimator, ThrowParams } from './throwModel';
 import Dartboard from './Dartboard';
+import { Darts3D, webglAvailable } from './Darts3D';
 import TuningPanel from './TuningPanel';
 
 /**
@@ -55,7 +56,7 @@ type Badge = GesturePhase | 'flicking';
 const PHASE_TEXT: Record<Badge, { label: string; tone: string }> = {
   idle: { label: 'No hand in view', tone: 'bg-white/10 text-slate-300' },
   tracking: { label: 'Hand open: pinch to pick up', tone: 'bg-emerald-500/20 text-emerald-300' },
-  aiming: { label: 'Holding a dart: aim, then flick', tone: 'bg-red-500/25 text-red-200' },
+  aiming: { label: 'Holding a dart: aim, then throw', tone: 'bg-red-500/25 text-red-200' },
   flicking: { label: 'Throwing!', tone: 'bg-orange-500/30 text-orange-200' },
 };
 
@@ -90,6 +91,8 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
     sigma: throwParams.scatter,
   });
   const boardCanvas = useRef<HTMLCanvasElement>(null);
+  const dartsCanvas = useRef<HTMLCanvasElement>(null);
+  const darts3d = useRef<Darts3D | null>(null);
   const previewCanvas = useRef<HTMLCanvasElement>(null);
   const graphCanvas = useRef<HTMLCanvasElement>(null);
   const paramsRef = useRef(params);
@@ -119,22 +122,37 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
     historyRef.current = [];
     flightsRef.current = [];
     stuckRef.current = [];
+    darts3d.current?.clear();
     setCounts({ throws: 0, returned: 0, best: 0 });
     setLast(null);
   }, [replay?.run]);
 
   // The board is drawn every animation frame, so darts fly smoothly whatever the camera rate.
   useEffect(() => {
+    // 3D darts when the browser can draw WebGL; flat ones otherwise.
+    if (dartsCanvas.current && webglAvailable()) {
+      try {
+        darts3d.current = new Darts3D(dartsCanvas.current);
+      } catch {
+        darts3d.current = null;
+      }
+    }
     let raf = 0;
     const draw = () => {
       const now = performance.now();
+      darts3d.current?.render(now);
       const done = flightsRef.current.filter((f) => now - f.t0 >= f.dur);
       if (done.length) flightsRef.current = flightsRef.current.filter((f) => now - f.t0 < f.dur);
-      if (boardCanvas.current) drawBoardOverlay(boardCanvas.current, { ...viewRef.current, flights: flightsRef.current, stuck: stuckRef.current, now });
+      if (boardCanvas.current)
+        drawBoardOverlay(boardCanvas.current, { ...viewRef.current, flights: flightsRef.current, stuck: stuckRef.current, now, flatDarts: !darts3d.current });
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      darts3d.current?.dispose();
+      darts3d.current = null;
+    };
   }, []);
 
   const noticeTimer = useRef<number | undefined>(undefined);
@@ -161,6 +179,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
         const l = land(outcome, tp);
         const score = scoreAt(l.at);
         flightsRef.current.push({ from: outcome.from, to: l.at, t0: now, dur: FLIGHT_MS, verdict: l.verdict });
+        darts3d.current?.throwDart(outcome.from, l.at, now, FLIGHT_MS);
         lockUntilRef.current = now + FLIGHT_MS + LOCK_MS;
         window.setTimeout(() => {
           stuckRef.current.push({ at: l.at, label: score.label, points: score.points, verdict: l.verdict, t: performance.now() });
@@ -287,6 +306,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
         <div className="relative flex-1 min-h-0 min-w-0 flex items-center justify-center">
           <div className="relative aspect-[4/3]" style={{ width: 'min(100%, calc((100vh - 110px) * 4 / 3))' }}>
             <Dartboard className="absolute inset-0 w-full h-full" />
+            <canvas ref={dartsCanvas} className="absolute inset-0 w-full h-full pointer-events-none" />
             <canvas ref={boardCanvas} className="absolute inset-0 w-full h-full pointer-events-none" />
             <div className="absolute left-0 top-0 pointer-events-none">
               <span className={`inline-block px-4 py-1.5 rounded-full text-sm font-black uppercase tracking-wider ${phase.tone}`}>{phase.label}</span>

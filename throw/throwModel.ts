@@ -19,11 +19,11 @@ import { GestureState } from './gesture';
  *    (1.0 = growing at 100% a second). Above `onsetSpeed` the throw has started.
  * 3. Power = the peak approach speed in the last 300 ms before the fingers open (or the
  *    hand vanishes: fast hands blur). Below `minPower`: a gentle let-go, the dart returns.
- * 4. Aim = where the hand was when drawn back (smallest palm in the last 0.8 s before the
- *    peak), because the pinch point rises as the hand comes forward.
- * 5. Landing: inside the power band it lands where aimed; softer drops low, harder flies
- *    high; a clear sideways movement pushes it sideways; scatter grows with the wobble
- *    before the throw.
+ * 4. Aim = where the hand was held still before the throw started (players draw the hand
+ *    back and down before pushing forward, so neither the wind-up nor the push moves it).
+ * 5. Landing: the middle of the power band lands where aimed; every bit softer drops a
+ *    little lower and harder flies higher (so no two throws land quite alike); a sideways
+ *    movement pushes it sideways; scatter grows with the wobble before the throw.
  */
 
 /** Numbers clockwise from the top, as on a regulation board. */
@@ -40,7 +40,7 @@ export interface ThrowParams {
   /** The sweet spot: lands where aimed. */
   bandLow: number;
   bandHigh: number;
-  /** mm the dart drops (or rises) per unit of power outside the band. */
+  /** mm the dart drops (or rises) per unit of power away from the middle of the band. */
   dropPerPower: number;
   /** Sideways push: mm on the board per (board height per second) of sideways speed. */
   sideGain: number;
@@ -53,14 +53,15 @@ export interface ThrowParams {
 /**
  * From Stan's recording of normal vs backwards throws (22 Oct): normal throws peaked at
  * 2.4-3.6 (soft ones 1.3-1.6); his slow let-gos in the first recording at 0-1.7;
- * backwards flicks at 0 (the hand shrinks).
+ * backwards flicks at 0 (the hand shrinks). Weakest throw lowered to 1.5 at Stan's request
+ * (weak throws should register and drop low).
  */
 export const DEFAULT_THROW: ThrowParams = {
   onsetSpeed: 1.2,
-  minPower: 2.0,
+  minPower: 1.5,
   bandLow: 2.6,
   bandHigh: 3.8,
-  dropPerPower: 60,
+  dropPerPower: 70,
   sideGain: 60,
   scatter: 12,
   jitterK: 1,
@@ -99,6 +100,8 @@ export interface ThrowShot extends Motion {
   jitter: number;
   /** True when the hand vanished mid-flick (fast hands blur). */
   viaLost: boolean;
+  /** How much closer the hand came than where it was held to aim (palm size ratio; 1 = same). */
+  advance: number;
 }
 
 export interface ThrowDrop {
@@ -157,7 +160,10 @@ export function wobble(samples: { t: number; x: number; y: number }[]): number {
 const WINDOW_MS = 100; // approach speed fit
 const PEAK_MS = 300; // power = peak approach speed in this long before release
 const SIDE_MS = 150; // sideways speed fit
-const KEEP_MS = 800;
+const KEEP_MS = 1500;
+/** Below these the hand counts as held still (aim is taken from the last still moment). */
+const STILL_SPEED = 0.35; // board heights per second
+const STILL_GROW = 0.6; // palm growth per second
 
 /** Approach speed at `end` (fit over the previous WINDOW_MS). */
 function approachAt(samples: Sample[], end: number): number {
@@ -230,14 +236,27 @@ export class ThrowEstimator {
       this.reset();
       return { kind: 'drop', t, power, reason: 'gentle' };
     }
-    // Aim: where the hand was drawn back (smallest on camera) before the push.
+    // Aim: the last moment the hand was held still before the throw (wind-up and push excluded).
     const before = this.buf.filter((s) => s.t <= peakT);
-    const cocked = before.reduce((m, s) => (s.lp < m.lp ? s : m), before[0] ?? last);
+    let cocked = before[0] ?? last;
+    for (let i = before.length - 1; i >= 0; i--) {
+      const w = before.filter((s) => s.t > before[i].t - WINDOW_MS - 1 && s.t <= before[i].t);
+      if (w.length < 3) continue;
+      const ts = w.map((s) => s.t);
+      const speed = Math.hypot(slope(ts, w.map((s) => s.x)), slope(ts, w.map((s) => s.y))) / AREA_H;
+      const grow = Math.abs(slope(ts, w.map((s) => s.lp)));
+      if (speed < STILL_SPEED && grow < STILL_GROW) {
+        cocked = before[i];
+        break;
+      }
+    }
     const side = this.buf.filter((s) => s.t > end - SIDE_MS - 1 && s.t <= end);
     const ts = side.map((s) => s.t);
     const vx = slope(ts, side.map((s) => s.x));
     const vy = slope(ts, side.map((s) => s.y));
     const jitter = wobble(this.buf.filter((s) => s.t <= cocked.t && s.t > cocked.t - 300));
+    const nearest = Math.max(...this.buf.filter((s) => s.t > end - PEAK_MS - 1 && s.t <= end).map((s) => s.lp));
+    const advance = Math.exp(nearest - cocked.lp);
     const shot: ThrowShot = {
       kind: 'throw',
       t,
@@ -249,6 +268,7 @@ export class ThrowEstimator {
       from: { x: last.x, y: last.y },
       jitter,
       viaLost,
+      advance,
     };
     this.reset();
     return shot;
@@ -256,6 +276,9 @@ export class ThrowEstimator {
 }
 
 export type PowerVerdict = 'soft' | 'good' | 'hard';
+
+/** Largest drop/rise from power (mm): about the board's radius. */
+const MAX_OFFSET = 200;
 
 export interface Landing {
   at: Pt;
@@ -278,10 +301,14 @@ export function powerVerdict(power: number, p: ThrowParams): PowerVerdict {
 
 export function land(shot: ThrowShot, p: ThrowParams, rand: () => number = Math.random): Landing {
   const verdict = powerVerdict(shot.power, p);
-  const dy = verdict === 'soft' ? (p.bandLow - shot.power) * p.dropPerPower : verdict === 'hard' ? -(shot.power - p.bandHigh) * p.dropPerPower : 0;
-  // A little sideways speed is normal; only a clear sideways flick pushes the dart.
+  // Continuous: only the middle of the band lands exactly where aimed. Far off the band the
+  // drop/rise levels off (tanh) at about the board's edge, so a very hard throw flies high
+  // rather than off the screen, and a very weak one drops low.
+  const raw = ((p.bandLow + p.bandHigh) / 2 - shot.power) * p.dropPerPower;
+  const dy = MAX_OFFSET * Math.tanh(raw / MAX_OFFSET);
+  // A tiny sideways drift is ignored; beyond that, sideways movement pushes the dart.
   const side = shot.vx / AREA_H;
-  const dead = 0.4;
+  const dead = 0.15;
   const dx = Math.abs(side) > dead ? (side - Math.sign(side) * dead) * p.sideGain : 0;
   const centre = { x: shot.aim.x + dx, y: shot.aim.y + dy };
   const sigma = p.scatter + p.jitterK * shot.jitter;

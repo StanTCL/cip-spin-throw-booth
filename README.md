@@ -21,15 +21,15 @@ The wheel tells the game two things only: each answer (right or wrong), and when
 
 ## Throw practice (Part 2, Phases 2 and 3)
 
-**How to throw:** pinch your thumb and first finger to pick up a dart, aim, then **throw towards the screen and open your fingers**, as you would a real dart. The dart flies along an arc, sticks in the board and shows its score.
+**How to throw:** pinch your thumb and first finger to pick up a dart, aim, then **throw towards the screen and open your fingers**, as you would a real dart. Drawing your hand back first is fine. The dart (a 3D model) flies nose-first along an arc, sticks into the board at an angle with a little wobble and a soft shadow, and shows its score.
 
-- **Aim** is where your hand was when drawn back, just before the throw, so the hand rising as you throw doesn't move it.
-- **Power** comes from how fast your hand comes towards the screen (the camera sees it grow). A backwards flick doesn't throw. The power bar shows where each throw fell: grey (too gentle, the dart comes back and nothing is used), amber (too soft, it drops low), green (on target), red (too hard, it flies high).
+- **Aim** is where your hand was held still before the throw, so neither drawing back nor the throw itself moves it.
+- **Power** comes from how fast your hand comes towards the screen (the camera sees it grow). A backwards flick doesn't throw. Every throw lands a little differently: the middle of the green band lands where you aimed, softer drops lower, harder flies higher (very hard ones reach the top of the board). The power bar shows where each throw fell: grey (too gentle, the dart comes back and nothing is used), amber (too soft), green (on target), red (too hard).
 - **Sideways:** a clear sideways movement pushes the dart sideways.
 - **Steadiness:** the circle around your aim shows how far the dart may scatter. It grows when your hand wobbles before the throw.
 - **Hand lost mid-throw** (fast hands blur on camera) still counts as a throw. Lost while still, the dart comes back.
 
-The settings come from Stan's recordings: normal throws reach 2.4–3.6, slow let-gos up to 1.8, backwards flicks 0. A throw needs at least 2.0; the sweet spot is 2.6–3.8. Lower **Weakest throw** in the tuning panel if gentle throws should count. Turns (the darts earned in Part 1), the 3D board and the final scoring come in Phase 4.
+The settings come from Stan's recordings: normal throws reach about 2–5, very fast ones more. A throw needs at least 1.5; the sweet spot is 2.6–3.8. A backwards flick usually flies high or misses. Turns (the darts earned in Part 1), the 3D board and the final scoring come in Phase 4.
 
 **Testing is recording.** While anyone plays, the game keeps the hand points (21 dots per frame, no pictures) from the last ~20 pinches in memory. To send them for tuning:
 

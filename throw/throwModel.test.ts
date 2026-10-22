@@ -69,8 +69,19 @@ describe('throw estimator', () => {
   });
 
   it('a backwards flick does not throw', () => {
-    const { outcomes } = play([...hold, backwards, { n: 4, open: 1, cy: [0.62, 0.62], tilt: [0.7, 0.7] }]);
+    const { outcomes } = play([...hold, backwards, { n: 4, open: 1, cy: [0.62, 0.6], tilt: [0.7, 0.2] }]);
     expect(outcomes).toEqual([expect.objectContaining({ kind: 'drop', reason: 'gentle' })]);
+  });
+
+  it('a wind-up (hand drawn back and tipped) does not drop the dart; the push then throws once', () => {
+    // As in Stan's recording: the hand tips back (looks much shorter) while still pinched,
+    // then comes forward and grows; only one outcome, a throw, and aimed where it was held.
+    const windUp: Step = { n: 12, open: 0.05, cy: [0.55, 0.63], tilt: [0, 0.6] };
+    const push: Step = { n: 8, open: 0.05, cy: [0.63, 0.5], tilt: [0.6, 0], size: [0.18, 0.32] };
+    const { outcomes } = play([...hold, windUp, push, after]);
+    expect(outcomes.map((o) => o.kind)).toEqual(['throw']);
+    const plain = play([...hold, flick, after]).outcomes[0] as ThrowShot;
+    expect(Math.hypot((outcomes[0] as ThrowShot).aim.x - plain.aim.x, (outcomes[0] as ThrowShot).aim.y - plain.aim.y)).toBeLessThan(10);
   });
 
   it('a harder throw gives more power', () => {
@@ -130,14 +141,25 @@ describe('wobble', () => {
 
 describe('landing', () => {
   const shot = (power: number, vx = 0, jitter = 0): ThrowShot => ({
-    kind: 'throw', t: 0, aim: { x: 0, y: -103 }, from: { x: 0, y: 150 }, vx, vy: -500, flick: power, power, jitter, viaLost: false,
+    kind: 'throw', t: 0, aim: { x: 0, y: -103 }, from: { x: 0, y: 150 }, vx, vy: -500, flick: power, power, jitter, viaLost: false, advance: 1.5,
   });
   const noScatter = () => 0.5; // cos(π) path: u = 0.5, v = 0.5 → a fixed offset; use centre instead
 
-  it('lands where aimed inside the power band', () => {
+  it('the middle of the power band lands exactly where aimed', () => {
     const l = land(shot(3.2), DEFAULT_THROW, noScatter);
     expect(l.verdict).toBe('good');
     expect(l.centre).toEqual({ x: 0, y: -103 });
+  });
+
+  it('throws inside the band still land a little apart (not all on one spot)', () => {
+    expect(land(shot(2.8), DEFAULT_THROW).verdict).toBe('good');
+    expect(land(shot(2.8), DEFAULT_THROW).centre.y).toBeGreaterThan(land(shot(3.6), DEFAULT_THROW).centre.y + 40);
+  });
+
+  it('a very hard throw flies high but levels off near the board edge', () => {
+    const y = land(shot(12), DEFAULT_THROW).centre.y;
+    expect(y).toBeLessThan(-103 - 150);
+    expect(y).toBeGreaterThan(-103 - 210);
   });
 
   it('too soft drops low, too hard flies high', () => {
@@ -148,7 +170,7 @@ describe('landing', () => {
   });
 
   it('a clear sideways flick pushes the dart sideways; a little sideways speed does not', () => {
-    expect(land(shot(3.2, 100), DEFAULT_THROW).centre.x).toBe(0);
+    expect(land(shot(3.2, 40), DEFAULT_THROW).centre.x).toBe(0);
     expect(land(shot(3.2, 600), DEFAULT_THROW).centre.x).toBeGreaterThan(20);
     expect(land(shot(3.2, -600), DEFAULT_THROW).centre.x).toBeLessThan(-20);
   });

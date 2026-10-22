@@ -60,7 +60,7 @@ const StaffMenu: React.FC = () => {
   const [learning, setLearning] = useState<ButtonAction[]>([]);
   const [lastInput, setLastInput] = useState<InputSeen | null>(null);
   const { session, config: s } = state;
-  const { tuningOpen, replay, params, throwParams } = useLab();
+  const { tuningOpen, replay, params, throwParams, practice } = useLab();
   const kept = useSyncExternalStore(
     (fn) => handRecorder.subscribe(fn),
     () => handRecorder.summary,
@@ -177,10 +177,20 @@ const StaffMenu: React.FC = () => {
         />
         <Seg
           label="Wheel questions per player"
-          hint="1 dart per correct answer"
+          hint="= most darts: 1 per correct answer"
           value={s.questionsPerPlayer}
           options={CHOICES.questionsPerPlayer.map((v) => ({ value: v, label: String(v) }))}
           onChange={(v) => set({ questionsPerPlayer: v })}
+        />
+        <Seg
+          label="Dart sounds (Part 2)"
+          hint="the wheel keeps its own"
+          value={s.sounds ? 'on' : 'off'}
+          options={[
+            { value: 'on', label: 'On' },
+            { value: 'off', label: 'Off' },
+          ]}
+          onChange={(v) => set({ sounds: v === 'on' })}
         />
         <Seg
           label="Play zone (camera, Part 2)"
@@ -250,6 +260,9 @@ const StaffMenu: React.FC = () => {
               Stop replay
             </button>
           )}
+          <button onClick={() => lab.setPractice(!practice)} className={`${small} ${practice ? 'ring-1 ring-amber-400 text-amber-200' : ''}`}>
+            Practice (unlimited darts): {practice ? 'on' : 'off'}
+          </button>
           <button onClick={() => lab.toggleTuning()} className={small}>
             {tuningOpen ? 'Hide' : 'Show'} tuning panel (T)
           </button>

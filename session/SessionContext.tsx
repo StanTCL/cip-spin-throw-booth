@@ -7,11 +7,12 @@ function boot(): SessionState {
   // Developer shortcut: open e.g. http://localhost:3000/?stage=throw to jump to a stage.
   const params = new URLSearchParams(window.location.search);
   const stage = params.get('stage') as Stage | null;
-  if (stage && STAGES.includes(stage)) state = sessionReducer(state, { type: 'goto', stage });
+  if (stage && STAGES.includes(stage)) state = sessionReducer(state, { type: 'goto', stage, darts: Number(params.get('darts')) || undefined });
   if (params.has('stage')) {
     // Use it once: remove it from the address so a reload, a restored tab or the
     // address-bar suggestion doesn't reopen the webcam check (and switch the camera on).
     params.delete('stage');
+    params.delete('darts');
     const query = params.toString();
     window.history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : ''));
   }

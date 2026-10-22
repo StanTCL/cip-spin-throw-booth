@@ -44,7 +44,7 @@ export type SessionAction =
   | { type: 'throwDone'; score: number }
   | { type: 'reset' }
   | { type: 'updateSettings'; patch: Partial<BoothSettings> }
-  | { type: 'goto'; stage: Stage }; // staff menu only
+  | { type: 'goto'; stage: Stage; darts?: number }; // staff menu and testing only
 
 export const DEFAULT_CONFIG: SessionConfig = DEFAULT_SETTINGS;
 
@@ -145,6 +145,8 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
       if (STAGES.indexOf(action.stage) > STAGES.indexOf('spin') && goto.dartsEarned === 0) {
         goto.dartsEarned = dartsFor(goto.correct);
       }
+      // Testing: ?stage=throw&darts=5 gives a turn of 5 darts without playing the wheel.
+      if (action.darts && Number.isInteger(action.darts) && action.darts >= 1 && action.darts <= 5) goto.dartsEarned = action.darts;
       return { ...state, session: goto };
     }
 

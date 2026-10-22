@@ -29,6 +29,10 @@ The wheel tells the game two things only: each answer (right or wrong), and when
 - **Steadiness:** the circle around your aim shows how far the dart may scatter. It grows when your hand wobbles before the throw.
 - **Hand lost mid-throw** (fast hands blur on camera) still counts as a throw. Lost while still, the dart comes back.
 
+**Your darts:** each player throws exactly the darts they earned in Part 1: one per correct answer, minimum 1. The darts left show at the top right of the board. Gentle let-gos that return the dart don't use one. When the last dart has landed, the total shows and the game moves on after 10 seconds (or on OK). Mid-turn, OK has to be pressed twice to end the turn early, so a stray press doesn't end someone's game. To change how many darts players can earn, change **Wheel questions per player** in the staff menu (e.g. 5 on a slow open-house day, 3 on a busy one).
+
+**Sounds:** a tick when a dart is picked up, a whoosh as it flies, a thud as it lands (duller for a miss), a chime that grows with the score (single, double, treble, 25, bull), a soft blip when a dart comes back, and a fanfare at the end of the turn. They are made in code like the wheel's sounds, so they work offline. Turn them off with **Dart sounds** in the staff menu.
+
 The settings come from Stan's recordings: normal throws reach about 2–5, very fast ones more. A throw needs at least 1.5; the sweet spot is 2.6–3.8. A backwards flick usually flies high or misses. Turns (the darts earned in Part 1), the 3D board and the final scoring come in Phase 4.
 
 **Testing is recording.** While anyone plays, the game keeps the hand points (21 dots per frame, no pictures) from the last ~20 pinches in memory. To send them for tuning:
@@ -48,12 +52,13 @@ Press **`` ` ``** (top-left of the keyboard, under Esc) to open or close it. The
 | Setting | Choices | Default |
 | --- | --- | --- |
 | Mode | Challenge (start → wheel → darts → throw) · Freeplay (your wheel on its own, as before) | Challenge |
-| Wheel questions per player | 1–5 | 3 |
+| Wheel questions per player (= most darts) | 1–5 | 3 |
+| Dart sounds (Part 2) | On · Off | On |
 | Play zone (camera, Part 2) | Off · 80% · 65% · 50% of the picture tracked | 50% |
 
 **Buttons:** Enter and the A–D keys always work, exactly as your wheel already uses them. For a button panel, press **Learn all** and press each button when asked (OK, then A, B, C, D). Panels that act as a keyboard and panels that act as a game controller both work. Held-down buttons and switch bounce (two presses within 150 ms) count once. "Last press" shows what the game just received, which helps when wiring.
 
-**Pinch and Throw testing:** save or clear the kept hand data, replay a saved file, show the tuning panel.
+**Pinch and Throw testing:** practice with unlimited darts, save or clear the kept hand data, replay a saved file, show the tuning panel.
 
 **Tools:** restart this player; reload the question bank from the project files; jump to any screen for testing.
 
@@ -91,6 +96,7 @@ To throw away what Chrome has saved and start again from these files, use **Relo
 
 | Address | What it does |
 | --- | --- |
+| `?stage=throw&darts=5` | Opens the throw screen with a turn of 5 darts (1–5) |
 | `?stage=throw` | Opens a screen directly (`attract`, `spin`, `dartsEarned`, `tutorial`, `throw`, `reveal`, `claim`). Used once, then removed from the address |
 | `?reset=1` | Forgets the bank and layout saved in Chrome and reloads from `content/` |
 | `?delegate=cpu`, `gpu` or `auto` | Forces the tracking engine, or re-runs its start-up test |

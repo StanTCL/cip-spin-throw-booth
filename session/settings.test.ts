@@ -23,3 +23,12 @@ describe('booth settings', () => {
     expect(s).toEqual({ ...DEFAULT_SETTINGS, questionsPerPlayer: 2 });
   });
 });
+
+describe('dart sounds setting', () => {
+  it('defaults to on and keeps a saved choice', async () => {
+    const { normalizeSettings } = await import('./settings');
+    expect(normalizeSettings({}).sounds).toBe(true);
+    expect(normalizeSettings({ sounds: false }).sounds).toBe(false);
+    expect(normalizeSettings({ sounds: 'no' }).sounds).toBe(true);
+  });
+});

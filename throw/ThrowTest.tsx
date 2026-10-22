@@ -7,6 +7,8 @@ import { useHandStream, StreamFrame } from './useHandStream';
 import { drawBoardOverlay, drawPreview, drawRatioGraph, Flight, HistoryPoint, Stuck } from './draw';
 import { land, LiveThrow, PowerVerdict, scoreAt, ThrowEstimator, ThrowParams } from './throwModel';
 import Dartboard from './Dartboard';
+import DartIcon from './DartIcon';
+import { sfx } from './sfx';
 import { Darts3D, webglAvailable } from './Darts3D';
 import TuningPanel from './TuningPanel';
 
@@ -29,11 +31,21 @@ const FLIGHT_MS = 420;
 const LOCK_MS = 300; // after landing, so one flick can't throw twice
 
 interface Props {
+  /** Darts this player earned in Part 1 (one per correct answer, minimum 1): the turn ends after these. */
   dartsEarned: number;
   zoneSize: number;
   onZoneChange: (size: number) => void;
-  onContinue: () => void;
+  /** Called with the turn's total score when the turn is over (or staff skip it). */
+  onContinue: (score: number) => void;
 }
+
+interface Turn {
+  scores: { label: string; points: number }[];
+  thrown: number;
+  finished: boolean;
+}
+
+const AUTO_CONTINUE_S = 10;
 
 interface Counts {
   throws: number;
@@ -77,7 +89,16 @@ const PowerMeter: React.FC<{ p: ThrowParams; last: number | null; live: number |
 };
 
 const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onContinue }) => {
-  const { params, throwParams, tuningOpen, replay } = useLab();
+  const { params, throwParams, tuningOpen, replay, practice: labPractice } = useLab();
+  // Practice: unlimited darts (staff menu). A replay follows the same turn rules as live play.
+  const practice = labPractice;
+  const practiceRef = useRef(practice);
+  practiceRef.current = practice;
+  const dartsRef = useRef(dartsEarned);
+  dartsRef.current = dartsEarned;
+  const turnRef = useRef({ thrown: 0, landed: 0, total: 0, finished: false });
+  const [turn, setTurn] = useState<Turn>({ scores: [], thrown: 0, finished: false });
+  const confirmUntil = useRef(0);
   const engineRef = useRef<GestureEngine>(new GestureEngine(params));
   const estRef = useRef<ThrowEstimator>(new ThrowEstimator(throwParams));
   const historyRef = useRef<HistoryPoint[]>([]);
@@ -125,7 +146,9 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
     darts3d.current?.clear();
     setCounts({ throws: 0, returned: 0, best: 0 });
     setLast(null);
-  }, [replay?.run]);
+    turnRef.current = { thrown: 0, landed: 0, total: 0, finished: false };
+    setTurn({ scores: [], thrown: 0, finished: false });
+  }, [replay?.run, labPractice]);
 
   // The board is drawn every animation frame, so darts fly smoothly whatever the camera rate.
   useEffect(() => {
@@ -159,8 +182,17 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
   const flash = (text: string) => {
     setNotice(text);
     window.clearTimeout(noticeTimer.current);
-    noticeTimer.current = window.setTimeout(() => setNotice(null), 1800);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 2200);
   };
+  const flashRef = useRef(flash);
+  flashRef.current = flash;
+
+  // When the turn is over, move on by itself after a few seconds.
+  useEffect(() => {
+    if (!turn.finished) return;
+    const id = window.setTimeout(() => onContinue(turnRef.current.total), AUTO_CONTINUE_S * 1000);
+    return () => window.clearTimeout(id);
+  }, [turn.finished, onContinue]);
   useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
 
   const lastUiRef = useRef(0);
@@ -173,9 +205,15 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
     const now = performance.now();
     const extra: { type: string; p?: number }[] = [];
 
-    if (outcome && now >= lockUntilRef.current) {
+    const tr = turnRef.current;
+    const canThrow = !tr.finished && (practiceRef.current || tr.thrown < dartsRef.current);
+    if (canThrow && st.events.some((e) => e.type === 'grab')) sfx.pickup();
+    if (outcome && now >= lockUntilRef.current && canThrow) {
       extra.push({ type: outcome.kind, p: outcome.power });
       if (outcome.kind === 'throw') {
+        tr.thrown++;
+        setTurn((t) => ({ ...t, thrown: tr.thrown }));
+        sfx.whoosh(FLIGHT_MS);
         const l = land(outcome, tp);
         const score = scoreAt(l.at);
         flightsRef.current.push({ from: outcome.from, to: l.at, t0: now, dur: FLIGHT_MS, verdict: l.verdict });
@@ -184,11 +222,26 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
         window.setTimeout(() => {
           stuckRef.current.push({ at: l.at, label: score.label, points: score.points, verdict: l.verdict, t: performance.now() });
           if (stuckRef.current.length > MAX_STUCK) stuckRef.current.shift();
+          sfx.thud(score.points === 0);
+          sfx.score(score.label);
+          const t = turnRef.current;
+          t.landed++;
+          t.total += score.points;
+          setTurn((x) => ({ ...x, scores: [...x.scores, { label: score.label, points: score.points }] }));
+          // Last earned dart has landed: the turn is over (after a moment to see it).
+          if (!practiceRef.current && t.landed >= dartsRef.current) {
+            window.setTimeout(() => {
+              t.finished = true;
+              setTurn((x) => ({ ...x, finished: true }));
+              sfx.turnEnd();
+            }, 900);
+          }
         }, FLIGHT_MS);
         setLast({ power: outcome.power, verdict: l.verdict, label: score.label, points: score.points, vx: outcome.vx, vy: outcome.vy, flick: outcome.flick });
         setCounts((c) => ({ ...c, throws: c.throws + 1, best: Math.max(c.best, score.points) }));
       } else {
         setCounts((c) => ({ ...c, returned: c.returned + 1 }));
+        sfx.returned();
         flash(outcome.reason === 'gentle' ? 'Too gentle: the dart came back. Throw towards the screen!' : 'Lost your hand: the dart came back.');
       }
     }
@@ -236,7 +289,14 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
       if (target?.tagName === 'INPUT' && (target as HTMLInputElement).type !== 'range') return;
       if (e.key === 'Enter') {
         e.preventDefault();
-        onContinue();
+        // Practice, or the turn is over: carry on. Mid-turn, OK must be pressed twice, so a
+        // stray press doesn't end someone's game.
+        if (practiceRef.current || turnRef.current.finished || performance.now() < confirmUntil.current) {
+          onContinue(turnRef.current.total);
+        } else {
+          confirmUntil.current = performance.now() + 3000;
+          flashRef.current('Press OK again to end your turn now.');
+        }
       } else if (e.key === 't' || e.key === 'T') {
         lab.toggleTuning();
       } else if (e.key === 'a' || e.key === 'A' || e.key === 'm' || e.key === 'M') {
@@ -256,7 +316,8 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
 
   const fps = stats?.trackFps ?? 0;
   const fpsTone = fps >= TARGET_FPS ? 'text-emerald-400' : fps >= 15 ? 'text-amber-400' : 'text-red-400';
-  const phase = PHASE_TEXT[readout.phase];
+  const allThrown = !practice && turn.thrown >= dartsEarned;
+  const phase = allThrown ? { label: 'All darts thrown', tone: 'bg-white/10 text-slate-300' } : PHASE_TEXT[readout.phase];
   const verdictText: Record<PowerVerdict, string> = { soft: 'too soft', good: 'on target', hard: 'too hard' };
   const loading = !replay && !info && !modelError && !cameraError;
   const problem = !replay && (modelError || cameraError);
@@ -272,7 +333,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
     <div className="relative w-screen h-screen overflow-hidden bg-slate-950 text-white flex flex-col">
       <header className="flex items-center gap-3 px-8 pt-5 pb-3 min-w-0">
         <div className="h-[2px] w-8 bg-red-600 rounded-full flex-shrink-0" />
-        <p className="text-slate-400 font-bold tracking-[0.3em] uppercase text-xs truncate">Part 2 · Pinch and Throw · Throw practice</p>
+        <p className="text-slate-400 font-bold tracking-[0.3em] uppercase text-xs truncate">Part 2 · Pinch and Throw · {practice ? 'Practice (unlimited darts)' : 'Your darts'}</p>
         {replay && (
           <div className="ml-auto flex items-center gap-3 rounded-full border border-amber-400/40 bg-amber-400/10 pl-4 pr-1.5 py-1 min-w-0">
             <Play className="w-3.5 h-3.5 text-amber-300 flex-shrink-0" />
@@ -308,6 +369,39 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
             <Dartboard className="absolute inset-0 w-full h-full" />
             <canvas ref={dartsCanvas} className="absolute inset-0 w-full h-full pointer-events-none" />
             <canvas ref={boardCanvas} className="absolute inset-0 w-full h-full pointer-events-none" />
+            {!practice && (
+              <div className="absolute right-0 top-0 flex flex-col items-end gap-1 pointer-events-none">
+                <div className="flex items-end gap-1.5">
+                  {Array.from({ length: dartsEarned }, (_, i) => (
+                    <DartIcon key={i} used={i < turn.thrown} className="h-14 w-auto" />
+                  ))}
+                </div>
+                <span className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">
+                  {Math.max(0, dartsEarned - turn.thrown)} of {dartsEarned} {dartsEarned === 1 ? 'dart' : 'darts'} left
+                </span>
+              </div>
+            )}
+            {turn.finished && (
+              <div className="absolute inset-0 flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px]">
+                <div className="flex flex-col items-center gap-4 rounded-3xl border border-white/10 bg-slate-900/90 px-10 py-8 shadow-2xl text-center">
+                  <p className="text-xs font-black uppercase tracking-[0.3em] text-slate-400">Turn over</p>
+                  <p className="text-6xl font-black italic tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 leading-none pb-1 pl-[0.05em] pr-[0.18em]">
+                    {turn.scores.reduce((n, x) => n + x.points, 0)} points
+                  </p>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {turn.scores.map((x, i) => (
+                      <span key={i} className={`px-3 py-1.5 rounded-xl text-sm font-black ${x.points ? 'bg-white/10 text-white' : 'bg-white/5 text-slate-500'}`}>
+                        {!x.points ? 'Miss' : x.label === String(x.points) ? x.label : `${x.label} · ${x.points}`}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-sm font-bold text-slate-300">Press OK to see your card</p>
+                  <div className="w-48 h-1.5 rounded-full overflow-hidden bg-white/10">
+                    <div className="h-full rounded-full origin-left bg-white/60" style={{ animation: `cip-countdown ${AUTO_CONTINUE_S}s linear forwards` }} />
+                  </div>
+                </div>
+              </div>
+            )}
             <div className="absolute left-0 top-0 pointer-events-none">
               <span className={`inline-block px-4 py-1.5 rounded-full text-sm font-black uppercase tracking-wider ${phase.tone}`}>{phase.label}</span>
             </div>
@@ -332,15 +426,25 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
               </p>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              <Stat label="Throws" value={counts.throws} />
-              <Stat label="Returned" value={counts.returned} />
-              <Stat label="Best" value={counts.best} />
+              {practice ? (
+                <>
+                  <Stat label="Throws" value={counts.throws} />
+                  <Stat label="Returned" value={counts.returned} />
+                  <Stat label="Best" value={counts.best} />
+                </>
+              ) : (
+                <>
+                  <Stat label="Darts left" value={Math.max(0, dartsEarned - turn.thrown)} />
+                  <Stat label="Score" value={turn.scores.reduce((n, x) => n + x.points, 0)} />
+                  <Stat label="Returned" value={counts.returned} />
+                </>
+              )}
             </div>
             <div className="flex flex-col gap-1.5">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Throw power</span>
                 <span className="text-[12px] font-bold text-slate-300 tabular-nums">
-                  {last ? `${last.power.toFixed(1)} · ${verdictText[last.verdict]}` : 'flick to see it'}
+                  {last ? `${last.power.toFixed(1)} · ${verdictText[last.verdict]}` : 'throw to see it'}
                 </span>
               </div>
               <PowerMeter p={throwParams} last={last?.power ?? null} live={readout.live?.flicking ? readout.live.power : null} />
@@ -409,13 +513,13 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
           )}
 
           <button
-            onClick={onContinue}
+            onClick={() => onContinue(turnRef.current.total)}
             className="mt-auto flex items-center justify-center gap-3 px-6 py-3 bg-red-600 hover:bg-red-500 rounded-2xl text-lg font-black uppercase italic tracking-tighter shadow-lg shadow-red-600/30 transition-all active:scale-95 flex-shrink-0"
           >
             Continue <ArrowRight className="w-5 h-5" />
             <span className="opacity-50 text-xs font-bold not-italic">[ENTER]</span>
           </button>
-          <p className="text-[11px] text-slate-600 text-center -mt-1">Darts earned: {dartsEarned} (turns come in Phase 4)</p>
+          <p className="text-[11px] text-slate-600 text-center -mt-1">{practice ? 'Practice: darts are not counted' : `Darts earned in the quiz: ${dartsEarned}`}</p>
         </aside>
       </main>
     </div>

@@ -7,6 +7,7 @@ import ThrowTest from './throw/ThrowTest';
 import { getHandTracker } from './throw/handTracker';
 import { useSession } from './session/SessionContext';
 import { installButtonLayer } from './input/buttons';
+import { setSoundsEnabled } from './throw/sfx';
 
 /**
  * Top of the app: shows the screen for the current session stage.
@@ -24,6 +25,8 @@ const Root: React.FC = () => {
   buttonsRef.current = config.buttons;
   useEffect(() => installButtonLayer(() => buttonsRef.current), []);
 
+  useEffect(() => setSoundsEnabled(config.sounds), [config.sounds]);
+
   // Load the hand tracker in the background on the start screen, so Part 2 never waits.
   // The camera is not switched on by this.
   useEffect(() => {
@@ -39,7 +42,7 @@ const Root: React.FC = () => {
   const onResultClosed = useCallback(() => dispatch({ type: 'resultClosed' }), [dispatch]);
   const next = useCallback(() => dispatch({ type: 'next' }), [dispatch]);
   const start = useCallback(() => dispatch({ type: 'start' }), [dispatch]);
-  const throwDone = useCallback(() => dispatch({ type: 'throwDone', score: 0 }), [dispatch]);
+  const throwDone = useCallback((score: number) => dispatch({ type: 'throwDone', score }), [dispatch]);
   const setZone = useCallback((playZone: number) => dispatch({ type: 'updateSettings', patch: { playZone } }), [dispatch]);
 
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;

@@ -103,3 +103,12 @@ describe('challenge mode', () => {
     expect(s.session).toMatchObject({ stage: 'throw', dartsEarned: 1 });
   });
 });
+
+describe('testing shortcut: darts for a jumped-to turn', () => {
+  it('goto with darts sets the turn size (1-5 only)', async () => {
+    const { initialState, sessionReducer } = await import('./session');
+    const s = sessionReducer(initialState({}), { type: 'goto', stage: 'throw', darts: 5 });
+    expect(s.session.dartsEarned).toBe(5);
+    expect(sessionReducer(initialState({}), { type: 'goto', stage: 'throw', darts: 9 }).session.dartsEarned).toBe(1);
+  });
+});

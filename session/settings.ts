@@ -11,7 +11,10 @@ export type Binding = { kind: 'key'; key: string } | { kind: 'pad'; button: numb
 export interface BoothSettings {
   /** challenge: start screen → wheel → darts → Part 2. freeplay: the wheel on its own, as before. */
   mode: Mode;
-  /** Wheel questions each player answers before Part 2 (one dart per correct answer, minimum 1). */
+  /**
+   * Wheel questions each player answers before Part 2: e.g. 5 on a slow day, 3 on a busy one.
+   * One dart per correct answer (minimum 1), so this is also the most darts a player can throw.
+   */
   questionsPerPlayer: number;
   /** Share of the camera picture tracked in Part 2 (see throw/playZone.ts). */
   playZone: number;
@@ -20,6 +23,8 @@ export interface BoothSettings {
    * Enter and A-D always work as well.
    */
   buttons: Partial<Record<ButtonAction, Binding>>;
+  /** Dart sound effects in Part 2 (the wheel keeps its own sounds). */
+  sounds: boolean;
 }
 
 export const BUTTON_ACTIONS: ButtonAction[] = ['ok', 'a', 'b', 'c', 'd'];
@@ -43,6 +48,7 @@ export const DEFAULT_SETTINGS: BoothSettings = {
     c: { kind: 'pad', button: 3 },
     d: { kind: 'pad', button: 4 },
   },
+  sounds: true,
 };
 
 function pick<T>(value: unknown, allowed: readonly T[], fallback: T): T {
@@ -72,6 +78,7 @@ export function normalizeSettings(raw: unknown): BoothSettings {
     questionsPerPlayer: pick(r.questionsPerPlayer, CHOICES.questionsPerPlayer, d.questionsPerPlayer),
     playZone: pick(r.playZone, CHOICES.playZone, d.playZone),
     buttons,
+    sounds: typeof r.sounds === 'boolean' ? r.sounds : d.sounds,
   };
 }
 

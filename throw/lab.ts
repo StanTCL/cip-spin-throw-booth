@@ -111,9 +111,11 @@ export interface LabState {
   throwParams: ThrowParams;
   tuningOpen: boolean;
   replay: Replay | null;
+  /** Staff testing: unlimited darts instead of the darts earned in the quiz (not saved). */
+  practice: boolean;
 }
 
-let state: LabState = { params: loadParams(), throwParams: loadThrow(), tuningOpen: false, replay: null };
+let state: LabState = { params: loadParams(), throwParams: loadThrow(), tuningOpen: false, replay: null, practice: false };
 const listeners = new Set<() => void>();
 let runs = 0;
 
@@ -166,6 +168,9 @@ export const lab = {
   useFileParams(file: HandDataFile): void {
     lab.setParams(file.params);
     if (file.throwParams) lab.setThrowParams(file.throwParams);
+  },
+  setPractice(on: boolean): void {
+    set({ practice: on });
   },
   toggleTuning(open?: boolean): void {
     set({ tuningOpen: open ?? !state.tuningOpen });

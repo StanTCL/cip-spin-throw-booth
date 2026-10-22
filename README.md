@@ -1,8 +1,8 @@
 # CIP Spin & Throw Challenge
 
-Booth game for the Common ICT Programme. **Part 1, Spin:** your wheel-of-fortune quiz, unchanged; each correct answer earns a dart (minimum 1). **Part 2, Throw:** pinch-and-throw darts with the webcam (in progress; for now it shows the webcam check). The full plan is in the *CIP Spin & Throw Challenge — Architecture and Build Plan* doc.
+Booth game for the Common ICT Programme. **Part 1, Spin:** your wheel-of-fortune quiz, unchanged; each correct answer earns a dart (minimum 1). **Part 2, Pinch and Throw:** darts thrown with your hand in front of the webcam (in progress; for now it is pinch practice on a dartboard). The full plan is in the *CIP Spin & Throw Challenge — Architecture and Build Plan* doc.
 
-This folder covers **Phases 0 and 1**: your wheel works offline and is joined into the game flow, with button-panel support and a staff menu for the flow settings. **The wheel's own design and behaviour are as you built them.**
+This folder covers **Phases 0 to 2**: your wheel works offline and is joined into the game flow, with button-panel support and a staff menu; Part 2 has pinch practice, which also collects hand data for tuning. **The wheel's own design and behaviour are as you built them.**
 
 ## Run it
 
@@ -15,9 +15,23 @@ Your questions and layout carry over: they are saved in Chrome for `localhost:30
 
 ## How the game flows (challenge mode)
 
-Start screen (press OK) → **your wheel** for the set number of questions → "N darts!" (one per correct answer, minimum 1; moves on after 8 s or on OK) → pinch tutorial → webcam check → card → QR → next player. Screens after the darts are placeholders until their phases are built; each says which phase.
+Start screen (press OK) → **your wheel** for the set number of questions → "N darts!" (one per correct answer, minimum 1; moves on after 8 s or on OK) → Pinch and Throw intro → pinch practice → card → QR → next player. Screens after the darts are placeholders until their phases are built; each says which phase.
 
 The wheel tells the game two things only: each answer (right or wrong), and when its result screen is closed. After the last question's result is closed, the game moves on to the darts.
+
+## Pinch practice (Part 2, Phase 2)
+
+Pinch your thumb and first finger together to pick up a dart, move your hand to aim, open your fingers to let go. Each let-go leaves a numbered marker on the board. There is no flight or scoring yet (Phase 3). The counters show pinches, let-gos and "lost" (the hand left the camera while holding a dart).
+
+**Testing is recording.** While anyone plays, the game keeps the hand points (21 dots per frame, no pictures) from the last ~20 pinches in memory. To send them for tuning:
+
+1. Play normally: pinch, aim, let go, as often as you like. Try it near and far, fast and slow, left and right hand.
+2. If one felt wrong (it didn't pick up, or let go too early), press **A** on the panel (or **M** on the keyboard) straight after. It's marked in the data.
+3. Open the staff menu (`` ` ``) and press **Save hand data**. A file named `cip-hand-data-<date>-<time>.json` goes to Downloads. Send me that file.
+
+Nothing is kept after the tab is closed, and nothing is saved unless you press Save.
+
+**Replay a file** (staff menu) plays a saved file back through the same pinch logic, without the camera. **T** opens the tuning panel: sliders for the pinch thresholds and aim smoothing, and a live graph of the pinch. Changes apply at once (also during a replay) and are saved on this laptop. **Back to defaults** undoes them.
 
 ## The staff menu (` key)
 
@@ -30,6 +44,8 @@ Press **`` ` ``** (top-left of the keyboard, under Esc) to open or close it. The
 | Play zone (camera, Part 2) | Off · 80% · 65% · 50% of the picture tracked | 50% |
 
 **Buttons:** Enter and the A–D keys always work, exactly as your wheel already uses them. For a button panel, press **Learn all** and press each button when asked (OK, then A, B, C, D). Panels that act as a keyboard and panels that act as a game controller both work. Held-down buttons and switch bounce (two presses within 150 ms) count once. "Last press" shows what the game just received, which helps when wiring.
+
+**Pinch and Throw testing:** save or clear the kept hand data, replay a saved file, show the tuning panel.
 
 **Tools:** restart this player; reload the question bank from the project files; jump to any screen for testing.
 
@@ -59,7 +75,7 @@ To throw away what Chrome has saved and start again from these files, use **Relo
 
 ## Stopping the game and the camera
 
-- **Camera:** it is on only while the webcam check is on screen. It turns off when you leave that screen, switch to another tab, minimise Chrome, or close the tab.
+- **Camera:** it is on only while pinch practice is on screen (and not during a replay). It turns off when you leave that screen, switch to another tab, minimise Chrome, or close the tab.
 - **The game itself:** close the black `run.bat` window (or press Ctrl+C in it, then Y). Any game tab left open then stops working.
 - **Camera light still on?** Look for a tab with a camera icon: press Ctrl+Shift+A in Chrome and type `localhost` to list every game tab. In Windows, Settings → Privacy & security → Camera shows which app used the camera recently.
 
@@ -87,7 +103,7 @@ Unchanged: `Wheel.tsx`, `ResultOverlay.tsx`, `MediaPlayer.tsx`, `Background.tsx`
 ## For developers
 
 ```
-npm test            # unit tests (session, settings, buttons, answer check, media, pinch, play zone)
+npm test            # unit tests (session, settings, buttons, answer check, media, pinch, play zone, gesture engine, hand data)
 npm run build       # type-check and production build
 npm run fetch-media # same as fetch-media.bat
 ```

@@ -30,13 +30,13 @@ const StagePlaceholder: React.FC<StagePlaceholderProps> = ({ eyebrow, title, bod
         className="absolute inset-0 opacity-[0.04] pointer-events-none"
         style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '30px 30px' }}
       />
-      <div className="relative flex flex-col items-center text-center gap-6 px-8 max-w-4xl">
+      <div className="relative w-full flex flex-col items-center text-center gap-6 px-8 max-w-4xl">
         <div className="flex items-center gap-3">
           <div className="h-[2px] w-8 bg-red-600 rounded-full" />
           <p className="text-slate-400 font-bold tracking-[0.3em] uppercase text-xs">{eyebrow}</p>
           <div className="h-[2px] w-8 bg-red-600 rounded-full" />
         </div>
-        <h1 className="text-5xl md:text-7xl font-black italic uppercase tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 leading-none pb-2">
+        <h1 className="text-5xl md:text-7xl font-black italic uppercase tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 leading-none pb-2 pl-[0.05em] pr-[0.18em]">
           {title}
         </h1>
         {body && <div className="text-xl md:text-2xl font-bold text-slate-300 tracking-tight">{body}</div>}

@@ -3,7 +3,7 @@ import App from './App';
 import StagePlaceholder from './screens/StagePlaceholder';
 import DartsEarned from './screens/DartsEarned';
 import StaffMenu from './screens/StaffMenu';
-import WebcamSpike from './throw/WebcamSpike';
+import ThrowTest from './throw/ThrowTest';
 import { getHandTracker } from './throw/handTracker';
 import { useSession } from './session/SessionContext';
 import { installButtonLayer } from './input/buttons';
@@ -11,7 +11,7 @@ import { installButtonLayer } from './input/buttons';
 /**
  * Top of the app: shows the screen for the current session stage.
  * Part 1 (spin) is the original wheel, unchanged; it only reports each answer and
- * when its result screen closes. Part 2 is the webcam check for now.
+ * when its result screen closes. Part 2 is pinch practice for now (Phase 2).
  * Placeholders mark stages that later phases build.
  */
 const Root: React.FC = () => {
@@ -67,8 +67,8 @@ const Root: React.FC = () => {
     case 'tutorial':
       screen = (
         <StagePlaceholder
-          eyebrow="Part 2 · Throw"
-          title="Pinch to grab"
+          eyebrow="Part 2"
+          title="Pinch and Throw"
           body="Pinch your thumb and first finger together to pick up a dart, aim, then flick towards the screen."
           hint="Got it"
           builtIn="Phase 5"
@@ -78,7 +78,7 @@ const Root: React.FC = () => {
       break;
     case 'throw':
       screen = (
-        <WebcamSpike dartsEarned={session.dartsEarned} zoneSize={config.playZone} onZoneChange={setZone} onContinue={throwDone} />
+        <ThrowTest dartsEarned={session.dartsEarned} zoneSize={config.playZone} onZoneChange={setZone} onContinue={throwDone} />
       );
       break;
     case 'reveal':

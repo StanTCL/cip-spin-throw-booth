@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId } from 'react';
 import { ArrowRight, Check, X } from 'lucide-react';
 
 interface DartsEarnedProps {
@@ -9,21 +9,53 @@ interface DartsEarnedProps {
   onContinue: () => void;
 }
 
-/** A simple dart, pointing up-right. */
-const Dart: React.FC<{ delay: number }> = ({ delay }) => (
-  <svg
-    viewBox="0 0 64 64"
-    className="w-20 h-20 md:w-28 md:h-28 drop-shadow-[0_10px_30px_rgba(239,68,68,0.45)]"
-    style={{ animation: `cip-pop 450ms cubic-bezier(0.2, 1.4, 0.4, 1) ${delay}ms both` }}
-    aria-hidden="true"
-  >
-    <path d="M58 6 L44 12 L52 20 Z" fill="#e2e8f0" />
-    <rect x="22" y="23" width="26" height="6" rx="3" transform="rotate(-45 35 26)" fill="#ef4444" />
-    <rect x="16" y="32" width="14" height="4" rx="2" transform="rotate(-45 23 34)" fill="#94a3b8" />
-    <path d="M6 58 L16 40 L24 48 Z" fill="#f59e0b" />
-    <path d="M2 50 L14 38 L12 46 Z M14 62 L26 50 L18 52 Z" fill="#fb923c" />
-  </svg>
-);
+/** A steel-tip dart seen from the side, point up: needle point, gripped barrel, shaft, kite flights. */
+const Dart: React.FC<{ delay: number; tilt: number }> = ({ delay, tilt }) => {
+  const id = useId().replace(/:/g, '');
+  return (
+    <div style={{ animation: `cip-pop 450ms cubic-bezier(0.2, 1.4, 0.4, 1) ${delay}ms both` }}>
+      <svg
+        viewBox="0 0 40 130"
+        className="h-36 md:h-52 w-auto drop-shadow-[0_10px_24px_rgba(239,68,68,0.35)]"
+        style={{ transform: `rotate(${tilt}deg)` }}
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={`steel${id}`} x1="0" x2="1">
+            <stop offset="0" stopColor="#94a3b8" />
+            <stop offset="0.45" stopColor="#f8fafc" />
+            <stop offset="1" stopColor="#64748b" />
+          </linearGradient>
+          <linearGradient id={`barrel${id}`} x1="0" x2="1">
+            <stop offset="0" stopColor="#475569" />
+            <stop offset="0.4" stopColor="#cbd5e1" />
+            <stop offset="1" stopColor="#334155" />
+          </linearGradient>
+          <linearGradient id={`flight${id}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#f59e0b" />
+            <stop offset="0.5" stopColor="#f97316" />
+            <stop offset="1" stopColor="#dc2626" />
+          </linearGradient>
+        </defs>
+        {/* flights (two side-on, one edge-on) */}
+        <path d="M18.6 84 L4 110 L5.5 127 L18.6 123 Z" fill={`url(#flight${id})`} />
+        <path d="M21.4 84 L36 110 L34.5 127 L21.4 123 Z" fill={`url(#flight${id})`} />
+        <path d="M18.6 84 L8 104 M21.4 84 L32 104" stroke="#fff" strokeOpacity="0.35" strokeWidth="1" />
+        <rect x="19" y="83" width="2" height="43" rx="1" fill="#991b1b" />
+        {/* shaft */}
+        <rect x="18.2" y="57" width="3.6" height="30" rx="1.2" fill="#e2e8f0" />
+        <rect x="18.2" y="57" width="1.2" height="30" fill="#ffffff" fillOpacity="0.5" />
+        {/* barrel with grip rings */}
+        <path d="M17.2 24 L22.8 24 L25.2 31 L25.2 52 L23.6 58 L16.4 58 L14.8 52 L14.8 31 Z" fill={`url(#barrel${id})`} />
+        {[34, 38, 42, 46, 50].map((y) => (
+          <rect key={y} x="14.8" y={y} width="10.4" height="1.4" fill="#1e293b" fillOpacity="0.55" />
+        ))}
+        {/* steel point */}
+        <path d="M20 1 L21.5 24 L18.5 24 Z" fill={`url(#steel${id})`} />
+      </svg>
+    </div>
+  );
+};
 
 /** End of Part 1: how many darts the quiz earned. */
 const DartsEarned: React.FC<DartsEarnedProps> = ({ darts, marks, autoContinueSeconds, onContinue }) => {
@@ -68,13 +100,13 @@ const DartsEarned: React.FC<DartsEarnedProps> = ({ darts, marks, autoContinueSec
           ))}
         </div>
 
-        <h1 className="text-5xl md:text-8xl font-black italic uppercase tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 leading-none pb-2">
+        <h1 className="text-5xl md:text-8xl font-black italic uppercase tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 leading-none pb-2 pl-[0.05em] pr-[0.18em]">
           {darts} {darts === 1 ? 'dart' : 'darts'}!
         </h1>
 
-        <div className="flex items-center gap-2 md:gap-4 min-h-[7rem]">
+        <div className="flex items-end gap-3 md:gap-6 min-h-[9rem] md:min-h-[13rem]">
           {Array.from({ length: darts }, (_, i) => (
-            <Dart key={i} delay={200 + i * 180} />
+            <Dart key={i} delay={200 + i * 180} tilt={(i - (darts - 1) / 2) * 6} />
           ))}
         </div>
 

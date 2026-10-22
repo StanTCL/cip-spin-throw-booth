@@ -1,9 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useSession } from '../session/SessionContext';
 import { STAGES } from '../session/session';
 import { BoothSettings, BUTTON_ACTIONS, ButtonAction, CHOICES, DEFAULT_SETTINGS } from '../session/settings';
 import { describeBinding, InputSeen, learnNext, onInput } from '../input/buttons';
 import { STORAGE_KEY } from '../constants';
+import { handDataFileName, handRecorder, parseHandData, recorderInfo } from '../throw/recording';
+import { lab, useLab } from '../throw/lab';
 
 /**
  * Staff menu, toggled with the ` key (top-left of the keyboard). The button panel
@@ -58,6 +60,13 @@ const StaffMenu: React.FC = () => {
   const [learning, setLearning] = useState<ButtonAction[]>([]);
   const [lastInput, setLastInput] = useState<InputSeen | null>(null);
   const { session, config: s } = state;
+  const { tuningOpen, replay, params } = useLab();
+  const kept = useSyncExternalStore(
+    (fn) => handRecorder.subscribe(fn),
+    () => handRecorder.summary,
+  );
+  const [fileError, setFileError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -105,6 +114,34 @@ const StaffMenu: React.FC = () => {
       /* ignore */
     }
     window.location.reload();
+  };
+
+  const saveHandData = () => {
+    const data = handRecorder.export({ ...recorderInfo, params });
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = handDataFileName();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const clearHandData = () => {
+    if (window.confirm('Forget the hand data kept so far?')) handRecorder.clear();
+  };
+
+  const replayFile = async (file: File | undefined) => {
+    if (!file) return;
+    setFileError(null);
+    try {
+      const data = parseHandData(await file.text());
+      lab.startReplay(data, file.name);
+      dispatch({ type: 'goto', stage: 'throw' });
+    } catch (err) {
+      setFileError(err instanceof Error ? err.message : String(err));
+    }
   };
 
   const small = 'px-3 py-2 rounded-lg text-[12px] font-bold bg-white/5 text-slate-200 hover:bg-white/10 transition-colors';
@@ -188,6 +225,47 @@ const StaffMenu: React.FC = () => {
           Last press:{' '}
           {lastInput ? `${describeBinding(lastInput.binding)} → ${lastInput.action ? ACTION_LABEL[lastInput.action] : 'not assigned'}` : 'none yet'}
         </p>
+      </Section>
+
+      <Section title="Pinch and Throw testing">
+        <p className="text-[12px] text-slate-400 -mt-2">
+          While people play Part 2, the hand points from the last ~20 pinches are kept (no pictures). Save them to send for tuning.
+        </p>
+        <p className="text-[13px] font-bold text-slate-200">
+          Kept: {kept.pinches} {kept.pinches === 1 ? 'pinch' : 'pinches'} · {Math.round(kept.seconds)} s
+          {kept.marks > 0 && ` · ${kept.marks} marked`}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={saveHandData} disabled={kept.seconds === 0} className={`${small} disabled:opacity-40`}>
+            Save hand data
+          </button>
+          <button onClick={clearHandData} disabled={kept.seconds === 0} className={`${small} disabled:opacity-40`}>
+            Clear
+          </button>
+          <button onClick={() => fileInput.current?.click()} className={small}>
+            Replay a file…
+          </button>
+          {replay && (
+            <button onClick={() => lab.stopReplay()} className={small}>
+              Stop replay
+            </button>
+          )}
+          <button onClick={() => lab.toggleTuning()} className={small}>
+            {tuningOpen ? 'Hide' : 'Show'} tuning panel (T)
+          </button>
+        </div>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          onChange={(e) => {
+            replayFile(e.target.files?.[0]);
+            e.target.value = '';
+          }}
+        />
+        {fileError && <p className="text-[12px] font-semibold text-amber-300">{fileError}</p>}
+        <p className="text-[11px] text-slate-500">Saved files go to the Downloads folder.</p>
       </Section>
 
       <Section title="Tools">

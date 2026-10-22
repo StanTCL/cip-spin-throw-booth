@@ -7,20 +7,20 @@ import { GestureState } from './gesture';
  * Board space is in millimetres from the board centre, x right and y down, on the
  * 533 × 400 mm aim area (a regulation board's double ring has radius 170 mm).
  *
- * What a dart throw looks like from a camera in front of the player: the wrist hardly
- * moves; the fingertips swing forward and down to point at the camera, so the distance
- * from wrist to pinch point collapses on screen (by 50-75% in ~0.3 s in a real throw).
- * The plan's first model (hand growing as it comes forward) read this as the hand moving
- * away, so real throws came out with negative power.
+ * A normal throw towards the screen brings the hand towards the camera: it grows on
+ * camera (the palm about doubles in a hard throw), the pinch point rises and the
+ * fingertips move towards the camera. A backwards flick does the opposite (the hand
+ * shrinks), and so does not throw. (A version on 22 Oct measured the fingertips
+ * collapsing towards the wrist instead; that turned out to be the backwards flick.)
  *
  * 1. While a dart is held, keep the last ~0.8 s of samples: raw and smoothed aim, and
- *    "reach" (wrist to pinch point), measured against the hand's size when it was picked up.
- * 2. Flick speed = how fast reach collapses, in hand-sizes per second (100 ms line fits).
- *    Above `onsetSpeed` the throw has started (the reticle turns orange).
- * 3. Power = the peak flick speed in the last 250 ms before the fingers open (or the hand
- *    vanishes: fast hands blur). Below `minPower`: a gentle let-go, the dart returns.
- * 4. Aim = where the hand was when fully drawn back (longest reach in the 0.8 s before
- *    release), because the pinch point drops as the fingers swing.
+ *    ln(palm size) (the palm measure is the one least changed by the hand tilting).
+ * 2. Approach speed = slope of ln(palm size) over 100 ms: how fast the hand comes forward
+ *    (1.0 = growing at 100% a second). Above `onsetSpeed` the throw has started.
+ * 3. Power = the peak approach speed in the last 300 ms before the fingers open (or the
+ *    hand vanishes: fast hands blur). Below `minPower`: a gentle let-go, the dart returns.
+ * 4. Aim = where the hand was when drawn back (smallest palm in the last 0.8 s before the
+ *    peak), because the pinch point rises as the hand comes forward.
  * 5. Landing: inside the power band it lands where aimed; softer drops low, harder flies
  *    high; a clear sideways movement pushes it sideways; scatter grows with the wobble
  *    before the throw.
@@ -33,7 +33,7 @@ export const AREA_W = 533.33;
 export const AREA_H = 400;
 
 export interface ThrowParams {
-  /** Flick speed (hand-sizes per second) that counts as the start of a throw. */
+  /** Approach speed (hand growth per second on camera) that counts as the start of a throw. */
   onsetSpeed: number;
   /** Below this power a let-go is gentle: no throw. */
   minPower: number;
@@ -51,14 +51,13 @@ export interface ThrowParams {
 }
 
 /**
- * From Stan's recordings (22 Oct): quick throws peaked at 2.5-4.5, slow deliberate ones at
- * 0.6-1.3; slow let-gos at 0-0.6, one at 1.0. Replayed with these values, 11 of his 20
- * throws fly (all 11 hit the board) and the slow 3-4 s holds return; in his first file
- * 19 of 22 let-gos return (the 3 that fly were quick test flicks).
+ * From Stan's recording of normal vs backwards throws (22 Oct): normal throws peaked at
+ * 2.4-3.6 (soft ones 1.3-1.6); his slow let-gos in the first recording at 0-1.7;
+ * backwards flicks at 0 (the hand shrinks).
  */
 export const DEFAULT_THROW: ThrowParams = {
-  onsetSpeed: 1.0,
-  minPower: 1.2,
+  onsetSpeed: 1.2,
+  minPower: 2.0,
   bandLow: 2.6,
   bandHigh: 3.8,
   dropPerPower: 60,
@@ -78,13 +77,13 @@ interface Sample {
   y: number;
   ax: number; // smoothed aim, mm
   ay: number;
-  reach: number; // wrist to pinch point, in hand-sizes at pick-up
+  lp: number; // ln(palm size)
 }
 
 export interface Motion {
   vx: number; // mm/s on the board
   vy: number; // mm/s (negative = up)
-  /** Flick speed: hand-sizes per second the reach collapses (positive = flicking). */
+  /** Approach speed at its peak: how fast the hand came towards the camera. */
   flick: number;
   power: number;
 }
@@ -92,7 +91,7 @@ export interface Motion {
 export interface ThrowShot extends Motion {
   kind: 'throw';
   t: number;
-  /** Aim when the hand was fully drawn back (mm). */
+  /** Aim when the hand was drawn back, before the push (mm). */
   aim: Pt;
   /** Where the hand was at release (mm), for drawing the flight. */
   from: Pt;
@@ -112,9 +111,9 @@ export interface ThrowDrop {
 export type ThrowOutcome = ThrowShot | ThrowDrop;
 
 export interface LiveThrow {
-  /** Flick speed now. */
+  /** Approach speed now. */
   flick: number;
-  /** Peak flick speed so far in this throw (what the power would be). */
+  /** Peak approach speed in the last 300 ms (what the power would be). */
   power: number;
   /** Aim wobble over the last 300 ms (mm). */
   jitter: number;
@@ -155,34 +154,26 @@ export function wobble(samples: { t: number; x: number; y: number }[]): number {
   return Math.sqrt(sum / n);
 }
 
-const WINDOW_MS = 100; // flick speed fit
-const PEAK_MS = 250; // power = peak flick speed in this long before release
+const WINDOW_MS = 100; // approach speed fit
+const PEAK_MS = 300; // power = peak approach speed in this long before release
 const SIDE_MS = 150; // sideways speed fit
 const KEEP_MS = 800;
-const SIZE_MS = 150; // hand size measured over the first part of the hold
 
-/** Flick speed at the end of `samples` (last WINDOW_MS). */
-function flickAt(samples: Sample[], end: number): number {
+/** Approach speed at `end` (fit over the previous WINDOW_MS). */
+function approachAt(samples: Sample[], end: number): number {
   const w = samples.filter((s) => s.t > end - WINDOW_MS - 1 && s.t <= end);
-  return w.length >= 3 ? -slope(w.map((s) => s.t), w.map((s) => s.reach)) : 0;
+  return w.length >= 3 ? slope(w.map((s) => s.t), w.map((s) => s.lp)) : 0;
 }
 
 export class ThrowEstimator {
   private buf: Sample[] = [];
-  private size = 0; // hand size at pick-up (median of the first frames)
-  private sizes: number[] = [];
-  private grabT = 0;
   private fastFrames = 0;
-  private peak = 0;
 
   constructor(public params: ThrowParams = DEFAULT_THROW) {}
 
   reset(): void {
     this.buf = [];
-    this.size = 0;
-    this.sizes = [];
     this.fastFrames = 0;
-    this.peak = 0;
   }
 
   update(st: GestureState): { outcome?: ThrowOutcome; live: LiveThrow | null } {
@@ -190,65 +181,59 @@ export class ThrowEstimator {
     const t = st.t;
     const released = st.events.some((e) => e.type === 'release');
     const lost = st.events.some((e) => e.type === 'lost');
-    if (st.events.some((e) => e.type === 'grab')) {
-      this.reset();
-      this.grabT = t;
-    }
+    if (st.events.some((e) => e.type === 'grab')) this.reset();
 
     const holding = st.phase === 'aiming' || released;
-    if (holding && st.rawAim && st.aim && st.reach && st.handSize) {
-      // The hand's size is taken while it is still: early in the hold, before any flick.
-      if (t - this.grabT <= SIZE_MS || !this.size) {
-        this.sizes.push(st.handSize);
-        const sorted = [...this.sizes].sort((a, b) => a - b);
-        this.size = sorted[Math.floor(sorted.length / 2)];
-      }
+    if (holding && st.rawAim && st.aim && st.palmSize) {
       const r = toMm(st.rawAim);
       const a = toMm(st.aim);
-      this.buf.push({ t, x: r.x, y: r.y, ax: a.x, ay: a.y, reach: st.reach / this.size });
+      this.buf.push({ t, x: r.x, y: r.y, ax: a.x, ay: a.y, lp: Math.log(st.palmSize) });
       while (this.buf.length && t - this.buf[0].t > KEEP_MS) this.buf.shift();
     }
 
     let live: LiveThrow | null = null;
     if (holding && this.buf.length >= 3) {
-      const flick = flickAt(this.buf, t);
+      const flick = approachAt(this.buf, t);
       this.fastFrames = flick > p.onsetSpeed ? this.fastFrames + 1 : 0;
-      const recentPeak = this.peakFlick(t);
-      live = { flick, power: recentPeak, jitter: wobble(this.buf.filter((s) => s.t > t - 300)), flicking: this.fastFrames >= 2 };
+      live = { flick, power: this.peak(t).power, jitter: wobble(this.buf.filter((s) => s.t > t - 300)), flicking: this.fastFrames >= 2 };
     }
 
     let outcome: ThrowOutcome | undefined;
     if (released) {
-      outcome = this.finish(t, false);
+      outcome = this.finish(t, t, false);
     } else if (lost) {
-      // The hand vanished while holding: a throw if it was flicking fast, else the dart returns.
+      // The hand vanished while holding: a throw if it was coming forward fast, else the dart returns.
       const lastT = this.buf.length ? this.buf[this.buf.length - 1].t : t;
-      const power = this.peakFlick(lastT);
-      outcome = power >= p.onsetSpeed ? this.finish(lastT, true) : { kind: 'drop', t, power, reason: 'lost' };
-      if (outcome.kind === 'throw') outcome.t = t;
+      const { power } = this.peak(lastT);
+      outcome = power >= p.onsetSpeed ? this.finish(lastT, t, true) : { kind: 'drop', t, power, reason: 'lost' };
       this.reset();
     }
     return { outcome, live };
   }
 
-  /** Peak flick speed over the last PEAK_MS before `end`. */
-  private peakFlick(end: number): number {
-    let best = 0;
-    for (const s of this.buf) if (s.t > end - PEAK_MS - 1 && s.t <= end) best = Math.max(best, flickAt(this.buf, s.t));
+  /** Peak approach speed over the last PEAK_MS before `end`, and when it happened. */
+  private peak(end: number): { power: number; t: number } {
+    let best = { power: 0, t: end };
+    for (const s of this.buf) {
+      if (s.t <= end - PEAK_MS - 1 || s.t > end) continue;
+      const v = approachAt(this.buf, s.t);
+      if (v > best.power) best = { power: v, t: s.t };
+    }
     return best;
   }
 
-  private finish(t: number, viaLost: boolean): ThrowOutcome {
+  private finish(end: number, t: number, viaLost: boolean): ThrowOutcome {
     const p = this.params;
-    const power = this.peakFlick(t);
+    const { power, t: peakT } = this.peak(end);
     const last = this.buf[this.buf.length - 1];
     if (power < p.minPower || !last) {
       this.reset();
       return { kind: 'drop', t, power, reason: 'gentle' };
     }
-    // Aim: where the hand was fully drawn back, before the fingers swung down.
-    const cocked = this.buf.reduce((m, s) => (s.reach > m.reach ? s : m), this.buf[0]);
-    const side = this.buf.filter((s) => s.t > t - SIDE_MS - 1 && s.t <= t);
+    // Aim: where the hand was drawn back (smallest on camera) before the push.
+    const before = this.buf.filter((s) => s.t <= peakT);
+    const cocked = before.reduce((m, s) => (s.lp < m.lp ? s : m), before[0] ?? last);
+    const side = this.buf.filter((s) => s.t > end - SIDE_MS - 1 && s.t <= end);
     const ts = side.map((s) => s.t);
     const vx = slope(ts, side.map((s) => s.x));
     const vy = slope(ts, side.map((s) => s.y));

@@ -2,7 +2,7 @@
 
 Booth game for the Common ICT Programme. **Part 1, Spin:** your wheel-of-fortune quiz, unchanged; each correct answer earns a dart (minimum 1). **Part 2, Pinch and Throw:** darts thrown with your hand in front of the webcam (in progress; for now it is throw practice on a dartboard). The full plan is in the *CIP Spin & Throw Challenge — Architecture and Build Plan* doc.
 
-This folder covers **Phases 0 to 3**: your wheel works offline and is joined into the game flow, with button-panel support and a staff menu; Part 2 has throw practice (pinch, aim, flick; the dart flies and scores), which also collects hand data for tuning. **The wheel's own design and behaviour are as you built them.**
+This folder covers **Phases 0 to 3**: your wheel works offline and is joined into the game flow, with button-panel support and a staff menu; Part 2 has throw practice (pinch, aim, throw; the dart flies and scores), which also collects hand data for tuning. **The wheel's own design and behaviour are as you built them.**
 
 ## Run it
 
@@ -21,15 +21,15 @@ The wheel tells the game two things only: each answer (right or wrong), and when
 
 ## Throw practice (Part 2, Phases 2 and 3)
 
-**How to throw:** pinch your thumb and first finger to pick up a dart, aim, then **flick your hand towards the board and open your fingers**. The dart flies along an arc, sticks in the board and shows its score.
+**How to throw:** pinch your thumb and first finger to pick up a dart, aim, then **throw towards the screen and open your fingers**, as you would a real dart. The dart flies along an arc, sticks in the board and shows its score.
 
-- **Aim** is where your hand was when fully drawn back, just before the flick, so the hand dropping as you throw doesn't move it.
-- **Power** comes from how fast you flick: the fingertips swinging forward towards the screen, like a real dart throw (the wrist barely moves). The power bar shows where each throw fell: grey (too gentle, the dart comes back and nothing is used), amber (too soft, it drops low), green (on target), red (too hard, it flies high).
-- **Sideways:** a clear sideways flick pushes the dart sideways.
-- **Steadiness:** the circle around your aim shows how far the dart may scatter. It grows when your hand wobbles before the flick.
-- **Hand lost mid-flick** (fast hands blur on camera) still counts as a throw. Lost while still, the dart comes back.
+- **Aim** is where your hand was when drawn back, just before the throw, so the hand rising as you throw doesn't move it.
+- **Power** comes from how fast your hand comes towards the screen (the camera sees it grow). A backwards flick doesn't throw. The power bar shows where each throw fell: grey (too gentle, the dart comes back and nothing is used), amber (too soft, it drops low), green (on target), red (too hard, it flies high).
+- **Sideways:** a clear sideways movement pushes the dart sideways.
+- **Steadiness:** the circle around your aim shows how far the dart may scatter. It grows when your hand wobbles before the throw.
+- **Hand lost mid-throw** (fast hands blur on camera) still counts as a throw. Lost while still, the dart comes back.
 
-The settings come from Stan's recordings: quick throws reach 2.5–4.5, slow let-gos 0–1.0. A throw needs at least 1.2; the sweet spot is 2.6–3.8. Turns (the darts earned in Part 1), the 3D board and the final scoring come in Phase 4.
+The settings come from Stan's recordings: normal throws reach 2.4–3.6, slow let-gos up to 1.8, backwards flicks 0. A throw needs at least 2.0; the sweet spot is 2.6–3.8. Lower **Weakest throw** in the tuning panel if gentle throws should count. Turns (the darts earned in Part 1), the 3D board and the final scoring come in Phase 4.
 
 **Testing is recording.** While anyone plays, the game keeps the hand points (21 dots per frame, no pictures) from the last ~20 pinches in memory. To send them for tuning:
 

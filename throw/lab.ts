@@ -10,8 +10,9 @@ import type { HandDataFile } from './recording';
  */
 
 export const PARAMS_KEY = 'cipGestureParams_v1';
-// v2: the throw model changed on 22 Oct (power is now flick speed), so v1 values no longer apply.
-export const THROW_KEY = 'cipThrowParams_v2';
+// v3: the throw model changed again on 22 Oct (power is now forward approach speed),
+// so values saved by earlier versions no longer apply.
+export const THROW_KEY = 'cipThrowParams_v3';
 
 export interface Slider {
   key: keyof GestureParams;
@@ -43,7 +44,7 @@ export interface ThrowSlider {
 }
 
 export const THROW_SLIDERS: ThrowSlider[] = [
-  { key: 'onsetSpeed', label: 'Flick starts above', hint: 'flick speed; the aim circle turns orange', min: 0.5, max: 4, step: 0.1 },
+  { key: 'onsetSpeed', label: 'Throw starts above', hint: 'forward speed; the aim circle turns orange', min: 0.5, max: 4, step: 0.1 },
   { key: 'minPower', label: 'Weakest throw', hint: 'below this, letting go just returns the dart', min: 0.5, max: 5, step: 0.1 },
   { key: 'bandLow', label: 'Sweet spot from', hint: 'power that lands where aimed…', min: 0.5, max: 8, step: 0.1 },
   { key: 'bandHigh', label: 'Sweet spot to', hint: '…up to this; wider = easier', min: 1, max: 10, step: 0.1 },

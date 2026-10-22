@@ -170,7 +170,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
         setCounts((c) => ({ ...c, throws: c.throws + 1, best: Math.max(c.best, score.points) }));
       } else {
         setCounts((c) => ({ ...c, returned: c.returned + 1 }));
-        flash(outcome.reason === 'gentle' ? 'Too gentle: the dart came back. Flick to throw!' : 'Lost your hand: the dart came back.');
+        flash(outcome.reason === 'gentle' ? 'Too gentle: the dart came back. Throw towards the screen!' : 'Lost your hand: the dart came back.');
       }
     }
     if (f.source === 'camera') handRecorder.frame(f.t, f.hands, st, { zone: f.zone, aspect: f.aspect }, extra);
@@ -308,7 +308,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
             <div className="flex items-start gap-2">
               <Hand className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" />
               <p className="text-[13px] text-slate-300 leading-snug">
-                <b className="text-white">Pinch, aim, flick.</b> Flick towards the board and open your fingers. Too soft drops low, too hard flies high.
+                <b className="text-white">Pinch, aim, throw.</b> Throw towards the screen and open your fingers. Too soft drops low, too hard flies high.
               </p>
             </div>
             <div className="grid grid-cols-3 gap-2">

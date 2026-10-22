@@ -45,10 +45,12 @@ const hold: Step[] = [
   { n: 8, open: 1 },
   { n: 20, open: 0.05 },
 ];
-// A quick throw as the camera sees it (from Stan's recordings): the fingers swing down to
-// point at the camera, so the hand foreshortens by ~70% in ~0.25 s while the pinch point drops.
-const flick: Step = { n: 8, open: 0.05, cy: [0.55, 0.62], tilt: [0, 0.7] };
-const after: Step = { n: 4, open: 1, cy: [0.62, 0.62], tilt: [0.7, 0.7] };
+// A normal throw as the camera sees it (from Stan's recordings): the hand comes towards the
+// camera, so it grows (the palm about doubles in ~0.3 s), and the pinch point rises.
+const flick: Step = { n: 9, open: 0.05, cy: [0.55, 0.48], size: [0.18, 0.36] };
+const after: Step = { n: 4, open: 1, cy: [0.48, 0.47], size: [0.36, 0.37] };
+// A backwards flick: the fingers tip back towards the player, so the hand looks shorter.
+const backwards: Step = { n: 8, open: 0.05, cy: [0.55, 0.62], tilt: [0, 0.7] };
 
 describe('throw estimator', () => {
   it('a gentle let-go with a still hand does not throw (the dart returns)', () => {
@@ -64,6 +66,30 @@ describe('throw estimator', () => {
     expect(shot.kind).toBe('throw');
     expect(shot.power).toBeGreaterThan(DEFAULT_THROW.minPower);
     expect(shot.flick).toBe(shot.power);
+  });
+
+  it('a backwards flick does not throw', () => {
+    const { outcomes } = play([...hold, backwards, { n: 4, open: 1, cy: [0.62, 0.62], tilt: [0.7, 0.7] }]);
+    expect(outcomes).toEqual([expect.objectContaining({ kind: 'drop', reason: 'gentle' })]);
+  });
+
+  it('a harder throw gives more power', () => {
+    const soft = play([...hold, { ...flick, n: 12 }, after]).outcomes[0];
+    const hard = play([...hold, { ...flick, n: 6 }, after]).outcomes[0];
+    expect(hard.power).toBeGreaterThan(soft.power * 1.4);
+  });
+
+  it('the aim is where the hand was held, within a few mm', () => {
+    const shot = play([...hold, flick, after]).outcomes[0] as ThrowShot;
+    const engine = new GestureEngine();
+    let held = { x: 0, y: 0 };
+    let t = 1000;
+    for (const s of hold)
+      for (let i = 0; i < s.n; i++, t += 33) {
+        const st = engine.update([{ t, landmarks: syntheticHand(0.5, 0.55, 0.18, s.open), handedness: 'Right', score: 1 }], t, ASPECT, zone);
+        if (st.aim) held = { x: (st.aim.x - 0.5) * 533.33, y: (st.aim.y - 0.5) * 400 };
+      }
+    expect(Math.hypot(shot.aim.x - held.x, shot.aim.y - held.y)).toBeLessThan(8);
   });
 
   it('aims where the hand was before the flick, not where the flick took it', () => {

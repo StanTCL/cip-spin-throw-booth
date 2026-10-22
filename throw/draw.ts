@@ -2,6 +2,7 @@ import { HAND_CONNECTIONS } from './handTracker';
 import { Aim, GestureParams, GesturePhase } from './gesture';
 import { INDEX_TIP, pinchRatio, THUMB_TIP } from './pinch';
 import { Zone } from './playZone';
+import { AREA_H, AREA_W, PowerVerdict, Pt } from './throwModel';
 import { HandFrame } from './types';
 
 /** Drawing helpers for the throw screen (plain canvas, called every frame). */
@@ -78,66 +79,174 @@ export function drawPreview(canvas: HTMLCanvasElement, hands: HandFrame[], zone:
   }
 }
 
-export interface Marker {
-  aim: Aim;
-  n: number;
+export interface Flight {
+  from: Pt; // mm, where the hand let go
+  to: Pt; // mm, landing point
+  t0: number; // performance.now()
+  dur: number;
+  verdict: PowerVerdict;
 }
 
-/** Board overlay: where each release landed, and the cursor. */
-export function drawBoardOverlay(canvas: HTMLCanvasElement, phase: GesturePhase, aim: Aim | null, markers: Marker[]): void {
+export interface Stuck {
+  at: Pt; // mm
+  label: string;
+  points: number;
+  verdict: PowerVerdict;
+  t: number; // when it landed (performance.now())
+}
+
+export interface BoardView {
+  phase: GesturePhase;
+  aim: Aim | null; // 0-1
+  flicking: boolean;
+  /** Scatter radius (mm) to show around the aim while a dart is held. */
+  sigma: number;
+  flights: Flight[];
+  stuck: Stuck[];
+  now: number;
+}
+
+const ease = (u: number) => 1 - (1 - u) * (1 - u);
+
+/** A dart seen from behind (as it flies into the board): three flights around a barrel. */
+function drawDartBack(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, spin: number, alpha = 1): void {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  ctx.rotate(spin);
+  for (let i = 0; i < 3; i++) {
+    ctx.rotate((Math.PI * 2) / 3);
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.18);
+    ctx.lineTo(r * 0.35, -r * 0.55);
+    ctx.lineTo(r * 0.12, -r * 1.05);
+    ctx.lineTo(-r * 0.12, -r * 0.55);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(0, 0, 0, -r);
+    g.addColorStop(0, '#dc2626');
+    g.addColorStop(1, '#f59e0b');
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.lineWidth = Math.max(1, r * 0.06);
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fill();
+  ctx.lineWidth = Math.max(1, r * 0.05);
+  ctx.strokeStyle = '#334155';
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Board overlay: darts in flight, darts stuck in the board with their score, and the aim reticle. */
+export function drawBoardOverlay(canvas: HTMLCanvasElement, v: BoardView): void {
   const ctx = fitCanvas(canvas);
   if (!ctx) return;
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
   ctx.clearRect(0, 0, w, h);
+  const px = (p: Pt) => ({ x: (p.x / AREA_W + 0.5) * w, y: (p.y / AREA_H + 0.5) * h });
+  const mm = h / AREA_H; // pixels per mm
 
-  markers.forEach((m, i) => {
-    const age = markers.length - 1 - i;
-    const x = m.aim.x * w;
-    const y = m.aim.y * h;
-    ctx.globalAlpha = Math.max(0.3, 1 - age * 0.08);
-    ctx.beginPath();
-    ctx.arc(x, y, 11, 0, Math.PI * 2);
-    ctx.fillStyle = '#0f172a';
-    ctx.fill();
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = '#fbbf24';
-    ctx.stroke();
-    ctx.fillStyle = '#fde68a';
-    ctx.font = '800 11px Inter, system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(String(m.n), x, y + 0.5);
-  });
-  ctx.globalAlpha = 1;
-
-  if (!aim || phase === 'idle') return;
-  const x = aim.x * w;
-  const y = aim.y * h;
-  if (phase === 'aiming') {
-    // Holding a dart: a solid, glowing target mark.
+  // Stuck darts, oldest faint.
+  v.stuck.forEach((d, i) => {
+    const p = px(d.at);
+    const age = v.stuck.length - 1 - i;
     ctx.save();
-    ctx.shadowColor = 'rgba(239,68,68,0.9)';
-    ctx.shadowBlur = 24;
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 3;
+    drawDartBack(ctx, p.x, p.y, Math.max(12, 22 * mm), 0.4 + i, Math.max(0.35, 1 - age * 0.12));
+    ctx.restore();
+    // The newest dart shows its score for a moment.
+    const since = v.now - d.t;
+    if (age === 0 && since < 1800) {
+      const k = Math.min(1, since / 150);
+      const fade = since > 1300 ? 1 - (since - 1300) / 500 : 1;
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.font = `900 italic ${Math.round(28 + 8 * k)}px Inter, system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(2,6,23,0.85)';
+      const text = d.points ? `${d.label}  +${d.points}` : 'MISS';
+      const ty = p.y - 26;
+      ctx.strokeText(text, p.x, ty);
+      ctx.fillStyle = d.points ? '#fde047' : '#94a3b8';
+      ctx.fillText(text, p.x, ty);
+      if (d.verdict !== 'good') {
+        ctx.font = '800 14px Inter, system-ui, sans-serif';
+        const note = d.verdict === 'soft' ? 'Too soft: it dropped' : 'Too hard: it flew high';
+        ctx.strokeText(note, p.x, ty + 20);
+        ctx.fillStyle = '#fdba74';
+        ctx.fillText(note, p.x, ty + 20);
+      }
+      ctx.restore();
+    }
+  });
+
+  // Darts in flight: from below the board (the player's hand) along an arc into the board.
+  for (const f of v.flights) {
+    const u = Math.min(1, Math.max(0, (v.now - f.t0) / f.dur));
+    const start = px({ x: f.from.x * 0.6, y: AREA_H * 0.62 });
+    const end = px(f.to);
+    const lift = (f.verdict === 'hard' ? 190 : f.verdict === 'soft' ? 70 : 130) * mm;
+    const ctrl = { x: (start.x + end.x) / 2, y: Math.min(start.y, end.y) - lift };
+    const e = ease(u);
+    const x = (1 - e) * (1 - e) * start.x + 2 * (1 - e) * e * ctrl.x + e * e * end.x;
+    const y = (1 - e) * (1 - e) * start.y + 2 * (1 - e) * e * ctrl.y + e * e * end.y;
+    // Trail
+    ctx.save();
+    ctx.strokeStyle = 'rgba(251,191,36,0.35)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([4, 6]);
     ctx.beginPath();
-    ctx.arc(x, y, 16, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(239,68,68,0.35)';
+    for (let k = 0; k <= 12; k++) {
+      const ee = (e * k) / 12;
+      const tx = (1 - ee) * (1 - ee) * start.x + 2 * (1 - ee) * ee * ctrl.x + ee * ee * end.x;
+      const ty = (1 - ee) * (1 - ee) * start.y + 2 * (1 - ee) * ee * ctrl.y + ee * ee * end.y;
+      if (k === 0) ctx.moveTo(tx, ty);
+      else ctx.lineTo(tx, ty);
+    }
+    ctx.stroke();
+    ctx.restore();
+    drawDartBack(ctx, x, y, Math.max(12, 22 * mm) * (1 + 1.6 * (1 - e)), u * 6);
+  }
+
+  if (!v.aim || v.phase === 'idle') return;
+  const x = v.aim.x * w;
+  const y = v.aim.y * h;
+  if (v.phase === 'aiming') {
+    // Holding a dart: the circle shows how far this throw may scatter.
+    const r = Math.max(10, v.sigma * 1.6 * mm);
+    const colour = v.flicking ? '#f97316' : '#ffffff';
+    ctx.save();
+    ctx.shadowColor = v.flicking ? 'rgba(249,115,22,0.9)' : 'rgba(239,68,68,0.8)';
+    ctx.shadowBlur = 18;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = v.flicking ? 'rgba(249,115,22,0.18)' : 'rgba(239,68,68,0.14)';
     ctx.fill();
     ctx.restore();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = colour;
     ctx.beginPath();
-    ctx.arc(x, y, 16, 0, Math.PI * 2);
+    ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.stroke();
     ctx.beginPath();
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      ctx.moveTo(x + dx * 8, y + dy * 8);
-      ctx.lineTo(x + dx * 24, y + dy * 24);
+      ctx.moveTo(x + dx * 5, y + dy * 5);
+      ctx.lineTo(x + dx * (r + 8), y + dy * (r + 8));
     }
+    ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(x, y, 3, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
+    ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = colour;
     ctx.fill();
   } else {
     // Open hand: a light ring that follows the pinch point.

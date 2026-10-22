@@ -4,13 +4,17 @@ import { GestureEngine, GesturePhase } from './gesture';
 import { lab, useLab } from './lab';
 import { handRecorder, recorderInfo } from './recording';
 import { useHandStream, StreamFrame } from './useHandStream';
-import { drawBoardOverlay, drawPreview, drawRatioGraph, HistoryPoint, Marker } from './draw';
+import { drawBoardOverlay, drawPreview, drawRatioGraph, Flight, HistoryPoint, Stuck } from './draw';
+import { land, LiveThrow, PowerVerdict, scoreAt, ThrowEstimator, ThrowParams } from './throwModel';
 import Dartboard from './Dartboard';
 import TuningPanel from './TuningPanel';
 
 /**
- * Part 2, Phase 2: pinch practice. Pinch to pick up a dart, move to aim, open to let go;
- * each release leaves a numbered marker on the board. No scoring or flight yet (Phase 3).
+ * Part 2, Phase 3: throw practice. Pinch to pick up a dart, aim, then flick towards the
+ * board and open your fingers. Aim is taken when the flick starts; the flick's power
+ * decides whether the dart drops low, lands on target or flies high; a sideways flick
+ * pushes it sideways; a wobbly aim scatters it. A gentle let-go returns the dart.
+ * Turns (darts earned in Part 1) and the 3D board come in Phase 4.
  *
  * While people play, the hand data from the last ~20 pinches is kept in memory, so staff
  * can save it from the staff menu for tuning. A saved file can be replayed here instead
@@ -18,8 +22,10 @@ import TuningPanel from './TuningPanel';
  */
 
 const HISTORY = 150; // ~5 s of pinch-ratio graph at 30 fps
-const MAX_MARKERS = 12;
+const MAX_STUCK = 12;
 const TARGET_FPS = 25;
+const FLIGHT_MS = 420;
+const LOCK_MS = 300; // after landing, so one flick can't throw twice
 
 interface Props {
   dartsEarned: number;
@@ -29,31 +35,72 @@ interface Props {
 }
 
 interface Counts {
-  pinches: number;
-  releases: number;
-  lost: number;
+  throws: number;
+  returned: number;
+  best: number;
 }
 
-const PHASE_TEXT: Record<GesturePhase, { label: string; tone: string }> = {
+interface LastThrow {
+  power: number;
+  verdict: PowerVerdict;
+  label: string;
+  points: number;
+  vx: number;
+  vy: number;
+  vz: number;
+}
+
+type Badge = GesturePhase | 'flicking';
+
+const PHASE_TEXT: Record<Badge, { label: string; tone: string }> = {
   idle: { label: 'No hand in view', tone: 'bg-white/10 text-slate-300' },
-  tracking: { label: 'Hand open', tone: 'bg-emerald-500/20 text-emerald-300' },
-  aiming: { label: 'Holding a dart', tone: 'bg-red-500/25 text-red-200' },
+  tracking: { label: 'Hand open: pinch to pick up', tone: 'bg-emerald-500/20 text-emerald-300' },
+  aiming: { label: 'Holding a dart: aim, then flick', tone: 'bg-red-500/25 text-red-200' },
+  flicking: { label: 'Throwing!', tone: 'bg-orange-500/30 text-orange-200' },
+};
+
+/** Power meter: grey = the dart returns, amber = too soft, green = on target, red = too hard. */
+const PowerMeter: React.FC<{ p: ThrowParams; last: number | null; live: number | null }> = ({ p, last, live }) => {
+  const max = Math.max(12, p.bandHigh * 1.35);
+  const pct = (v: number) => `${(Math.min(max, Math.max(0, v)) / max) * 100}%`;
+  return (
+    <div className="relative h-4 rounded-full overflow-hidden bg-white/5">
+      <div className="absolute inset-y-0 left-0 bg-slate-600/60" style={{ width: pct(p.minPower) }} />
+      <div className="absolute inset-y-0 bg-amber-500/50" style={{ left: pct(p.minPower), width: `calc(${pct(p.bandLow)} - ${pct(p.minPower)})` }} />
+      <div className="absolute inset-y-0 bg-emerald-500/70" style={{ left: pct(p.bandLow), width: `calc(${pct(p.bandHigh)} - ${pct(p.bandLow)})` }} />
+      <div className="absolute inset-y-0 right-0 bg-red-500/50" style={{ left: pct(p.bandHigh) }} />
+      {live !== null && <div className="absolute inset-y-0 w-0.5 bg-orange-300" style={{ left: pct(live) }} />}
+      {last !== null && <div className="absolute -inset-y-0.5 w-1.5 -ml-0.5 rounded bg-white shadow" style={{ left: pct(last) }} />}
+    </div>
+  );
 };
 
 const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onContinue }) => {
-  const { params, tuningOpen, replay } = useLab();
+  const { params, throwParams, tuningOpen, replay } = useLab();
   const engineRef = useRef<GestureEngine>(new GestureEngine(params));
+  const estRef = useRef<ThrowEstimator>(new ThrowEstimator(throwParams));
   const historyRef = useRef<HistoryPoint[]>([]);
-  const markersRef = useRef<Marker[]>([]);
-  const releasesRef = useRef(0);
+  const flightsRef = useRef<Flight[]>([]);
+  const stuckRef = useRef<Stuck[]>([]);
+  const lockUntilRef = useRef(0);
+  const viewRef = useRef<{ phase: GesturePhase; aim: { x: number; y: number } | null; flicking: boolean; sigma: number }>({
+    phase: 'idle',
+    aim: null,
+    flicking: false,
+    sigma: throwParams.scatter,
+  });
   const boardCanvas = useRef<HTMLCanvasElement>(null);
   const previewCanvas = useRef<HTMLCanvasElement>(null);
   const graphCanvas = useRef<HTMLCanvasElement>(null);
   const paramsRef = useRef(params);
   paramsRef.current = params;
+  const throwRef = useRef(throwParams);
+  throwRef.current = throwParams;
 
-  const [counts, setCounts] = useState<Counts>({ pinches: 0, releases: 0, lost: 0 });
-  const [readout, setReadout] = useState<{ phase: GesturePhase; ratio: number | null }>({ phase: 'idle', ratio: null });
+  const [counts, setCounts] = useState<Counts>({ throws: 0, returned: 0, best: 0 });
+  const [readout, setReadout] = useState<{ phase: Badge; ratio: number | null; live: LiveThrow | null }>({ phase: 'idle', ratio: null, live: null });
+  const [last, setLast] = useState<LastThrow | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [marked, setMarked] = useState(false);
   const kept = useSyncExternalStore(
     (fn) => handRecorder.subscribe(fn),
@@ -61,52 +108,90 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
   );
 
   useEffect(() => engineRef.current.setParams(params), [params]);
+  useEffect(() => {
+    estRef.current.params = throwParams;
+  }, [throwParams]);
 
   // A new replay (or going back to the camera) starts a clean board.
   useEffect(() => {
     engineRef.current.reset();
+    estRef.current.reset();
     historyRef.current = [];
-    markersRef.current = [];
-    releasesRef.current = 0;
-    setCounts({ pinches: 0, releases: 0, lost: 0 });
+    flightsRef.current = [];
+    stuckRef.current = [];
+    setCounts({ throws: 0, returned: 0, best: 0 });
+    setLast(null);
   }, [replay?.run]);
+
+  // The board is drawn every animation frame, so darts fly smoothly whatever the camera rate.
+  useEffect(() => {
+    let raf = 0;
+    const draw = () => {
+      const now = performance.now();
+      const done = flightsRef.current.filter((f) => now - f.t0 >= f.dur);
+      if (done.length) flightsRef.current = flightsRef.current.filter((f) => now - f.t0 < f.dur);
+      if (boardCanvas.current) drawBoardOverlay(boardCanvas.current, { ...viewRef.current, flights: flightsRef.current, stuck: stuckRef.current, now });
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const noticeTimer = useRef<number | undefined>(undefined);
+  const flash = (text: string) => {
+    setNotice(text);
+    window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 1800);
+  };
+  useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
 
   const lastUiRef = useRef(0);
 
   const onFrame = (f: StreamFrame) => {
     const p = paramsRef.current;
+    const tp = throwRef.current;
     const st = engineRef.current.update(f.hands, f.t, f.aspect, f.zone);
-    if (f.source === 'camera') handRecorder.frame(f.t, f.hands, st, { zone: f.zone, aspect: f.aspect });
+    const { outcome, live } = estRef.current.update(st);
+    const now = performance.now();
+    const extra: { type: string; p?: number }[] = [];
+
+    if (outcome && now >= lockUntilRef.current) {
+      extra.push({ type: outcome.kind, p: outcome.power });
+      if (outcome.kind === 'throw') {
+        const l = land(outcome, tp);
+        const score = scoreAt(l.at);
+        flightsRef.current.push({ from: outcome.from, to: l.at, t0: now, dur: FLIGHT_MS, verdict: l.verdict });
+        lockUntilRef.current = now + FLIGHT_MS + LOCK_MS;
+        window.setTimeout(() => {
+          stuckRef.current.push({ at: l.at, label: score.label, points: score.points, verdict: l.verdict, t: performance.now() });
+          if (stuckRef.current.length > MAX_STUCK) stuckRef.current.shift();
+        }, FLIGHT_MS);
+        setLast({ power: outcome.power, verdict: l.verdict, label: score.label, points: score.points, vx: outcome.vx, vy: outcome.vy, vz: outcome.vz });
+        setCounts((c) => ({ ...c, throws: c.throws + 1, best: Math.max(c.best, score.points) }));
+      } else {
+        setCounts((c) => ({ ...c, returned: c.returned + 1 }));
+        flash(outcome.reason === 'gentle' ? 'Too gentle: the dart came back. Flick to throw!' : 'Lost your hand: the dart came back.');
+      }
+    }
+    if (f.source === 'camera') handRecorder.frame(f.t, f.hands, st, { zone: f.zone, aspect: f.aspect }, extra);
+
+    viewRef.current = {
+      phase: st.phase,
+      aim: st.aim,
+      flicking: !!live?.flicking,
+      sigma: tp.scatter + tp.jitterK * (live?.jitter ?? 0),
+    };
 
     const hist = historyRef.current;
     hist.push({ ratio: st.ratio, phase: st.phase, event: st.events[0]?.type });
     if (hist.length > HISTORY) hist.shift();
 
-    if (st.events.length) {
-      for (const e of st.events) {
-        if (e.type === 'release') {
-          markersRef.current.push({ aim: e.aim, n: ++releasesRef.current });
-          if (markersRef.current.length > MAX_MARKERS) markersRef.current.shift();
-        }
-      }
-      setCounts((c) => {
-        const n = { ...c };
-        for (const e of st.events) {
-          if (e.type === 'grab') n.pinches++;
-          else if (e.type === 'release') n.releases++;
-          else n.lost++;
-        }
-        return n;
-      });
-    }
-
-    if (boardCanvas.current) drawBoardOverlay(boardCanvas.current, st.phase, st.aim, markersRef.current);
     if (previewCanvas.current) drawPreview(previewCanvas.current, f.hands, f.zone, f.aspect, p);
     if (graphCanvas.current) drawRatioGraph(graphCanvas.current, hist, p, HISTORY);
 
-    if (f.t - lastUiRef.current > 200 || f.t < lastUiRef.current || st.events.length) {
+    if (f.t - lastUiRef.current > 150 || f.t < lastUiRef.current || st.events.length || outcome) {
       lastUiRef.current = f.t;
-      setReadout({ phase: st.phase, ratio: st.ratio });
+      setReadout({ phase: live?.flicking ? 'flicking' : st.phase, ratio: st.ratio, live });
     }
   };
 
@@ -153,6 +238,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
   const fps = stats?.trackFps ?? 0;
   const fpsTone = fps >= TARGET_FPS ? 'text-emerald-400' : fps >= 15 ? 'text-amber-400' : 'text-red-400';
   const phase = PHASE_TEXT[readout.phase];
+  const verdictText: Record<PowerVerdict, string> = { soft: 'too soft', good: 'on target', hard: 'too hard' };
   const loading = !replay && !info && !modelError && !cameraError;
   const problem = !replay && (modelError || cameraError);
 
@@ -167,7 +253,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
     <div className="relative w-screen h-screen overflow-hidden bg-slate-950 text-white flex flex-col">
       <header className="flex items-center gap-3 px-8 pt-5 pb-3 min-w-0">
         <div className="h-[2px] w-8 bg-red-600 rounded-full flex-shrink-0" />
-        <p className="text-slate-400 font-bold tracking-[0.3em] uppercase text-xs truncate">Part 2 · Pinch and Throw · Practice</p>
+        <p className="text-slate-400 font-bold tracking-[0.3em] uppercase text-xs truncate">Part 2 · Pinch and Throw · Throw practice</p>
         {replay && (
           <div className="ml-auto flex items-center gap-3 rounded-full border border-amber-400/40 bg-amber-400/10 pl-4 pr-1.5 py-1 min-w-0">
             <Play className="w-3.5 h-3.5 text-amber-300 flex-shrink-0" />
@@ -189,6 +275,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
           <TuningPanel
             ref={graphCanvas}
             params={params}
+            throwParams={throwParams}
             zoneSize={zoneSize}
             onZoneChange={onZoneChange}
             fileParams={replay?.file.params}
@@ -204,6 +291,9 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
             <div className="absolute left-0 top-0 pointer-events-none">
               <span className={`inline-block px-4 py-1.5 rounded-full text-sm font-black uppercase tracking-wider ${phase.tone}`}>{phase.label}</span>
             </div>
+            {notice && !marked && (
+              <div className="absolute left-0 bottom-0 px-4 py-2 rounded-full bg-slate-800/90 border border-white/10 text-sm font-bold text-slate-100">{notice}</div>
+            )}
             {marked && (
               <div className="absolute left-0 bottom-0 flex items-center gap-2 px-4 py-2 rounded-full bg-amber-400 text-slate-900 text-sm font-black">
                 <Flag className="w-4 h-4" /> Marked: we'll look at that one
@@ -214,23 +304,36 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
 
         {/* Side panel */}
         <aside className="w-full lg:w-[300px] flex-shrink-0 flex flex-col gap-3 min-h-0 overflow-y-auto scrollbar-hide">
-          <div className="rounded-3xl border border-white/10 bg-white/5 p-4">
-            <div className="flex items-center gap-2 mb-2">
-              <Hand className="w-4 h-4 text-red-400" />
-              <p className="text-sm font-black">Pinch to pick up a dart</p>
+          <div className="rounded-3xl border border-white/10 bg-white/5 p-4 flex flex-col gap-3 flex-shrink-0">
+            <div className="flex items-start gap-2">
+              <Hand className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" />
+              <p className="text-[13px] text-slate-300 leading-snug">
+                <b className="text-white">Pinch, aim, flick.</b> Flick towards the board and open your fingers. Too soft drops low, too hard flies high.
+              </p>
             </div>
-            <p className="text-[13px] text-slate-300 leading-snug">
-              Move to aim, then open your fingers to let go. Practise as often as you like. Throwing and scoring come next.
-            </p>
-            <div className="grid grid-cols-3 gap-2 mt-3">
-              <Stat label="Pinches" value={counts.pinches} />
-              <Stat label="Let go" value={counts.releases} />
-              <Stat label="Lost" value={counts.lost} />
+            <div className="grid grid-cols-3 gap-2">
+              <Stat label="Throws" value={counts.throws} />
+              <Stat label="Returned" value={counts.returned} />
+              <Stat label="Best" value={counts.best} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Throw power</span>
+                <span className="text-[12px] font-bold text-slate-300 tabular-nums">
+                  {last ? `${last.power.toFixed(1)} · ${verdictText[last.verdict]}` : 'flick to see it'}
+                </span>
+              </div>
+              <PowerMeter p={throwParams} last={last?.power ?? null} live={readout.live?.flicking ? readout.live.power : null} />
+              {last && (
+                <p className="text-[11px] text-slate-500 tabular-nums truncate">
+                  {last.points ? `${last.label} (+${last.points})` : 'Miss'} · side {(last.vx / 400).toFixed(1)} · up {(-last.vy / 400).toFixed(1)} · forward {last.vz.toFixed(1)}
+                </p>
+              )}
             </div>
           </div>
 
           {/* Camera preview, mirrored like a mirror */}
-          <div className="relative aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 bg-black flex-shrink-0">
+          <div className="relative aspect-[4/3] w-[78%] self-center rounded-2xl overflow-hidden border border-white/10 bg-black flex-shrink-0">
             <video ref={videoRef} playsInline muted className={`absolute inset-0 w-full h-full object-cover -scale-x-100 ${replay ? 'hidden' : ''}`} />
             <canvas ref={previewCanvas} className="absolute inset-0 w-full h-full -scale-x-100 pointer-events-none" />
             {loading && (
@@ -267,9 +370,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
                 {kept.marks > 0 && ` · ${kept.marks} marked`}
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 leading-snug pt-1">
-              Felt wrong? Press A (or M) right after. Save the data from the staff menu (`). T shows the tuning panel.
-            </p>
+            <p className="text-[11px] text-slate-500 leading-snug">Felt wrong? Press A (or M). Save data: staff menu (`). Tuning: T.</p>
           </div>
 
           {!replay && cameras.length > 1 && (
@@ -289,12 +390,12 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
 
           <button
             onClick={onContinue}
-            className="mt-auto flex items-center justify-center gap-3 px-6 py-4 bg-red-600 hover:bg-red-500 rounded-2xl text-lg font-black uppercase italic tracking-tighter shadow-xl shadow-red-600/30 transition-all active:scale-95 flex-shrink-0"
+            className="mt-auto flex items-center justify-center gap-3 px-6 py-3 bg-red-600 hover:bg-red-500 rounded-2xl text-lg font-black uppercase italic tracking-tighter shadow-lg shadow-red-600/30 transition-all active:scale-95 flex-shrink-0"
           >
             Continue <ArrowRight className="w-5 h-5" />
             <span className="opacity-50 text-xs font-bold not-italic">[ENTER]</span>
           </button>
-          <p className="text-[11px] text-slate-600 text-center -mt-1">Darts earned: {dartsEarned} (used from Phase 4)</p>
+          <p className="text-[11px] text-slate-600 text-center -mt-1">Darts earned: {dartsEarned} (turns come in Phase 4)</p>
         </aside>
       </main>
     </div>

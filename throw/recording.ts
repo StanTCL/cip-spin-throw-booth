@@ -1,5 +1,6 @@
-import { GestureEvent, GestureParams, GestureState } from './gesture';
-import { normalizeParams } from './lab';
+import { GestureParams, GestureState } from './gesture';
+import { normalizeParams, normalizeThrow } from './lab';
+import type { ThrowParams } from './throwModel';
 import { Zone } from './playZone';
 import { HandFrame, Point3 } from './types';
 
@@ -31,14 +32,20 @@ export interface RecordedFrame {
   hands: RecordedHand[];
 }
 
+export interface RecordedEvent {
+  type: string;
+  t: number;
+  p?: number;
+}
+
 export interface RecordedSegment {
   startedAt: string;
   zone: Zone;
   /** Camera width / height. */
   aspect: number;
   frames: RecordedFrame[];
-  /** What the game decided live (with the settings below). */
-  events: { type: GestureEvent['type']; t: number }[];
+  /** What the game decided live (with the settings below): grab, release, lost, throw, drop. p = throw power. */
+  events: RecordedEvent[];
   /** Times the player marked "that one felt wrong" (A or M). */
   marks: number[];
 }
@@ -50,6 +57,7 @@ export interface HandDataFile {
   camera: { width: number; height: number; label?: string };
   engine: { delegate?: string; renderer?: string };
   params: GestureParams;
+  throwParams?: ThrowParams;
   segments: RecordedSegment[];
 }
 
@@ -87,8 +95,9 @@ export class HandRecorder {
   private listeners = new Set<() => void>();
   private cached: RecorderSummary = { pinches: 0, seconds: 0, marks: 0 };
 
-  frame(t: number, hands: HandFrame[], state: GestureState, ctx: RecorderContext): void {
-    if (this.open && t < this.lastHandT) this.close(); // clock restarted (e.g. a new camera)
+  frame(t: number, hands: HandFrame[], state: GestureState, ctx: RecorderContext, extra: { type: string; p?: number }[] = []): void {
+    // Clock restarted (e.g. a new camera), or a long silence: start a new segment.
+    if (this.open && (t < this.lastHandT || t - this.lastHandT > SEGMENT_GAP_MS)) this.close();
     if (hands.length) {
       if (!this.open) {
         this.open = { startedAt: new Date().toISOString(), zone: { ...ctx.zone }, aspect: Math.round(ctx.aspect * 10000) / 10000, frames: [], events: [], marks: [] };
@@ -103,6 +112,7 @@ export class HandRecorder {
     const rt = Math.round(t - this.openStart);
     seg.frames.push({ t: rt, hands: hands.map(packHand) });
     for (const e of state.events) seg.events.push({ type: e.type, t: rt });
+    for (const e of extra) seg.events.push(e.p === undefined ? { type: e.type, t: rt } : { type: e.type, t: rt, p: Math.round(e.p * 100) / 100 });
 
     if (!hands.length && t - this.lastHandT > SEGMENT_GAP_MS) this.close();
     this.trim();
@@ -117,11 +127,16 @@ export class HandRecorder {
     this.open = null;
   }
 
-  /** "That one felt wrong": marks the latest segment. */
+  /**
+   * "That one felt wrong": marks the latest pinch. If the hand has left (or only a
+   * brief blip without a pinch is open), the mark goes to the last segment that had one.
+   */
   mark(t: number): boolean {
-    const seg = this.open ?? this.segments[this.segments.length - 1];
+    const hasPinch = (sg: RecordedSegment) => sg.events.some((e) => e.type === 'grab');
+    let seg: RecordedSegment | undefined = this.open && hasPinch(this.open) ? this.open : undefined;
+    if (!seg) seg = [...this.segments].reverse().find(hasPinch) ?? this.open ?? this.segments[this.segments.length - 1];
     if (!seg) return false;
-    seg.marks.push(this.open ? Math.round(t - this.openStart) : seg.frames.length ? seg.frames[seg.frames.length - 1].t : 0);
+    seg.marks.push(seg === this.open ? Math.round(t - this.openStart) : seg.frames.length ? seg.frames[seg.frames.length - 1].t : 0);
     this.changed();
     return true;
   }
@@ -141,7 +156,7 @@ export class HandRecorder {
     return () => this.listeners.delete(fn);
   }
 
-  export(info: { camera: HandDataFile['camera']; engine: HandDataFile['engine']; params: GestureParams }): HandDataFile {
+  export(info: { camera: HandDataFile['camera']; engine: HandDataFile['engine']; params: GestureParams; throwParams?: ThrowParams }): HandDataFile {
     return {
       format: HAND_DATA_FORMAT,
       version: HAND_DATA_VERSION,
@@ -232,6 +247,7 @@ export function parseHandData(text: string): HandDataFile {
     camera: f.camera ?? { width: 640, height: 480 },
     engine: f.engine ?? {},
     params: normalizeParams(f.params),
+    throwParams: f.throwParams ? normalizeThrow(f.throwParams) : undefined,
     segments: segments.map((s) => ({ ...s, events: s.events ?? [], marks: s.marks ?? [] })),
   };
 }

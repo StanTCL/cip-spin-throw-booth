@@ -104,3 +104,22 @@ describe('gesture settings', () => {
     expect(p.openRatio).toBeGreaterThanOrEqual(p.closeRatio + 0.05 - 1e-9);
   });
 });
+
+describe('marks', () => {
+  it('a mark pressed after the hand left goes to the last pinch, not a later blip', () => {
+    const rec = new HandRecorder();
+    const engine = new GestureEngine();
+    const zone = centredZone(0.5);
+    const frames = syntheticSession(2, 4);
+    for (const f of frames) rec.frame(f.t, f.hands, engine.update(f.hands, f.t, 4 / 3, zone), { zone, aspect: 4 / 3 });
+    // 2 s later a hand flickers into view for 3 frames, with no pinch.
+    const t0 = frames.at(-1)!.t + 2000;
+    const blip = syntheticSession(1, 4).find((f) => f.hands.length)!.hands;
+    for (let i = 0; i < 3; i++) rec.frame(t0 + i * 33, blip, engine.update(blip, t0 + i * 33, 4 / 3, zone), { zone, aspect: 4 / 3 });
+    rec.mark(t0 + 200);
+    const segs = rec.export({ camera: { width: 640, height: 480 }, engine: {}, params: DEFAULT_GESTURE }).segments;
+    expect(segs).toHaveLength(2);
+    expect(segs[0].marks).toHaveLength(1);
+    expect(segs[1].marks).toHaveLength(0);
+  });
+});

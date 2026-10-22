@@ -1,7 +1,8 @@
 import React, { forwardRef } from 'react';
 import { X } from 'lucide-react';
 import { DEFAULT_GESTURE, GestureParams } from './gesture';
-import { lab, SLIDERS } from './lab';
+import { lab, SLIDERS, THROW_SLIDERS } from './lab';
+import { DEFAULT_THROW, ThrowParams } from './throwModel';
 import { ZONE_SIZES } from './playZone';
 
 /**
@@ -12,6 +13,7 @@ import { ZONE_SIZES } from './playZone';
 
 interface Props {
   params: GestureParams;
+  throwParams: ThrowParams;
   zoneSize: number;
   onZoneChange: (size: number) => void;
   /** Settings saved in the file being replayed, if any. */
@@ -21,8 +23,9 @@ interface Props {
 
 const fmt = (v: number, step: number) => (step >= 1 ? String(v) : v.toFixed(step < 0.01 ? 3 : 2));
 
-const TuningPanel = forwardRef<HTMLCanvasElement, Props>(({ params, zoneSize, onZoneChange, fileParams, liveRatio }, graphRef) => {
+const TuningPanel = forwardRef<HTMLCanvasElement, Props>(({ params, throwParams, zoneSize, onZoneChange, fileParams, liveRatio }, graphRef) => {
   const changed = SLIDERS.some((s) => params[s.key] !== DEFAULT_GESTURE[s.key]);
+  const throwChanged = THROW_SLIDERS.some((s) => throwParams[s.key] !== DEFAULT_THROW[s.key]);
   const differsFromFile = fileParams && SLIDERS.some((s) => params[s.key] !== fileParams[s.key]);
   const small = 'px-3 py-1.5 rounded-lg text-[12px] font-bold bg-white/5 text-slate-200 hover:bg-white/10 transition-colors';
 
@@ -50,6 +53,7 @@ const TuningPanel = forwardRef<HTMLCanvasElement, Props>(({ params, zoneSize, on
         </p>
       </div>
 
+      <p className="text-xs font-black uppercase tracking-[0.25em] text-amber-400 pt-2 border-t border-white/10">Pinch and aim</p>
       {SLIDERS.map((s) => (
         <label key={s.key} className="flex flex-col gap-1">
           <div className="flex items-baseline justify-between gap-3">
@@ -71,7 +75,32 @@ const TuningPanel = forwardRef<HTMLCanvasElement, Props>(({ params, zoneSize, on
         </label>
       ))}
 
-      <div className="flex flex-col gap-1.5">
+      <p className="text-xs font-black uppercase tracking-[0.25em] text-amber-400 pt-2 border-t border-white/10">Throw</p>
+      {THROW_SLIDERS.map((s) => (
+        <label key={s.key} className="flex flex-col gap-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-[12px] font-bold text-slate-200">{s.label}</span>
+            <span className={`text-[12px] font-black tabular-nums ${throwParams[s.key] !== DEFAULT_THROW[s.key] ? 'text-amber-300' : 'text-slate-400'}`}>
+              {fmt(throwParams[s.key], s.step)}
+            </span>
+          </div>
+          <input
+            type="range"
+            min={s.min}
+            max={s.max}
+            step={s.step}
+            value={throwParams[s.key]}
+            onChange={(e) => lab.setThrowParams({ [s.key]: Number(e.target.value) })}
+            className="w-full accent-orange-500"
+          />
+          <span className="text-[11px] text-slate-500">{s.hint}</span>
+        </label>
+      ))}
+      <button onClick={() => lab.resetThrowParams()} disabled={!throwChanged} className={`${small} self-start disabled:opacity-40`}>
+        Throw back to defaults
+      </button>
+
+      <div className="flex flex-col gap-1.5 pt-2 border-t border-white/10">
         <span className="text-[12px] font-bold text-slate-200">Play zone</span>
         <div className="grid grid-cols-4 gap-1">
           {ZONE_SIZES.map((z) => (
@@ -88,7 +117,7 @@ const TuningPanel = forwardRef<HTMLCanvasElement, Props>(({ params, zoneSize, on
 
       <div className="flex flex-wrap gap-2 pt-1">
         <button onClick={() => lab.resetParams()} disabled={!changed} className={`${small} disabled:opacity-40`}>
-          Back to defaults
+          Pinch back to defaults
         </button>
         {fileParams && (
           <button onClick={() => lab.setParams(fileParams)} disabled={!differsFromFile} className={`${small} disabled:opacity-40`}>

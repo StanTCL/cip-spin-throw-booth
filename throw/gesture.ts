@@ -1,5 +1,5 @@
 import { HandFrame, Point3 } from './types';
-import { INDEX_TIP, MIDDLE_KNUCKLE, pinchRatio, THUMB_TIP, WRIST } from './pinch';
+import { INDEX_KNUCKLE, INDEX_TIP, MIDDLE_KNUCKLE, pinchRatio, PINKY_KNUCKLE, THUMB_TIP, WRIST } from './pinch';
 import { Zone } from './playZone';
 import { OneEuroFilter } from './oneEuro';
 
@@ -11,7 +11,7 @@ import { OneEuroFilter } from './oneEuro';
  *   tracking  hand seen, not pinched (cursor follows the pinch point)
  *   aiming    pinched: the dart is held
  * Events: grab (pinch closed), release (pinch opened), lost (hand vanished while held).
- * Phase 3 adds the throw itself (speed of the flick) on top of "release".
+ * The throw itself (speed of the flick) is worked out on top of this in throwModel.ts.
  */
 
 export type GesturePhase = 'idle' | 'tracking' | 'aiming';
@@ -67,6 +67,8 @@ export interface GestureState {
   rawAim: Aim | null;
   /** Wrist to middle knuckle, in image-height units (grows as the hand comes closer). */
   handSize: number | null;
+  /** Largest palm measure (less affected by the hand tilting); used for forward speed. */
+  palmSize: number | null;
   /** Midpoint of thumb and index tips in full-picture camera coordinates (for drawing). */
   pinchPoint: Point3 | null;
   events: GestureEvent[];
@@ -126,13 +128,15 @@ export class GestureEngine {
         if (this.phase === 'aiming') events.push({ type: 'lost', t, aim: this.lastAim, heldMs: t - this.grabT });
         this.reset();
       }
-      return { phase: this.phase, t, ratio: null, aim: this.phase === 'idle' ? null : this.lastAim, rawAim: null, handSize: null, pinchPoint: null, events };
+      return { phase: this.phase, t, ratio: null, aim: this.phase === 'idle' ? null : this.lastAim, rawAim: null, handSize: null, palmSize: null, pinchPoint: null, events };
     }
 
     this.missing = 0;
     const lm = hand.landmarks;
     const ratio = pinchRatio(lm, aspect);
-    const handSize = Math.hypot((lm[WRIST].x - lm[MIDDLE_KNUCKLE].x) * aspect, lm[WRIST].y - lm[MIDDLE_KNUCKLE].y);
+    const dist = (a: Point3, b: Point3) => Math.hypot((a.x - b.x) * aspect, a.y - b.y);
+    const handSize = dist(lm[WRIST], lm[MIDDLE_KNUCKLE]);
+    const palmSize = Math.max(handSize, dist(lm[INDEX_KNUCKLE], lm[PINKY_KNUCKLE]) * 1.25, dist(lm[WRIST], lm[INDEX_KNUCKLE]), dist(lm[WRIST], lm[PINKY_KNUCKLE]));
     const pinchPoint = {
       x: (lm[THUMB_TIP].x + lm[INDEX_TIP].x) / 2,
       y: (lm[THUMB_TIP].y + lm[INDEX_TIP].y) / 2,
@@ -160,6 +164,6 @@ export class GestureEngine {
       }
     }
 
-    return { phase: this.phase, t, ratio, aim, rawAim, handSize, pinchPoint, events };
+    return { phase: this.phase, t, ratio, aim, rawAim, handSize, palmSize, pinchPoint, events };
   }
 }

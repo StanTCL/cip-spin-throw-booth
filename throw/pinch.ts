@@ -5,6 +5,8 @@ export const WRIST = 0;
 export const THUMB_TIP = 4;
 export const INDEX_TIP = 8;
 export const MIDDLE_KNUCKLE = 9;
+export const INDEX_KNUCKLE = 5;
+export const PINKY_KNUCKLE = 17;
 
 /**
  * Pinch ratio r = |thumb tip - index tip| / |wrist - middle knuckle| (plan, section 1).

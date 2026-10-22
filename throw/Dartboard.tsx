@@ -1,12 +1,11 @@
 import React from 'react';
+import { BOARD_NUMBERS } from './throwModel';
 
 /**
  * A standard dartboard drawn in SVG, centred in a 4:3 box (the shape of the aim area).
- * Scoring arrives in Phase 3; this phase only uses it as something to aim at.
+ * Scoring is in throwModel.ts (scoreAt), using the same radii.
  * Radii follow a regulation board (in mm): bull 6.35, outer bull 15.9, treble 99-107, double 162-170.
  */
-
-export const BOARD_NUMBERS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
 
 const R = { bull: 6.35, outerBull: 15.9, trebleIn: 99, trebleOut: 107, doubleIn: 162, doubleOut: 170, frame: 196 };
 

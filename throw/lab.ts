@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_GESTURE, GestureParams } from './gesture';
+import { DEFAULT_THROW, ThrowParams } from './throwModel';
 import type { HandDataFile } from './recording';
 
 /**
@@ -9,6 +10,7 @@ import type { HandDataFile } from './recording';
  */
 
 export const PARAMS_KEY = 'cipGestureParams_v1';
+export const THROW_KEY = 'cipThrowParams_v1';
 
 export interface Slider {
   key: keyof GestureParams;
@@ -29,6 +31,48 @@ export const SLIDERS: Slider[] = [
   { key: 'beta', label: 'Aim speed-up', hint: 'higher = less lag when moving', min: 0, max: 0.05, step: 0.001 },
   { key: 'aimSpan', label: 'Arm movement', hint: 'share of the play zone that covers the board', min: 0.4, max: 1, step: 0.05 },
 ];
+
+export interface ThrowSlider {
+  key: keyof ThrowParams;
+  label: string;
+  hint: string;
+  min: number;
+  max: number;
+  step: number;
+}
+
+export const THROW_SLIDERS: ThrowSlider[] = [
+  { key: 'onsetSpeed', label: 'Flick starts above', hint: 'hand speed; lower = slower flicks count', min: 0.8, max: 4, step: 0.1 },
+  { key: 'minPower', label: 'Weakest throw', hint: 'below this, letting go just returns the dart', min: 0.5, max: 8, step: 0.1 },
+  { key: 'bandLow', label: 'Sweet spot from', hint: 'power that lands where aimed…', min: 1, max: 12, step: 0.1 },
+  { key: 'bandHigh', label: 'Sweet spot to', hint: '…up to this; wider = easier', min: 2, max: 16, step: 0.1 },
+  { key: 'dropPerPower', label: 'Drop / rise off the sweet spot', hint: 'mm per unit of power too soft or too hard', min: 0, max: 100, step: 5 },
+  { key: 'sideGain', label: 'Sideways push', hint: 'how far a sideways flick moves the dart', min: 0, max: 200, step: 5 },
+  { key: 'scatter', label: 'Base scatter (mm)', hint: 'plan: kids 8 · visitor 12 · challenge 20', min: 0, max: 40, step: 1 },
+  { key: 'jitterK', label: 'Wobble penalty', hint: 'extra scatter for a shaky aim', min: 0, max: 4, step: 0.1 },
+];
+
+export function normalizeThrow(raw: unknown): ThrowParams {
+  const p = { ...DEFAULT_THROW };
+  if (raw && typeof raw === 'object') {
+    for (const s of THROW_SLIDERS) {
+      const v = (raw as Record<string, unknown>)[s.key];
+      if (typeof v === 'number' && Number.isFinite(v)) p[s.key] = Math.min(s.max, Math.max(s.min, v));
+    }
+  }
+  if (p.bandLow < p.minPower) p.bandLow = p.minPower;
+  if (p.bandHigh < p.bandLow + 0.5) p.bandHigh = p.bandLow + 0.5;
+  return p;
+}
+
+function loadThrow(): ThrowParams {
+  try {
+    const s = localStorage.getItem(THROW_KEY);
+    return normalizeThrow(s ? JSON.parse(s) : null);
+  } catch {
+    return { ...DEFAULT_THROW };
+  }
+}
 
 export function normalizeParams(raw: unknown): GestureParams {
   const p = { ...DEFAULT_GESTURE };
@@ -62,11 +106,12 @@ export interface Replay {
 
 export interface LabState {
   params: GestureParams;
+  throwParams: ThrowParams;
   tuningOpen: boolean;
   replay: Replay | null;
 }
 
-let state: LabState = { params: loadParams(), tuningOpen: false, replay: null };
+let state: LabState = { params: loadParams(), throwParams: loadThrow(), tuningOpen: false, replay: null };
 const listeners = new Set<() => void>();
 let runs = 0;
 
@@ -98,9 +143,27 @@ export const lab = {
     }
     set({ params: { ...DEFAULT_GESTURE } });
   },
+  setThrowParams(patch: Partial<ThrowParams>): void {
+    const throwParams = normalizeThrow({ ...state.throwParams, ...patch });
+    try {
+      localStorage.setItem(THROW_KEY, JSON.stringify(throwParams));
+    } catch {
+      /* ignore */
+    }
+    set({ throwParams });
+  },
+  resetThrowParams(): void {
+    try {
+      localStorage.removeItem(THROW_KEY);
+    } catch {
+      /* ignore */
+    }
+    set({ throwParams: { ...DEFAULT_THROW } });
+  },
   /** Use the settings a hand-data file was recorded with. */
   useFileParams(file: HandDataFile): void {
     lab.setParams(file.params);
+    if (file.throwParams) lab.setThrowParams(file.throwParams);
   },
   toggleTuning(open?: boolean): void {
     set({ tuningOpen: open ?? !state.tuningOpen });

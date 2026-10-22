@@ -60,7 +60,7 @@ const StaffMenu: React.FC = () => {
   const [learning, setLearning] = useState<ButtonAction[]>([]);
   const [lastInput, setLastInput] = useState<InputSeen | null>(null);
   const { session, config: s } = state;
-  const { tuningOpen, replay, params } = useLab();
+  const { tuningOpen, replay, params, throwParams } = useLab();
   const kept = useSyncExternalStore(
     (fn) => handRecorder.subscribe(fn),
     () => handRecorder.summary,
@@ -117,7 +117,7 @@ const StaffMenu: React.FC = () => {
   };
 
   const saveHandData = () => {
-    const data = handRecorder.export({ ...recorderInfo, params });
+    const data = handRecorder.export({ ...recorderInfo, params, throwParams });
     const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;

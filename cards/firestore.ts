@@ -59,8 +59,10 @@ export function createFirestoreStore(config: Config): CardStore {
   return {
     kind: 'firebase',
 
-    async save(word: string, card: CardData) {
-      await setDoc(doc(cards, word), { ...cardFields(word, card), createdAt: serverTimestamp() });
+    async save(word: string, card: CardData, nickname?: string) {
+      const fields = cardFields(word, card, nickname);
+      // With a nickname, the card goes straight onto the wall (claimedAt = server time).
+      await setDoc(doc(cards, word), { ...fields, createdAt: serverTimestamp(), ...('nickname' in fields ? { claimedAt: serverTimestamp() } : {}) });
     },
 
     async get(word: string) {
@@ -100,8 +102,9 @@ export function createFirestoreStore(config: Config): CardStore {
       return { players: all.data().count, legendaries: leg.data().count };
     },
 
-    async highestSerial() {
-      const snap = await getDocs(query(cards, orderBy('serial', 'desc'), limit(1)));
+    async highestSerial(lo: number, hi: number) {
+      // One field only (range + order on serial): no extra index needed.
+      const snap = await getDocs(query(cards, where('serial', '>=', lo), where('serial', '<=', hi), orderBy('serial', 'desc'), limit(1)));
       const v = snap.docs[0]?.get('serial');
       return typeof v === 'number' ? v : 0;
     },

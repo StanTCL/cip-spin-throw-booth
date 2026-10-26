@@ -14,9 +14,15 @@ service cloud.firestore {
       // Anyone can look a card up and see the wall.
       allow get, list: if true;
 
-      // Only the booth adds cards, with exactly these fields.
+      // Only the booth adds cards, with exactly these fields. A card made with the player's
+      // name goes straight onto the wall (nickname, showOnWall and claimedAt set at once).
       allow create: if isBooth()
-        && request.resource.data.keys().hasOnly(['word', 'data', 'roleId', 'edition', 'accuracy', 'correct', 'questions', 'serial', 'day', 'hidden', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['word', 'data', 'roleId', 'edition', 'accuracy', 'correct', 'questions', 'serial', 'day', 'hidden', 'createdAt', 'nickname', 'showOnWall', 'claimedAt'])
+        && (!('nickname' in request.resource.data) || (
+              request.resource.data.nickname is string
+              && request.resource.data.nickname.matches('^[A-Za-z0-9 ._-]{2,16}$')
+              && request.resource.data.showOnWall == true
+              && request.resource.data.claimedAt == request.time))
         && request.resource.data.word == word
         && request.resource.data.data is string && request.resource.data.data.size() == 9
         && request.resource.data.edition in ['common', 'uncommon', 'rare', 'epic', 'legendary']

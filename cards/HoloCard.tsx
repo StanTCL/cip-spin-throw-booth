@@ -1,6 +1,6 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import './holo.css';
-import { CardData } from './params';
+import { CardData, formatSerial } from './params';
 import { BACK_ART, Role, roleById, Track, TRACKS } from './roles';
 import { EDITION_STYLE } from './edition';
 
@@ -315,7 +315,7 @@ const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped 
             </div>
             <div className="holo__strip">
               <b>{ed.name}</b>
-              <span>#{String(card.serial).padStart(4, '0')}</span>
+              <span>{formatSerial(card.serial)}</span>
             </div>
           </div>
           {card.edition !== 'common' && <div className="holo__shine" />}
@@ -332,7 +332,7 @@ const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped 
               <span>
                 Accuracy <b>{card.accuracy}%</b> · Quiz <b>{card.correct}/{card.questions}</b>
               </span>
-              <span>#{String(card.serial).padStart(4, '0')}</span>
+              <span>{formatSerial(card.serial)}</span>
             </div>
           </div>
           <div className="holo__glare" />

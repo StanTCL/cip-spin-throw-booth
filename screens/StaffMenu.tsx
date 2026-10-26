@@ -242,6 +242,13 @@ const StaffMenu: React.FC = () => {
 
       <Section title="Cards and QR codes">
         <Seg
+          label="Station number"
+          hint="each game laptop a different number when several share one big screen"
+          value={s.station}
+          options={CHOICES.station.map((v) => ({ value: v, label: String(v) }))}
+          onChange={(v) => set({ station: v })}
+        />
+        <Seg
           label="Claim screen time"
           hint="how long the QR code stays up"
           value={s.claimSeconds}

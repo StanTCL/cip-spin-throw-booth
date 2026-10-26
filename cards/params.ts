@@ -15,6 +15,12 @@ export interface CardData {
  * The phone page reads the card from its address for now (card.html?r=7&e=epic&…).
  * In Phase 7 the QR code links to a stored card instead, so it can't be edited.
  */
+/** How a card number shows: "#0042", or with a station "#2-0042". */
+export function formatSerial(serial: number): string {
+  if (serial >= 10000) return `#${Math.floor(serial / 10000)}-${String(serial % 10000).padStart(4, '0')}`;
+  return `#${String(serial).padStart(4, '0')}`;
+}
+
 export function cardToParams(c: CardData): string {
   return new URLSearchParams({
     r: String(c.roleId),

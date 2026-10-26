@@ -4,6 +4,7 @@ import StagePlaceholder from './screens/StagePlaceholder';
 import DartsEarned from './screens/DartsEarned';
 import CardReveal from './screens/CardReveal';
 import Claim from './screens/Claim';
+import NamePick from './screens/NamePick';
 import RecentCards from './screens/RecentCards';
 import { CardData } from './cards/params';
 import StaffMenu from './screens/StaffMenu';
@@ -13,6 +14,7 @@ import { useSession } from './session/SessionContext';
 import { installButtonLayer } from './input/buttons';
 import { setSoundsEnabled } from './throw/sfx';
 import { startBoothDb } from './cards/outbox';
+import { setStation } from './cards/booth';
 
 /**
  * Top of the app: shows the screen for the current session stage.
@@ -31,6 +33,7 @@ const Root: React.FC = () => {
   useEffect(() => installButtonLayer(() => buttonsRef.current), []);
 
   useEffect(() => setSoundsEnabled(config.sounds), [config.sounds]);
+  useEffect(() => setStation(config.station), [config.station]);
   // The card database (word codes and the wall), when one is set up; does nothing otherwise.
   useEffect(() => startBoothDb(), []);
 
@@ -50,6 +53,7 @@ const Root: React.FC = () => {
   const next = useCallback(() => dispatch({ type: 'next' }), [dispatch]);
   const cardDrawn = useCallback((card: CardData) => dispatch({ type: 'cardDrawn', card }), [dispatch]);
   const start = useCallback(() => dispatch({ type: 'start' }), [dispatch]);
+  const named = useCallback((nickname: string) => dispatch({ type: 'named', nickname }), [dispatch]);
   const throwDone = useCallback((score: number) => dispatch({ type: 'throwDone', score }), [dispatch]);
   const setZone = useCallback((playZone: number) => dispatch({ type: 'updateSettings', patch: { playZone } }), [dispatch]);
 
@@ -74,6 +78,9 @@ const Root: React.FC = () => {
         <RecentCards siteUrl={config.cardSiteUrl} />
         </>
       );
+      break;
+    case 'name':
+      screen = <NamePick key={state.playersServed} onNamed={named} />;
       break;
     case 'dartsEarned':
       screen = <DartsEarned darts={session.dartsEarned} marks={session.marks} autoContinueSeconds={8} onContinue={next} />;
@@ -102,6 +109,7 @@ const Root: React.FC = () => {
           accuracy={session.dartScore}
           correct={session.correct}
           questions={session.questionIds.length || config.questionsPerPlayer}
+          nickname={session.nickname}
           onDrawn={cardDrawn}
           onContinue={next}
         />

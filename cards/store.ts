@@ -37,8 +37,8 @@ export interface WallCard {
 
 export interface CardStore {
   kind: 'firebase' | 'test';
-  /** Booth: add a card (needs the booth signed in). */
-  save(word: string, card: CardData): Promise<void>;
+  /** Booth: add a card (needs the booth signed in). With a nickname it goes straight onto the wall. */
+  save(word: string, card: CardData, nickname?: string): Promise<void>;
   get(word: string): Promise<WallCard | null>;
   /** Phone: add a nickname and put the card on the wall (once per card). */
   claim(word: string, nickname: string): Promise<void>;
@@ -48,7 +48,8 @@ export interface CardStore {
   watchWall(onCards: (cards: WallCard[]) => void, onError: (e: unknown) => void): () => void;
   /** Cards handed out today, and how many were Legendary. */
   countDay(day: string): Promise<{ players: number; legendaries: number }>;
-  highestSerial(): Promise<number>;
+  /** The highest card number saved between lo and hi (one station's block). */
+  highestSerial(lo: number, hi: number): Promise<number>;
   signIn(password: string): Promise<void>;
   signOut(): Promise<void>;
   onSignedIn(cb: (signedIn: boolean) => void): () => void;
@@ -87,9 +88,11 @@ export function today(d = new Date()): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-/** The fields saved for a new card. */
-export function cardFields(word: string, card: CardData, day = today()) {
+/** The fields saved for a new card (the time fields are added by each database). */
+export function cardFields(word: string, card: CardData, nickname?: string, day = today()) {
+  const name = nickname?.trim();
   return {
+    ...(name && NICKNAME_RE.test(name) ? { nickname: name, showOnWall: true } : {}),
     word,
     data: encodeCard(card),
     roleId: card.roleId,
@@ -165,12 +168,13 @@ class TestStore implements CardStore {
 
   private wait = () => new Promise((r) => setTimeout(r, 120)); // feels like a network
 
-  async save(word: string, card: CardData) {
+  async save(word: string, card: CardData, nickname?: string) {
     await this.wait();
     if (!this.signedIn()) throw Object.assign(new Error('Booth not signed in'), { code: 'permission-denied' });
     const db = this.read();
     if (db[word]) throw Object.assign(new Error('Card already saved'), { code: 'permission-denied' });
-    db[word] = { ...cardFields(word, card), createdAt: Date.now() };
+    const fields = cardFields(word, card, nickname);
+    db[word] = { ...fields, createdAt: Date.now(), ...('nickname' in fields ? { claimedAt: Date.now() } : {}) };
     this.write(db);
   }
 
@@ -220,8 +224,8 @@ class TestStore implements CardStore {
     return { players: list.length, legendaries: list.filter((r) => r.edition === 'legendary').length };
   }
 
-  async highestSerial() {
-    return Object.values(this.read()).reduce((m, r) => Math.max(m, typeof r.serial === 'number' ? r.serial : 0), 0);
+  async highestSerial(lo: number, hi: number) {
+    return Object.values(this.read()).reduce((m, r) => (typeof r.serial === 'number' && r.serial >= lo && r.serial <= hi ? Math.max(m, r.serial) : m), 0);
   }
 
   async signIn(password: string) {

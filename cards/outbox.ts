@@ -1,6 +1,6 @@
 import { CardData } from './params';
 import { encodeCard } from './code';
-import { raiseSerial, wordFor } from './booth';
+import { raiseSerial, stationRange, wordFor } from './booth';
 import { CardStore, errorText, loadStore, storeKind } from './store';
 
 /**
@@ -14,6 +14,7 @@ const OUTBOX = 'cipCardOutbox';
 interface Item {
   word: string;
   card: CardData;
+  nickname?: string;
 }
 
 export interface BoothDbStatus {
@@ -71,7 +72,7 @@ async function flush(): Promise<void> {
   let lastError = '';
   for (const it of items) {
     try {
-      await store.save(it.word, it.card);
+      await store.save(it.word, it.card, it.nickname);
       writeOutbox(readOutbox().filter((x) => x.word !== it.word));
       update({ lastSentAt: Date.now() });
     } catch (e) {
@@ -116,7 +117,7 @@ export function startBoothDb(): void {
       update({ signedIn });
       if (!signedIn) return;
       try {
-        raiseSerial(await s.highestSerial());
+        raiseSerial(await s.highestSerial(...stationRange()));
       } catch {
         /* offline: the local counter carries on */
       }
@@ -127,11 +128,14 @@ export function startBoothDb(): void {
   });
 }
 
-/** Booth: queue a newly numbered card for the database. Returns its word code ('' if no database). */
-export function queueCard(card: CardData): string {
+/**
+ * Booth: queue a newly numbered card for the database; with the player's name it goes straight
+ * onto the big screen. Returns its word code ('' if no database).
+ */
+export function queueCard(card: CardData, nickname?: string): string {
   if (storeKind() === 'none') return '';
   const word = wordFor(card);
-  writeOutbox([...readOutbox().filter((x) => x.word !== word), { word, card }]);
+  writeOutbox([...readOutbox().filter((x) => x.word !== word), { word, card, nickname: nickname || undefined }]);
   update({});
   startBoothDb();
   flush();

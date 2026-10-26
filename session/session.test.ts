@@ -3,6 +3,7 @@ import { dartsFor, initialState, sessionReducer, SessionAction, SessionState } f
 
 const challenge = () => initialState({ mode: 'challenge', questionsPerPlayer: 3 });
 const run = (state: SessionState, ...actions: SessionAction[]) => actions.reduce(sessionReducer, state);
+const START: SessionAction[] = [{ type: 'start' }, { type: 'named', nickname: 'Stan' }];
 const answer = (id: string, correct: boolean): SessionAction => ({ type: 'answered', questionId: id, correct });
 
 describe('dartsFor', () => {
@@ -26,7 +27,11 @@ describe('challenge mode', () => {
     let s = challenge();
     expect(s.session.stage).toBe('attract');
     s = run(s, { type: 'start' });
-    expect(s.session.stage).toBe('spin');
+    expect(s.session.stage).toBe('name');
+    s = run(s, answer('q0', true)); // no answers before a name is chosen
+    expect(s.session.correct).toBe(0);
+    s = run(s, { type: 'named', nickname: '  Neon Falcon ' });
+    expect(s.session).toMatchObject({ stage: 'spin', nickname: 'Neon Falcon' });
 
     s = run(s, answer('q1', true), { type: 'resultClosed' }, answer('q2', false), { type: 'resultClosed' });
     expect(s.session.stage).toBe('spin');
@@ -48,19 +53,20 @@ describe('challenge mode', () => {
     expect(s.session.stage).toBe('attract');
     expect(s.session.correct).toBe(0);
     expect(s.playersServed).toBe(1);
+    expect(s.session.nickname).toBe(''); // the next player picks their own
   });
 
   it('still gives one dart when every answer is wrong', () => {
     const s = run(
       challenge(),
-      { type: 'start' },
+      ...START,
       ...['q1', 'q2', 'q3'].flatMap((id) => [answer(id, false), { type: 'resultClosed' } as SessionAction]),
     );
     expect(s.session).toMatchObject({ stage: 'dartsEarned', dartsEarned: 1 });
   });
 
   it('counts a double-reported answer once', () => {
-    const s = run(challenge(), { type: 'start' }, answer('q1', true), answer('q1', true));
+    const s = run(challenge(), ...START, answer('q1', true), answer('q1', true));
     expect(s.session.questionIds).toEqual(['q1']);
     expect(s.session.correct).toBe(1);
   });
@@ -73,7 +79,7 @@ describe('challenge mode', () => {
   it('honours a different number of questions per player', () => {
     const s = run(
       initialState({ mode: 'challenge', questionsPerPlayer: 1 }),
-      { type: 'start' },
+      ...START,
       answer('q1', true),
       { type: 'resultClosed' },
     );
@@ -81,7 +87,7 @@ describe('challenge mode', () => {
   });
 
   it('switching mode starts a fresh session', () => {
-    const s = run(challenge(), { type: 'start' }, answer('q1', true), { type: 'updateSettings', patch: { mode: 'freeplay' } });
+    const s = run(challenge(), ...START, answer('q1', true), { type: 'updateSettings', patch: { mode: 'freeplay' } });
     expect(s.config.mode).toBe('freeplay');
     expect(s.session).toMatchObject({ stage: 'spin', correct: 0 });
   });
@@ -91,7 +97,7 @@ describe('challenge mode', () => {
   });
 
   it('a pace change applies to the current player without restarting', () => {
-    let s = run(challenge(), { type: 'start' }, answer('q1', true), { type: 'resultClosed' });
+    let s = run(challenge(), ...START, answer('q1', true), { type: 'resultClosed' });
     s = run(s, { type: 'updateSettings', patch: { questionsPerPlayer: 2 } });
     expect(s.session).toMatchObject({ stage: 'spin', correct: 1 });
     s = run(s, answer('q2', true), { type: 'resultClosed' });

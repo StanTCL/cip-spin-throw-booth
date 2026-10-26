@@ -7,7 +7,6 @@ import { drawEdition, EDITION_STYLE, result } from '../cards/edition';
 import { randomRole, roleById, TRACKS } from '../cards/roles';
 import { sfx } from '../throw/sfx';
 import { nextSerial, rememberCard } from '../cards/booth';
-import { PathStrip } from '../cards/Pathway';
 import { queueCard } from '../cards/outbox';
 
 // Cards already numbered and recorded (React may run effects twice in development).
@@ -25,6 +24,8 @@ interface Props {
   accuracy: number;
   correct: number;
   questions: number;
+  /** The player's name: their card goes to the big screen with it. */
+  nickname?: string;
   onDrawn: (card: CardData) => void;
   onContinue: () => void;
 }
@@ -43,7 +44,7 @@ function useCardWidth(): number {
   return w;
 }
 
-const CardReveal: React.FC<Props> = ({ card, accuracy, correct, questions, onDrawn, onContinue }) => {
+const CardReveal: React.FC<Props> = ({ card, accuracy, correct, questions, nickname, onDrawn, onContinue }) => {
   // Draw the card once (role at random, edition from the result) and keep it in the session.
   const [fresh] = useState<CardData>(() =>
     card ?? {
@@ -63,8 +64,8 @@ const CardReveal: React.FC<Props> = ({ card, accuracy, correct, questions, onDra
     const numbered = { ...fresh, serial: nextSerial() };
     onDrawn(numbered);
     rememberCard(numbered);
-    queueCard(numbered); // to the card database, when there is one
-  }, [card, fresh, onDrawn]);
+    queueCard(numbered, nickname); // to the card database and the big screen, when there is one
+  }, [card, fresh, onDrawn, nickname]);
 
   const ed = EDITION_STYLE[drawn.edition];
   const role = roleById(drawn.roleId);
@@ -190,7 +191,7 @@ const CardReveal: React.FC<Props> = ({ card, accuracy, correct, questions, onDra
                 {role.name}
               </p>
               <p className="text-lg font-semibold text-slate-300">{role.does}</p>
-              <PathStrip role={role} />
+              <p className="text-sm font-bold text-slate-500 uppercase tracking-[0.2em]">{track.diploma}</p>
               <button
                 onClick={onContinue}
                 className="mt-2 flex items-center gap-4 px-8 py-4 bg-red-600 hover:bg-red-500 rounded-2xl text-lg font-black uppercase italic tracking-tighter shadow-xl shadow-red-600/30 transition-all active:scale-95"

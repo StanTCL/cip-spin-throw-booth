@@ -148,14 +148,14 @@ const WallPanel: React.FC<{ word: string; card: CardData }> = ({ word, card }) =
   };
 
   const box = 'w-full max-w-sm rounded-2xl border border-white/10 bg-white/5 px-4 py-4 flex flex-col gap-3';
-  const title = <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Participant wall</p>;
+  const title = <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Big screen</p>;
 
   if (st.kind === 'loading') return <div className={box}>{title}<p className="text-sm text-slate-400">Looking for your card…</p></div>;
   if (st.kind === 'missing')
     return (
       <div className={box}>
         {title}
-        <p className="text-sm text-slate-300">Your card is still on its way to the wall. This page checks again by itself.</p>
+        <p className="text-sm text-slate-300">Your card is on its way to the big screen. This page checks again by itself.</p>
         <button onClick={() => setTries((t) => t + 1)} className="self-start px-4 py-2 rounded-xl bg-white/10 active:bg-white/20 text-xs font-black uppercase tracking-wider">
           Check now
         </button>
@@ -179,7 +179,7 @@ const WallPanel: React.FC<{ word: string; card: CardData }> = ({ word, card }) =
           <p className="text-sm text-slate-300">Your card was taken off the wall. Ask at the booth if that's a mistake.</p>
         ) : (
           <p className="text-sm text-slate-200">
-            You're on the wall as <b className="text-white">{st.card.nickname}</b>! Look for your card on the big screen at the booth.
+            You're on the big screen as <b className="text-white">{st.card.nickname}</b>! Look for your card on the display wall at the booth.
           </p>
         )}
       </div>

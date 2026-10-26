@@ -14,20 +14,43 @@ const RECENT_KEY = 'cipRecentCards';
 export const RECENT_MINUTES = 15;
 const RECENT_MAX = 3;
 
+/**
+ * Station numbers: with several game stations, each numbers its cards in its own block
+ * (station s: s×10000 + 1, + 2, …), so card numbers and word codes never clash.
+ */
+export const STATION_BLOCK = 10000;
+let station = 1;
+export function setStation(s: number): void {
+  station = Number.isInteger(s) && s >= 1 && s <= 9 ? s : 1;
+}
+export function getStation(): number {
+  return station;
+}
+/** The block of card numbers for a station: [first, last]. */
+export function stationRange(s = station): [number, number] {
+  return [s * STATION_BLOCK + 1, s * STATION_BLOCK + STATION_BLOCK - 1];
+}
+
 export function nextSerial(): number {
   try {
-    const n = (Number(localStorage.getItem(SERIAL_KEY)) || 0) + 1;
-    localStorage.setItem(SERIAL_KEY, String(n));
-    return n;
+    // The count of cards made at this station (one counter per station number).
+    const key = `${SERIAL_KEY}_s${station}`;
+    const n = ((Number(localStorage.getItem(key)) || 0) % (STATION_BLOCK - 1)) + 1;
+    localStorage.setItem(key, String(n));
+    return station * STATION_BLOCK + n;
   } catch {
-    return Math.floor(Math.random() * 100000);
+    return station * STATION_BLOCK + 1 + Math.floor(Math.random() * (STATION_BLOCK - 1));
   }
 }
 
 /** Never hand out a number the database already has (e.g. after clearing this browser). */
-export function raiseSerial(atLeast: number): void {
+export function raiseSerial(highestInDatabase: number): void {
+  const [lo, hi] = stationRange();
+  if (highestInDatabase < lo || highestInDatabase > hi) return;
   try {
-    if ((Number(localStorage.getItem(SERIAL_KEY)) || 0) < atLeast) localStorage.setItem(SERIAL_KEY, String(atLeast));
+    const key = `${SERIAL_KEY}_s${station}`;
+    const n = highestInDatabase - station * STATION_BLOCK;
+    if ((Number(localStorage.getItem(key)) || 0) < n) localStorage.setItem(key, String(n));
   } catch {
     /* ignore */
   }

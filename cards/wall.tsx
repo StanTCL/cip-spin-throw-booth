@@ -29,7 +29,7 @@ import { TrackId } from './roles';
 /** The wall's name (change here): the title and its tag. */
 export const WALL_TITLE = 'Future Me';
 export const WALL_TAG = '#RP';
-const WALL_SUBTITLE = 'Who will you be? Play Spin & Throw, scan your card and add a nickname to join.';
+const WALL_SUBTITLE = 'Who will you be? Play Spin & Throw and watch your career card land here.';
 const WALL_SUBTITLE_EMPTY = `Who will you be? ${ROLES.length} careers to discover. Play Spin & Throw to get yours.`;
 
 /** ?theme=light: white background (for a brightly lit hall). */
@@ -343,6 +343,8 @@ const Wall: React.FC = () => {
   const [counts, setCounts] = useState<{ players: number; legendaries: number } | null>(null);
   const seen = useRef<Set<string> | null>(null);
   const [spot, setSpot] = useState<{ word: string; isNew: boolean; until: number } | null>(null);
+  // Players who joined at the same time (several game stations) wait their turn in the spotlight.
+  const [queue, setQueue] = useState<string[]>([]);
   const vp = useViewport();
 
   useEffect(() => {
@@ -364,8 +366,8 @@ const Wall: React.FC = () => {
           const shown = list.filter((c) => !c.hidden && c.showOnWall && c.nickname);
           // A card that arrives while the wall is open takes the spotlight.
           if (seen.current) {
-            const arrived = shown.find((c) => !seen.current!.has(c.word));
-            if (arrived) setSpot({ word: arrived.word, isNew: true, until: Date.now() + NEW_MS });
+            const arrived = shown.filter((c) => !seen.current!.has(c.word)).reverse(); // oldest first
+            if (arrived.length) setQueue((q) => [...q, ...arrived.map((c) => c.word).filter((w) => !q.includes(w))]);
           }
           seen.current = new Set(shown.map((c) => c.word));
           setCards(shown);
@@ -392,7 +394,15 @@ const Wall: React.FC = () => {
     };
   }, [kind]);
 
-  // The spotlight panel slides away once a new player's turn is over.
+  // The next player in the queue takes the spotlight; a shorter turn when others are waiting.
+  useEffect(() => {
+    if (spot || !queue.length) return;
+    const [next, ...rest] = queue;
+    setQueue(rest);
+    setSpot({ word: next, isNew: true, until: Date.now() + (rest.length ? NEW_MS * 0.7 : NEW_MS) });
+  }, [spot, queue]);
+
+  // The spotlight panel slides away once a player's turn is over (or hands over to the next).
   useEffect(() => {
     if (!spot) return;
     const id = window.setTimeout(() => setSpot(null), Math.max(0, spot.until - Date.now()));
@@ -502,6 +512,16 @@ const Wall: React.FC = () => {
         )}
         <div className={`wall-spotpanel ${featuring ? 'is-in' : ''}`} aria-hidden={!featuring}>
           {lastSpot.current && <Spotlight card={lastSpot.current} isNew height={spotH} />}
+          {featuring && queue.length > 0 && (
+            <p className="wall-next">
+              Next up: {queue
+                .slice(0, 3)
+                .map((w) => cards?.find((c) => c.word === w)?.nickname)
+                .filter(Boolean)
+                .join(', ')}
+              {queue.length > 3 ? ` +${queue.length - 3}` : ''}
+            </p>
+          )}
         </div>
       </main>
 
@@ -580,6 +600,7 @@ const css = `
   transform: translateX(-105%); opacity: 0; transition: transform .9s cubic-bezier(.2,.8,.2,1), opacity .6s ease;
   background: linear-gradient(90deg, var(--wall-bg, #020617) 0%, var(--wall-bg, #020617) 70%, transparent 100%); }
 .wall-spotpanel.is-in { transform: none; opacity: 1; }
+.wall-next { position: absolute; left: 0; right: 0; bottom: 2%; text-align: center; font-size: 14px; font-weight: 800; letter-spacing: .08em; color: #94a3b8; }
 .wall-rings { transition: transform 1s cubic-bezier(.2,.8,.2,1); }
 
 /* Spotlight */

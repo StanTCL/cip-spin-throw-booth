@@ -111,3 +111,21 @@ export function wordCodeFor(dataCode: string, serial: number): string {
   };
   return makeWordCode(serial, rand);
 }
+
+const title = (w: string) => w[0].toUpperCase() + w.slice(1);
+
+/**
+ * Suggested player names for the start of the game, e.g. "Neon Falcon": fun, safe, and not
+ * anyone's real name. `count` different names, each at most 16 characters.
+ */
+export function suggestNames(count = 3, rand: () => number = Math.random): string[] {
+  const out: string[] = [];
+  let guard = 0;
+  while (out.length < count && guard++ < 200) {
+    const name = `${title(pick(ADJECTIVES, rand))} ${title(pick(ANIMALS, rand))}`;
+    const adj = name.split(' ')[0];
+    if (name.length > 16 || out.some((n) => n === name || n.startsWith(adj + ' '))) continue;
+    out.push(name);
+  }
+  return out;
+}

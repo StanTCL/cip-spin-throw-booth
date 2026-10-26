@@ -27,6 +27,11 @@ export interface BoothSettings {
   sounds: boolean;
   /** How long the QR claim screen stays up (seconds); 0 = until [ENTER]. */
   claimSeconds: number;
+  /**
+   * This laptop's station number (1–9) when several game stations share one big screen.
+   * Card numbers are kept apart per station (station 2's cards are #2-0001, #2-0002, …).
+   */
+  station: number;
   /** The card website the QR codes point to, e.g. https://yourname.github.io/cip-cards ('' = not set up yet). */
   cardSiteUrl: string;
 }
@@ -39,6 +44,7 @@ export const CHOICES = {
   questionsPerPlayer: [1, 2, 3, 4, 5],
   playZone: [1, 0.8, 0.65, 0.5],
   claimSeconds: [45, 60, 90, 120, 0],
+  station: [1, 2, 3, 4, 5, 6, 7, 8, 9],
 };
 
 /** "cip-spin-throw.pages.dev/" → "https://cip-spin-throw.pages.dev"; '' if it isn't a web address. */
@@ -71,6 +77,7 @@ export const DEFAULT_SETTINGS: BoothSettings = {
   sounds: true,
   // Kids may need a while to find a phone and scan; staff can shorten it on busy days.
   claimSeconds: 90,
+  station: 1,
   cardSiteUrl: 'https://stantcl.github.io/level-upit-career',
 };
 
@@ -103,6 +110,7 @@ export function normalizeSettings(raw: unknown): BoothSettings {
     buttons,
     sounds: typeof r.sounds === 'boolean' ? r.sounds : d.sounds,
     claimSeconds: pick(r.claimSeconds, CHOICES.claimSeconds, d.claimSeconds),
+    station: pick(r.station, CHOICES.station, d.station),
     cardSiteUrl: r.cardSiteUrl === undefined ? d.cardSiteUrl : tidySiteUrl(r.cardSiteUrl),
   };
 }

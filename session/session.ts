@@ -1,7 +1,7 @@
 /**
  * Session controller: runs one player through the challenge, in order.
  *
- *   attract -> spin (3 questions) -> dartsEarned -> tutorial -> throw -> reveal -> claim -> attract
+ *   attract -> name -> spin (3 questions) -> dartsEarned -> tutorial -> throw -> reveal -> claim -> attract
  *
  * Pure functions only (no React, no timers), so every rule is unit-tested in
  * session.test.ts. The React wiring is in SessionContext.tsx.
@@ -13,10 +13,10 @@
 import { BoothSettings, DEFAULT_SETTINGS } from './settings';
 import type { CardData } from '../cards/params';
 
-export type Stage = 'attract' | 'spin' | 'dartsEarned' | 'tutorial' | 'throw' | 'reveal' | 'claim';
+export type Stage = 'attract' | 'name' | 'spin' | 'dartsEarned' | 'tutorial' | 'throw' | 'reveal' | 'claim';
 export type { Mode } from './settings';
 
-export const STAGES: Stage[] = ['attract', 'spin', 'dartsEarned', 'tutorial', 'throw', 'reveal', 'claim'];
+export const STAGES: Stage[] = ['attract', 'name', 'spin', 'dartsEarned', 'tutorial', 'throw', 'reveal', 'claim'];
 
 /** The session runs on the booth settings (mode, questions per player, ...). */
 export type SessionConfig = BoothSettings;
@@ -31,6 +31,8 @@ export interface Session {
   cardId: string | null; // set when the card is stored online (Phase 7)
   /** The career card drawn at the reveal (role and edition), kept for the claim screen. */
   card: CardData | null;
+  /** The player name chosen at the start (shown with their card on the big screen). */
+  nickname: string;
 }
 
 export interface SessionState {
@@ -41,6 +43,7 @@ export interface SessionState {
 
 export type SessionAction =
   | { type: 'start' }
+  | { type: 'named'; nickname: string }
   | { type: 'answered'; questionId: string; correct: boolean }
   | { type: 'resultClosed' }
   | { type: 'next' }
@@ -62,6 +65,7 @@ export function newSession(config: SessionConfig): Session {
     dartScore: 0,
     cardId: null,
     card: null,
+    nickname: '',
   };
 }
 
@@ -95,7 +99,12 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
 
   switch (action.type) {
     case 'start':
-      return session.stage === 'attract' ? withStage(state, 'spin') : state;
+      // Challenge: the player picks a name first (it goes with their card to the big screen).
+      return session.stage === 'attract' ? withStage(state, 'name') : state;
+
+    case 'named':
+      if (session.stage !== 'name') return state;
+      return { ...state, session: { ...session, stage: 'spin', nickname: action.nickname.trim() } };
 
     case 'answered': {
       if (session.stage !== 'spin') return state;
@@ -133,7 +142,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
 
     case 'next': {
       if (session.stage === 'claim') return finishPlayer(state);
-      if (session.stage === 'attract') return withStage(state, 'spin');
+      if (session.stage === 'attract') return withStage(state, 'name');
       const next = NEXT[session.stage];
       return next ? withStage(state, next) : state;
     }

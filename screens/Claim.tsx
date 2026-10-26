@@ -87,7 +87,7 @@ const Claim: React.FC<Props> = ({ card, siteUrl, seconds, onDone }) => {
             <Step icon={<Camera className="w-5 h-5" />}>Open your phone camera and point it at the code.</Step>
             <Step icon={<Hand className="w-5 h-5" />}>
               Tap the link. Your {role.name} card appears: tilt it and tap it to turn it over.
-              {word && ' Add a nickname to join the wall!'}
+              {word && ' Your card is on the big screen too!'}
             </Step>
             <Step icon={<PencilLine className="w-5 h-5" />}>
               No phone? Write down <b className="text-white whitespace-nowrap">{shown}</b>

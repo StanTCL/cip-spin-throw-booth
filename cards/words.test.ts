@@ -57,3 +57,19 @@ describe('word code for a card', () => {
     expect(parseWordCode(wordCodeFor('X1PEAP4DA', 42))).toBe(wordCodeFor('X1PEAP4DA', 42));
   });
 });
+
+describe('suggested player names', () => {
+  it('gives different, short, tidy names', async () => {
+    const { suggestNames } = await import('./words');
+    const { nicknameProblem } = await import('./nickname');
+    for (let i = 0; i < 50; i++) {
+      const names = suggestNames(3);
+      expect(names).toHaveLength(3);
+      expect(new Set(names.map((n) => n.split(' ')[0])).size).toBe(3);
+      for (const n of names) {
+        expect(n).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
+        expect(nicknameProblem(n), n).toBe('');
+      }
+    }
+  });
+});

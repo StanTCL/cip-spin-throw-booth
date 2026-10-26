@@ -142,3 +142,14 @@ describe('pathway content', () => {
     }
   });
 });
+
+describe('collection link', () => {
+  it('reads back the cards in a collection link and drops broken ones', async () => {
+    const { parseCollection } = await import('./Collection');
+    const { encodeCard } = await import('./code');
+    const a = encodeCard({ roleId: 1, edition: 'rare', serial: 10001, accuracy: 60, correct: 2, questions: 3 });
+    const b = encodeCard({ roleId: 21, edition: 'legendary', serial: 20005, accuracy: 90, correct: 3, questions: 3 });
+    const list = parseCollection(`${a}~brave-penguin-10001.${b}.NOTACODE1.${a.slice(0, 8)}X`);
+    expect(list).toEqual([{ c: a, w: 'brave-penguin-10001' }, { c: b, w: undefined }]);
+  });
+});

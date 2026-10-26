@@ -16,6 +16,7 @@ import { errorText, loadStore, storeKind, WallCard } from './store';
 import { displayWordCode, looksLikeWordCode, parseWordCode } from './words';
 import { nicknameProblem, tidyNickname } from './nickname';
 import { PathwayPanel } from './Pathway';
+import { Collection, MyCard as CollectionCard, parseCollection } from './Collection';
 
 /**
  * The card website (the QR code's target). A static page: the card itself comes from the
@@ -30,10 +31,7 @@ import { PathwayPanel } from './Pathway';
 
 const MY_CARDS = 'cipMyCards';
 
-interface MyCard {
-  c: string; // 9-character card code
-  w?: string; // word code
-}
+type MyCard = CollectionCard;
 
 function myCards(): MyCard[] {
   try {
@@ -69,6 +67,17 @@ function useWidth(): number {
   }, []);
   return w;
 }
+
+/** A collection link (?m=…): add its cards to this phone, then show the collection. */
+function importCollection(): number {
+  const m = new URLSearchParams(window.location.search).get('m');
+  if (!m) return 0;
+  const list = parseCollection(m);
+  for (const e of [...list].reverse()) keepCard(e.c, e.w);
+  window.history.replaceState(null, '', window.location.pathname);
+  return list.length;
+}
+const IMPORTED = importCollection();
 
 function readAddress(): { card: CardData | null; word: string | null; badCode: boolean } {
   const p = new URLSearchParams(window.location.search);
@@ -224,8 +233,10 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
   const [saving, setSaving] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
   const hasMotion = 'DeviceOrientationEvent' in window && window.matchMedia('(pointer: coarse)').matches;
 
+  const [collected, setCollected] = useState(() => myCards().length);
   useEffect(() => {
     keepCard(code, word ?? undefined);
+    setCollected(myCards().length);
     document.title = `${role.name} · ${ed.name} card`;
   }, [code, word, role.name, ed.name]);
 
@@ -324,7 +335,7 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
       </p>
       <PathwayPanel role={role} />
       <a href="?" className="text-sm font-bold text-sky-400 underline underline-offset-4">
-        All my cards
+        My collection ({collected} {collected === 1 ? 'card' : 'cards'})
       </a>
     </div>
   );
@@ -374,11 +385,17 @@ const Home: React.FC<{ badCode: boolean }> = ({ badCode }) => {
   };
 
   return (
-    <div className="flex flex-col items-center gap-6 w-full max-w-sm">
+    <div className="flex flex-col items-center gap-6 w-full max-w-md">
       <Header title="My IT career cards" />
+      {IMPORTED > 0 && (
+        <p className="w-full rounded-xl bg-emerald-500/15 text-emerald-200 text-sm font-semibold px-4 py-3 text-center">
+          Collection loaded: {IMPORTED} {IMPORTED === 1 ? 'card' : 'cards'} added to this phone.
+        </p>
+      )}
+      {saved.length > 0 && <Collection list={saved} cardUrl={cardUrl} />}
       <form onSubmit={open} className="w-full flex flex-col gap-2">
         <label htmlFor="code" className="text-sm font-bold text-slate-300">
-          Card code from the booth
+          {saved.length ? 'Add another card' : 'Card code from the booth'}
         </label>
         <div className="flex gap-2">
           <input
@@ -401,27 +418,6 @@ const Home: React.FC<{ badCode: boolean }> = ({ badCode }) => {
         {error && <p className="text-sm font-semibold text-amber-300">{error}</p>}
       </form>
 
-      {saved.length > 0 && (
-        <div className="w-full flex flex-col gap-2">
-          <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-500">Cards on this phone</p>
-          {saved.map(({ c, w }) => {
-            const card = decodeCard(c)!;
-            const role = roleById(card.roleId);
-            const ed = EDITION_STYLE[card.edition];
-            return (
-              <a key={c} href={cardUrl(c, w)} className="flex items-center justify-between gap-3 rounded-xl bg-white/5 active:bg-white/10 px-4 py-3">
-                <span className="min-w-0">
-                  <span className="block font-bold truncate">{role.name}</span>
-                  <span className="block text-xs text-slate-500 tabular-nums">{w && words ? displayWordCode(w) : formatCode(c)}</span>
-                </span>
-                <span className="flex-shrink-0 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider text-slate-900" style={{ background: ed.colour }}>
-                  {ed.name}
-                </span>
-              </a>
-            );
-          })}
-        </div>
-      )}
       <p className="text-xs text-slate-500 text-center">Played Spin &amp; Throw at the Common ICT Programme booth? Your code was on the screen with the QR code.</p>
     </div>
   );

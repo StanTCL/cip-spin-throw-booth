@@ -71,7 +71,7 @@ export const DEFAULT_SETTINGS: BoothSettings = {
   sounds: true,
   // Kids may need a while to find a phone and scan; staff can shorten it on busy days.
   claimSeconds: 90,
-  cardSiteUrl: '',
+  cardSiteUrl: 'https://stantcl.github.io/level-upit-career',
 };
 
 function pick<T>(value: unknown, allowed: readonly T[], fallback: T): T {

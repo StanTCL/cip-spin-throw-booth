@@ -1,5 +1,6 @@
 import { CardData } from './params';
 import { encodeCard } from './code';
+import { wordCodeFor } from './words';
 
 /**
  * Booth-side card bookkeeping, kept in this browser so it survives a reload:
@@ -23,8 +24,23 @@ export function nextSerial(): number {
   }
 }
 
+/** Never hand out a number the database already has (e.g. after clearing this browser). */
+export function raiseSerial(atLeast: number): void {
+  try {
+    if ((Number(localStorage.getItem(SERIAL_KEY)) || 0) < atLeast) localStorage.setItem(SERIAL_KEY, String(atLeast));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** A card's word code, e.g. brave-penguin-42. */
+export function wordFor(card: CardData): string {
+  return wordCodeFor(encodeCard(card), card.serial);
+}
+
 export interface RecentCard {
   code: string;
+  word?: string;
   roleId: number;
   edition: CardData['edition'];
   at: number; // ms since 1970
@@ -41,7 +57,7 @@ function readRecent(): RecentCard[] {
 
 export function rememberCard(card: CardData, now = Date.now()): void {
   const code = encodeCard(card);
-  const list = [{ code, roleId: card.roleId, edition: card.edition, at: now }, ...readRecent().filter((x) => x.code !== code)].slice(0, 10);
+  const list = [{ code, word: wordFor(card), roleId: card.roleId, edition: card.edition, at: now }, ...readRecent().filter((x) => x.code !== code)].slice(0, 10);
   try {
     localStorage.setItem(RECENT_KEY, JSON.stringify(list));
   } catch {
@@ -56,7 +72,12 @@ export function recentCards(now = Date.now()): RecentCard[] {
     .slice(0, RECENT_MAX);
 }
 
-/** The link a card's QR code opens. Without a card website yet, a local testing link. */
-export function cardLink(code: string, siteUrl: string): string {
-  return siteUrl ? `${siteUrl}/?c=${code}` : `${window.location.origin}/card.html?c=${code}`;
+/**
+ * The link a card's QR code opens. Without a card website yet, a local testing link.
+ * With the database on, the word code rides along so the phone can find the card online
+ * (for the nickname and the wall); the card itself always comes from c.
+ */
+export function cardLink(code: string, siteUrl: string, word?: string): string {
+  const q = `?c=${code}${word ? `&w=${word}` : ''}`;
+  return siteUrl ? `${siteUrl}/${q}` : `${window.location.origin}/card.html${q}`;
 }

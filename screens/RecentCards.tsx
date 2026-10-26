@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import QrCode from '../cards/QrCode';
 import { cardLink, recentCards, RECENT_MINUTES, RecentCard } from '../cards/booth';
 import { formatCode } from '../cards/code';
+import { storeKind } from '../cards/store';
+import { displayWordCode } from '../cards/words';
 import { EDITION_STYLE } from '../cards/edition';
 import { roleById } from '../cards/roles';
 
@@ -16,6 +18,7 @@ const RecentCards: React.FC<{ siteUrl: string }> = ({ siteUrl }) => {
     return () => window.clearInterval(id);
   }, []);
   if (!list.length) return null;
+  const words = storeKind() !== 'none';
 
   return (
     <div className="absolute left-6 bottom-6 flex flex-col items-start gap-2 rounded-3xl border border-white/10 bg-slate-900/80 backdrop-blur px-4 py-3">
@@ -27,11 +30,11 @@ const RecentCards: React.FC<{ siteUrl: string }> = ({ siteUrl }) => {
           return (
             <div key={c.code} className="flex flex-col items-center gap-1 w-[112px]">
               <div className="p-1 rounded-xl" style={{ background: ed.colour }}>
-                <QrCode text={cardLink(c.code, siteUrl)} size={100} />
+                <QrCode text={cardLink(c.code, siteUrl, words ? c.word : undefined)} size={100} />
               </div>
               <span className="text-[11px] font-bold text-slate-200 text-center leading-tight line-clamp-2">{roleById(c.roleId).name}</span>
               <span className="text-[10px] font-semibold text-slate-500 tabular-nums">
-                {formatCode(c.code)} · {mins ? `${mins} min ago` : 'just now'}
+                {words && c.word ? displayWordCode(c.word) : formatCode(c.code)} · {mins ? `${mins} min ago` : 'just now'}
               </span>
             </div>
           );

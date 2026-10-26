@@ -5,8 +5,8 @@ export default defineConfig({
   plugins: [react()],
   build: {
     rollupOptions: {
-      // Two pages: the booth game, and the phone card page (the QR code's target in Phase 7).
-      input: { main: 'index.html', card: 'card.html' },
+      // The booth game, the phone card page (the QR code's target) and the participant wall.
+      input: { main: 'index.html', card: 'card.html', wall: 'wall.html' },
     },
   },
   server: {

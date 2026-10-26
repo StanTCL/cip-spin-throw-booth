@@ -29,24 +29,48 @@ After the darts, each player gets a collectible card: one of 24 IT roles (picked
 
 **Card art:** put the 25 images from ChatGPT (see `cip-card-art-prompts.md`) in `public/cards/`, named exactly as in that file (`role-01-software-engineer.png` … `role-24-pre-sales-consultant.png`, `card-back.png`). Until a file is there, the card shows a placeholder figure in the track's colour, and the built-in back design.
 
-**Taking the card home (QR code):** after the reveal, the claim screen shows a big QR code and the card's 9-character code (e.g. `K7Q-29X-MAP`). The phone opens the card website with the card on it: tilt it, turn it over, **Save picture** (puts it in the phone's photos), and the code to keep. Kids without a phone write the code down and type it in on the card website later, from any phone or computer. The code *is* the card (role, edition, accuracy, quiz score and card number, with a check letter that catches typos), so no database is needed, nothing personal is collected, and the booth needs no internet for this. The card website remembers every card opened on that phone under "Cards on this phone".
+**Taking the card home (QR code):** after the reveal, the claim screen shows a big QR code and the card's code. The phone opens the card website with the card on it: tilt it, turn it over, **Save picture** (puts it in the phone's photos), and the code to keep. Kids without a phone write the code down and type it in on the card website later, from any phone or computer. The card website remembers every card opened on that phone under "Cards on this phone".
 
+- **Two kinds of code.** Every card has a 9-character code (e.g. `K7Q-29X-MAP`) that *is* the card (role, edition, accuracy, quiz score and card number, with a check letter that catches typos), so it works with no database and no internet at the booth. Once the free card database is set up (below), the claim screen shows an easier **word code** instead, e.g. `BRAVE-PENGUIN-42`: two words and the card number. Typing it forgives capitals, spaces and small spelling slips ("brave pengiun 42" works).
 - **Time to scan:** the claim screen stays up for 90 seconds by default (staff menu → **Claim screen time**: 45 s, 60 s, 90 s, 2 min, or until Enter). Afterwards, the last 3 cards stay scannable on the start screen for 15 minutes ("Missed your card? Scan it here").
-- **Card numbers** (#0001, #0002, …) keep counting on this laptop across days.
+- **Card numbers** (#0001, #0002, …) keep counting on this laptop across days. With the database, the count also picks up from the highest number saved online, so clearing Chrome never repeats a number.
 
-### Card website (free, one-time setup)
+**The participant wall** (needs the card database): on the phone, under the card, players can type a nickname and tick "Show my nickname and card on the wall". The wall page (`wall.html` on the card website) shows those cards live on any screen, newest first: track colours, a gold glow for Legendary cards, new cards slide in, and counters for players today, cards on the wall and Legendary cards today. Nicknames are 2–16 letters, numbers, spaces, dots or dashes, with a rude-word check; one nickname per card, and it can't be changed afterwards. If something slips through, staff menu → **Take a card off the wall** with the code shown under that card. Nothing else personal is collected.
 
-The QR codes need the card website to be online. It is a plain website with no database, hosted free on Cloudflare Pages (no credit card; Cloudflare doesn't limit downloads for a site like this. Firebase's free hosting allows only 360 MB a day, about 700 card views).
+### Card website (free, one-time setup, GitHub Pages)
 
-1. **Build it:** double-click **`build-card-site.bat`**. It makes a `card-site` folder (about 1 MB plus the card pictures) and opens it.
-2. **Sign up** at dash.cloudflare.com (free plan).
-3. Go to **Workers & Pages** → **Create application** → **Get started** next to "Drag and drop your files". Name the project, e.g. `cip-spin-throw` (this becomes `cip-spin-throw.pages.dev`), then drag the **`card-site`** folder in and choose **Deploy site**.
-4. **Tell the booth:** open the staff menu (`` ` ``) → **Card website**, type `cip-spin-throw.pages.dev` and press Enter. The line below turns green.
-5. **Test:** play a round (or use Practice), scan the QR code with your phone, and check the card opens. Type the code in on another phone too.
+The QR codes need the card website to be online. It's a plain website (the card page and the wall), hosted free on GitHub Pages. Free GitHub accounts need the repository to be public; that's fine, nothing in it is secret.
 
-**After adding or changing card pictures:** run `build-card-site.bat` again, then in Cloudflare open the project → **Create a new deployment** → drag the new `card-site` folder in. Cards already given out keep working (the code stays the same); they just show the new picture.
+1. **Build it:** double-click **`build-card-site.bat`**. It makes a `card-site` folder (`index.html`, `wall.html`, an `assets` folder and, once added, the card pictures) and opens it.
+2. **Sign up** at github.com (free).
+3. **New repository** (the **+** at the top right): name it e.g. `cip-cards`, choose **Public**, tick **Add a README file**, then **Create repository**.
+4. **Upload:** **Add file** → **Upload files**. Open the `card-site` folder, select everything *inside* it (Ctrl+A) and drag it onto the page. Wait until every file is listed, then **Commit changes**. (GitHub takes about 100 files per upload; the site is under 50 files, so one go is enough.)
+5. **Switch the website on:** **Settings** → **Pages** → under "Build and deployment", Source **Deploy from a branch**, Branch **main** and **/ (root)** → **Save**. After a minute or two the page shows the address, e.g. `https://yourname.github.io/cip-cards/`.
+6. **Tell the booth:** staff menu (`` ` ``) → **Card website**, type `yourname.github.io/cip-cards` and press Enter. The line below turns green.
+7. **Test:** play a round, scan the QR code with your phone, and check the card opens. Type the code in on another phone too.
+
+**After adding or changing card pictures (or a new version of the game):** run `build-card-site.bat` again and upload the contents of `card-site` again the same way. Files with the same name are replaced; old files left in `assets` do no harm. Cards already given out keep working; they just show the new picture.
 
 Until the website is set, the QR codes point to this laptop (testing only, phones can't open them) and the claim screen says so in small print.
+
+### Card database and wall (free, one-time setup, Firebase)
+
+Word codes and the participant wall need a small online database. It uses Google's Firebase on the free **Spark** plan: no credit card, and its free daily allowance (50,000 reads and 20,000 new cards or nicknames a day) is far more than a booth uses. Without it, everything else works as before with the 9-character codes.
+
+1. Go to **console.firebase.google.com**, sign in with a Google account and **Create a project** (e.g. `cip-spin-throw`). Google Analytics isn't needed. The project starts on the free Spark plan.
+2. **Database:** **Build** → **Firestore Database** → **Create database**. Location **asia-southeast1 (Singapore)**, then **Start in production mode** → **Create**.
+3. **Rules:** in Firestore, the **Rules** tab. Replace everything there with the contents of **`firestore.rules`** (in this folder; open it with Notepad) and **Publish**. The rules let anyone read cards, only the booth add cards or hide them, and anyone add a nickname to a card once.
+4. **Booth account:** **Build** → **Authentication** → **Get started** → **Email/Password** → switch on **Enable** → **Save**. Then the **Users** tab → **Add user**: e-mail `booth@cip-spin-throw.app` (it doesn't need to be a real mailbox) and a password of your choice → **Add user**.
+5. **Connect the game:** the gear icon → **Project settings** → **General** → under "Your apps" click the web icon (**`</>`**), name it `booth` (leave Firebase Hosting unticked) → **Register app**. It shows a `firebaseConfig` block. Copy four values into **`content/firebase.json`** (open it with Notepad): `apiKey`, `authDomain`, `projectId` and `appId`. Leave `boothEmail` as it is. These values aren't secret: the rules above are what protect the data.
+6. **Rebuild and upload the card website** (steps 1 and 4 above), so phones and the wall can reach the database. Restart `run.bat` for the booth.
+7. **Sign the booth in:** staff menu → **Database and wall** → type the booth password → **Sign in**. It stays signed in on this laptop. The status shows green dots when cards are being saved.
+8. **Open the wall** on a second screen or a TV: staff menu → **Open the wall**, or `https://yourname.github.io/cip-cards/wall.html`. Leave it open; it updates by itself (reloading it often uses up reads).
+
+If the booth is offline or not signed in, cards wait on the laptop ("cards waiting to be sent" in the staff menu) and are sent as soon as it can; until then a phone shows "Your card is still on its way to the wall" and checks again by itself. The card itself always shows straight away, from the QR code.
+
+If you used a different booth e-mail, change it in both `content/firebase.json` and `firestore.rules`.
+
+**Try it without Firebase:** open the booth at `http://localhost:3000/?testdb=1`. That switches on a test database kept in this Chrome only (any password signs in), so the booth, the card page (`/card.html`) and the wall (`/wall.html`) can be tried in tabs of the same browser. `?testdb=0` switches it off.
 
 ## Throw practice (Part 2, Phases 2 and 3)
 
@@ -87,6 +111,7 @@ Press **`` ` ``** (top-left of the keyboard, under Esc) to open or close it. The
 | Dart sounds (Part 2) | On · Off | On |
 | Claim screen time | 45 s · 60 s · 90 s · 2 min · Until Enter | 90 s |
 | Card website | The address of the card website | not set |
+| Database and wall | Status (connected, signed in, cards waiting), booth sign-in, take a card off the wall, open the wall | (needs Firebase) |
 | Play zone (camera, Part 2) | Off · 80% · 65% · 50% of the picture tracked | 50% |
 
 **Buttons:** Enter and the A–D keys always work, exactly as your wheel already uses them. For a button panel, press **Learn all** and press each button when asked (OK, then A, B, C, D). Panels that act as a keyboard and panels that act as a game controller both work. Held-down buttons and switch bounce (two presses within 150 ms) count once. "Last press" shows what the game just received, which helps when wiring.
@@ -130,6 +155,8 @@ To throw away what Chrome has saved and start again from these files, use **Relo
 | Address | What it does |
 | --- | --- |
 | `/card.html` | The card website on this laptop (type a code, or add `?c=CODE`) |
+| `/wall.html` | The participant wall on this laptop |
+| `?testdb=1` / `?testdb=0` | Switches the test database (in this Chrome only) on or off |
 | `?stage=throw&darts=5` | Opens the throw screen with a turn of 5 darts (1–5) |
 | `?stage=throw` | Opens a screen directly (`attract`, `spin`, `dartsEarned`, `tutorial`, `throw`, `reveal`, `claim`). Used once, then removed from the address |
 | `?reset=1` | Forgets the bank and layout saved in Chrome and reloads from `content/` |

@@ -7,6 +7,7 @@ import { drawEdition, EDITION_STYLE, result } from '../cards/edition';
 import { randomRole, roleById, TRACKS } from '../cards/roles';
 import { sfx } from '../throw/sfx';
 import { nextSerial, rememberCard } from '../cards/booth';
+import { queueCard } from '../cards/outbox';
 
 // Cards already numbered and recorded (React may run effects twice in development).
 const recorded = new WeakSet<object>();
@@ -61,6 +62,7 @@ const CardReveal: React.FC<Props> = ({ card, accuracy, correct, questions, onDra
     const numbered = { ...fresh, serial: nextSerial() };
     onDrawn(numbered);
     rememberCard(numbered);
+    queueCard(numbered); // to the card database, when there is one
   }, [card, fresh, onDrawn]);
 
   const ed = EDITION_STYLE[drawn.edition];

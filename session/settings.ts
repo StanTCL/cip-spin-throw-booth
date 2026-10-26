@@ -27,7 +27,7 @@ export interface BoothSettings {
   sounds: boolean;
   /** How long the QR claim screen stays up (seconds); 0 = until [ENTER]. */
   claimSeconds: number;
-  /** The card website the QR codes point to, e.g. https://cip-spin-throw.pages.dev ('' = not set up yet). */
+  /** The card website the QR codes point to, e.g. https://yourname.github.io/cip-cards ('' = not set up yet). */
   cardSiteUrl: string;
 }
 

@@ -9,6 +9,7 @@ export default {
     './throw/**/*.{ts,tsx}',
     './cards/**/*.{ts,tsx}',
     './card.html',
+    './wall.html',
   ],
   theme: { extend: {} },
   plugins: [],

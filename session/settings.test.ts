@@ -44,6 +44,7 @@ describe('claim settings', () => {
   it('tidies the card website address', async () => {
     const { tidySiteUrl } = await import('./settings');
     expect(tidySiteUrl(' cip-spin-throw.pages.dev/ ')).toBe('https://cip-spin-throw.pages.dev');
+    expect(tidySiteUrl('stan.github.io/cip-cards/')).toBe('https://stan.github.io/cip-cards');
     expect(tidySiteUrl('https://example.org/cards/')).toBe('https://example.org/cards');
     expect(tidySiteUrl('not a site')).toBe('');
     expect(tidySiteUrl('')).toBe('');

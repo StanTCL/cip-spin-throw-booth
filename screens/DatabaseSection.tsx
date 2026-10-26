@@ -1,0 +1,155 @@
+import React, { useEffect, useState } from 'react';
+import { BoothDbStatus, boothHide, boothSignIn, boothSignOut, startBoothDb, watchBoothDb } from '../cards/outbox';
+import { BOOTH_EMAIL, errorText } from '../cards/store';
+import { displayWordCode, parseWordCode } from '../cards/words';
+
+/**
+ * Staff menu → Database & wall: is the card database set up, is the booth signed in, are
+ * cards waiting to be sent; sign in with the booth password; take a card off the wall.
+ */
+
+const small = 'px-3 py-2 rounded-lg text-[12px] font-bold bg-white/5 text-slate-200 hover:bg-white/10 transition-colors disabled:opacity-40';
+const field = 'bg-slate-950 border border-white/10 rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-200 min-w-0 flex-1';
+
+const DatabaseSection: React.FC<{ siteUrl: string }> = ({ siteUrl }) => {
+  const [st, setSt] = useState<BoothDbStatus | null>(null);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [hideCode, setHideCode] = useState('');
+  const [hideMsg, setHideMsg] = useState('');
+
+  useEffect(() => {
+    startBoothDb();
+    return watchBoothDb(setSt);
+  }, []);
+  if (!st) return null;
+
+  const wallUrl = siteUrl ? `${siteUrl}/wall.html` : `${window.location.origin}/wall.html${st.kind === 'test' ? '?testdb=1' : ''}`;
+
+  if (st.kind === 'none') {
+    return (
+      <div className="flex flex-col gap-2">
+        <p className="text-[12px] text-amber-300">
+          Not set up. Cards still work with the QR code and the 9-character code; word codes (BRAVE-PENGUIN-42) and the participant wall need the free Firebase
+          database. See README, "Card database and wall".
+        </p>
+        <p className="text-[11px] text-slate-500">Trying it on this laptop only: add ?testdb=1 to the booth address.</p>
+      </div>
+    );
+  }
+
+  const signIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setMsg('');
+    try {
+      await boothSignIn(password);
+      setPassword('');
+    } catch (err) {
+      setMsg(errorText(err));
+    }
+    setBusy(false);
+  };
+
+  const hide = async (hidden: boolean) => {
+    const word = parseWordCode(hideCode);
+    if (!word) {
+      setHideMsg('Type a word code, like BRAVE-PENGUIN-42.');
+      return;
+    }
+    setHideMsg('…');
+    try {
+      await boothHide(word, hidden);
+      setHideMsg(hidden ? `${displayWordCode(word)} is off the wall.` : `${displayWordCode(word)} is back on the wall.`);
+      setHideCode('');
+    } catch (err) {
+      setHideMsg(errorText(err));
+    }
+  };
+
+  const dot = (ok: boolean) => <span className={`inline-block w-2 h-2 rounded-full mr-2 ${ok ? 'bg-emerald-400' : 'bg-amber-400'}`} />;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="text-[13px] font-semibold text-slate-200 flex flex-col gap-1">
+        <span>
+          {dot(st.loaded)}
+          {st.kind === 'test' ? 'Test database (this browser only)' : 'Firebase'}
+          {!st.loaded && ': not connected'}
+        </span>
+        <span>
+          {dot(st.signedIn)}
+          {st.signedIn ? 'Booth signed in: cards are being saved' : 'Booth not signed in: cards wait here until it is'}
+        </span>
+        <span>
+          {dot(st.pending === 0)}
+          {st.pending === 0 ? 'All cards sent' : `${st.pending} card${st.pending === 1 ? '' : 's'} waiting to be sent${st.sending ? ' (sending…)' : ''}`}
+        </span>
+        {st.lastError && st.pending > 0 && <span className="text-[12px] text-amber-300">Last try: {st.lastError}</span>}
+      </div>
+
+      {st.loaded && !st.signedIn && (
+        <form onSubmit={signIn} className="flex flex-col gap-1.5">
+          <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">Booth password</span>
+          <div className="flex gap-2">
+            <input
+              id="booth-password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={(e) => e.stopPropagation()}
+              autoComplete="current-password"
+              className={field}
+            />
+            <button type="submit" disabled={busy || !password} className={small}>
+              {busy ? 'Signing in…' : 'Sign in'}
+            </button>
+          </div>
+          <span className="text-[11px] text-slate-500">
+            {st.kind === 'test' ? 'Test database: any password works.' : `The password of the ${BOOTH_EMAIL} user in Firebase. Stays signed in on this laptop.`}
+          </span>
+          {msg && <span className="text-[12px] font-semibold text-amber-300">{msg}</span>}
+        </form>
+      )}
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">Take a card off the wall</span>
+        <div className="flex gap-2">
+          <input
+            id="hide-code"
+            value={hideCode}
+            placeholder="BRAVE-PENGUIN-42"
+            onChange={(e) => {
+              setHideCode(e.target.value.toUpperCase());
+              setHideMsg('');
+            }}
+            onKeyDown={(e) => e.stopPropagation()}
+            className={field}
+          />
+          <button onClick={() => hide(true)} disabled={!st.signedIn || !hideCode} className={small}>
+            Hide
+          </button>
+          <button onClick={() => hide(false)} disabled={!st.signedIn || !hideCode} className={small} title="Put it back">
+            Undo
+          </button>
+        </div>
+        <span className="text-[11px] text-slate-500">For a rude nickname: the code shows under each card on the wall.</span>
+        {hideMsg && <span className="text-[12px] font-semibold text-slate-300">{hideMsg}</span>}
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <a href={wallUrl} target="_blank" rel="noreferrer" className={small}>
+          Open the wall ↗
+        </a>
+        {st.signedIn && (
+          <button onClick={() => boothSignOut()} className={small}>
+            Sign out
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default DatabaseSection;

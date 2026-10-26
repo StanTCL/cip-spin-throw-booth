@@ -4,7 +4,9 @@ import HoloCard from '../cards/HoloCard';
 import QrCode from '../cards/QrCode';
 import { CardData } from '../cards/params';
 import { encodeCard, formatCode } from '../cards/code';
-import { cardLink, RECENT_MINUTES } from '../cards/booth';
+import { cardLink, RECENT_MINUTES, wordFor } from '../cards/booth';
+import { storeKind } from '../cards/store';
+import { displayWordCode } from '../cards/words';
 import { EDITION_STYLE } from '../cards/edition';
 import { roleById } from '../cards/roles';
 
@@ -24,7 +26,10 @@ interface Props {
 
 const Claim: React.FC<Props> = ({ card, siteUrl, seconds, onDone }) => {
   const code = useMemo(() => encodeCard(card), [card]);
-  const link = cardLink(code, siteUrl);
+  // With the card database on, the easy word code (BRAVE-PENGUIN-42); otherwise the 9-character code.
+  const word = useMemo(() => (storeKind() !== 'none' ? wordFor(card) : ''), [card]);
+  const shown = word ? displayWordCode(word) : formatCode(code);
+  const link = cardLink(code, siteUrl, word);
   const site = siteUrl.replace(/^https?:\/\//, '');
   const role = roleById(card.roleId);
   const ed = EDITION_STYLE[card.edition];
@@ -66,7 +71,7 @@ const Claim: React.FC<Props> = ({ card, siteUrl, seconds, onDone }) => {
           </div>
           <div className="text-center">
             <p className="text-[11px] font-black uppercase tracking-[0.3em] text-slate-500">Your card code</p>
-            <p className="text-4xl xl:text-5xl font-black tracking-[0.08em] tabular-nums whitespace-nowrap">{formatCode(code)}</p>
+            <p className={`${word ? 'text-3xl xl:text-4xl tracking-[0.04em]' : 'text-4xl xl:text-5xl tracking-[0.08em]'} font-black tabular-nums whitespace-nowrap`}>{shown}</p>
           </div>
         </div>
 
@@ -80,9 +85,12 @@ const Claim: React.FC<Props> = ({ card, siteUrl, seconds, onDone }) => {
           </div>
           <ol className="flex flex-col gap-3">
             <Step icon={<Camera className="w-5 h-5" />}>Open your phone camera and point it at the code.</Step>
-            <Step icon={<Hand className="w-5 h-5" />}>Tap the link. Your {role.name} card appears: tilt it and tap it to turn it over.</Step>
+            <Step icon={<Hand className="w-5 h-5" />}>
+              Tap the link. Your {role.name} card appears: tilt it and tap it to turn it over.
+              {word && ' Add a nickname to join the wall!'}
+            </Step>
             <Step icon={<PencilLine className="w-5 h-5" />}>
-              No phone? Write down <b className="text-white">{formatCode(code)}</b>
+              No phone? Write down <b className="text-white whitespace-nowrap">{shown}</b>
               {site ? (
                 <>
                   {' '}and type it in at <b className="text-white">{site}</b> later.

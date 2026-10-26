@@ -1,45 +1,62 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { toBlob } from 'html-to-image';
-import '@fontsource/inter/400.css';
-import '@fontsource/inter/600.css';
-import '@fontsource/inter/700.css';
-import '@fontsource/inter/800.css';
+// Latin letters only: far fewer font files to upload to the website.
+import '@fontsource/inter/latin-400.css';
+import '@fontsource/inter/latin-600.css';
+import '@fontsource/inter/latin-700.css';
+import '@fontsource/inter/latin-800.css';
 import '../styles.css';
 import HoloCard, { HoloCardHandle } from './HoloCard';
 import { CardData, cardFromParams } from './params';
 import { decodeCard, encodeCard, formatCode, normaliseCode } from './code';
 import { EDITION_STYLE } from './edition';
 import { roleById, TRACKS } from './roles';
+import { errorText, loadStore, storeKind, WallCard } from './store';
+import { displayWordCode, looksLikeWordCode, parseWordCode } from './words';
+import { nicknameProblem, tidyNickname } from './nickname';
 
 /**
- * The card website (the QR code's target). A static page: the card comes from the code in
- * the link (?c=K7Q29XMAP), so it needs no database and costs nothing to host.
+ * The card website (the QR code's target). A static page: the card itself comes from the
+ * code in the link (?c=K7Q29XMAP), so it shows even with no database or a bad connection.
  *
  *  - With a code: the 3D card (drag to tilt, tap to turn over, tilt with the phone), the
- *    code to keep, and "Save picture" to put the card in the phone's photos.
- *  - Without one: type a code (e.g. at home, from the code written down at the booth),
- *    and the cards already opened on this phone.
+ *    code to keep, and "Save picture" to put the card in the phone's photos. With the card
+ *    database on (&w=brave-penguin-42 in the link): "Join the wall" with a nickname.
+ *  - Without one: type a code (the word code, or the 9-character code) and the cards
+ *    already opened on this phone.
  */
 
 const MY_CARDS = 'cipMyCards';
 
-function myCards(): string[] {
+interface MyCard {
+  c: string; // 9-character card code
+  w?: string; // word code
+}
+
+function myCards(): MyCard[] {
   try {
     const v = JSON.parse(localStorage.getItem(MY_CARDS) || '[]');
-    return Array.isArray(v) ? v.filter((x) => typeof x === 'string' && decodeCard(x)) : [];
+    if (!Array.isArray(v)) return [];
+    return v
+      .map((x): MyCard | null => (typeof x === 'string' ? { c: x } : x && typeof x.c === 'string' ? { c: x.c, w: typeof x.w === 'string' ? x.w : undefined } : null))
+      .filter((x): x is MyCard => !!x && !!decodeCard(x.c));
   } catch {
     return [];
   }
 }
 
-function keepCard(code: string): void {
+function keepCard(c: string, w?: string): void {
   try {
-    localStorage.setItem(MY_CARDS, JSON.stringify([code, ...myCards().filter((c) => c !== code)].slice(0, 50)));
+    const old = myCards().find((x) => x.c === c);
+    const entry = { c, w: w ?? old?.w };
+    localStorage.setItem(MY_CARDS, JSON.stringify([entry, ...myCards().filter((x) => x.c !== c)].slice(0, 50)));
   } catch {
     /* private browsing: nothing kept */
   }
 }
+
+const cardUrl = (c: string, w?: string) => `?c=${c}${w ? `&w=${w}` : ''}`;
 
 function useWidth(): number {
   const calc = () => Math.round(Math.min(window.innerWidth * 0.84, window.innerHeight * 0.62 * (63 / 88), 440));
@@ -52,15 +69,16 @@ function useWidth(): number {
   return w;
 }
 
-function readAddress(): { card: CardData | null; badCode: boolean } {
+function readAddress(): { card: CardData | null; word: string | null; badCode: boolean } {
   const p = new URLSearchParams(window.location.search);
   const c = p.get('c');
+  const w = p.get('w') ? parseWordCode(p.get('w')!) : null;
   if (c) {
     const card = decodeCard(c);
-    return { card, badCode: !card };
+    return { card, word: card ? w : null, badCode: !card };
   }
-  if (p.has('r')) return { card: cardFromParams(p), badCode: false }; // older testing links
-  return { card: null, badCode: false };
+  if (p.has('r')) return { card: cardFromParams(p), word: null, badCode: false }; // older testing links
+  return { card: null, word: w, badCode: false };
 }
 
 const Header: React.FC<{ title: string }> = ({ title }) => (
@@ -70,7 +88,130 @@ const Header: React.FC<{ title: string }> = ({ title }) => (
   </div>
 );
 
-const CardView: React.FC<{ card: CardData }> = ({ card }) => {
+const WallPanel: React.FC<{ word: string; card: CardData }> = ({ word, card }) => {
+  type State = { kind: 'loading' } | { kind: 'missing' } | { kind: 'offline'; why: string } | { kind: 'open' } | { kind: 'on'; card: WallCard };
+  const [st, setSt] = useState<State>({ kind: 'loading' });
+  const [tries, setTries] = useState(0);
+  const [name, setName] = useState('');
+  const [agree, setAgree] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const store = await loadStore();
+        if (!store) throw Object.assign(new Error('offline'), { code: 'unavailable' });
+        const found = await store.get(word);
+        if (!alive) return;
+        if (!found || found.data !== encodeCard(card)) setSt({ kind: 'missing' });
+        else if (found.claimedAt !== undefined) setSt({ kind: 'on', card: found });
+        else setSt({ kind: 'open' });
+      } catch (e) {
+        if (alive) setSt({ kind: 'offline', why: errorText(e) });
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [word, card, tries]);
+
+  // A card just handed out may take a moment to reach the database: look again.
+  useEffect(() => {
+    if (st.kind !== 'missing' || tries >= 6) return;
+    const id = window.setTimeout(() => setTries((t) => t + 1), 10_000);
+    return () => window.clearTimeout(id);
+  }, [st.kind, tries]);
+
+  const join = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const nick = tidyNickname(name);
+    const why = nicknameProblem(nick);
+    if (why) {
+      setProblem(why);
+      return;
+    }
+    setSending(true);
+    try {
+      const store = await loadStore();
+      if (!store) throw Object.assign(new Error('offline'), { code: 'unavailable' });
+      await store.claim(word, nick);
+      setTries((t) => t + 1);
+    } catch (err) {
+      const code = (err as { code?: string })?.code ?? '';
+      setProblem(code.includes('permission-denied') ? 'This card is already on the wall.' : errorText(err));
+      if (code.includes('permission-denied')) setTries((t) => t + 1);
+    }
+    setSending(false);
+  };
+
+  const box = 'w-full max-w-sm rounded-2xl border border-white/10 bg-white/5 px-4 py-4 flex flex-col gap-3';
+  const title = <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Participant wall</p>;
+
+  if (st.kind === 'loading') return <div className={box}>{title}<p className="text-sm text-slate-400">Looking for your card…</p></div>;
+  if (st.kind === 'missing')
+    return (
+      <div className={box}>
+        {title}
+        <p className="text-sm text-slate-300">Your card is still on its way to the wall. This page checks again by itself.</p>
+        <button onClick={() => setTries((t) => t + 1)} className="self-start px-4 py-2 rounded-xl bg-white/10 active:bg-white/20 text-xs font-black uppercase tracking-wider">
+          Check now
+        </button>
+      </div>
+    );
+  if (st.kind === 'offline')
+    return (
+      <div className={box}>
+        {title}
+        <p className="text-sm text-slate-300">Couldn't reach the wall ({st.why.replace(/\.$/, '')}). Your card above still works, and you can join the wall later from this page.</p>
+        <button onClick={() => setTries((t) => t + 1)} className="self-start px-4 py-2 rounded-xl bg-white/10 active:bg-white/20 text-xs font-black uppercase tracking-wider">
+          Try again
+        </button>
+      </div>
+    );
+  if (st.kind === 'on')
+    return (
+      <div className={box}>
+        {title}
+        {st.card.hidden ? (
+          <p className="text-sm text-slate-300">Your card was taken off the wall. Ask at the booth if that's a mistake.</p>
+        ) : (
+          <p className="text-sm text-slate-200">
+            You're on the wall as <b className="text-white">{st.card.nickname}</b>! Look for your card on the big screen at the booth.
+          </p>
+        )}
+      </div>
+    );
+  return (
+    <form onSubmit={join} className={box}>
+      {title}
+      <p className="text-sm text-slate-300">Put your card on the big screen at the booth with a nickname.</p>
+      <input
+        id="nickname"
+        value={name}
+        maxLength={16}
+        onChange={(e) => {
+          setName(e.target.value);
+          setProblem('');
+        }}
+        placeholder="Nickname (not your full name)"
+        autoComplete="off"
+        className="bg-slate-900 border border-white/15 rounded-xl px-3 py-3 text-base font-bold text-white placeholder:text-slate-600"
+      />
+      <label className="flex items-start gap-2 text-xs text-slate-400">
+        <input id="wall-ok" type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 w-4 h-4 accent-red-600" />
+        <span>Show my nickname and card on the wall. Anyone with the wall's link can see it.</span>
+      </label>
+      {problem && <p className="text-sm font-semibold text-amber-300">{problem}</p>}
+      <button type="submit" disabled={!agree || !name.trim() || sending} className="px-4 py-3 rounded-2xl bg-red-600 active:bg-red-500 disabled:opacity-50 text-sm font-black uppercase tracking-wider">
+        {sending ? 'Joining…' : 'Join the wall'}
+      </button>
+    </form>
+  );
+};
+
+const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, word }) => {
   const role = roleById(card.roleId);
   const track = TRACKS[role.track];
   const ed = EDITION_STYLE[card.edition];
@@ -83,9 +224,9 @@ const CardView: React.FC<{ card: CardData }> = ({ card }) => {
   const hasMotion = 'DeviceOrientationEvent' in window && window.matchMedia('(pointer: coarse)').matches;
 
   useEffect(() => {
-    keepCard(code);
+    keepCard(code, word ?? undefined);
     document.title = `${role.name} · ${ed.name} card`;
-  }, [code, role.name, ed.name]);
+  }, [code, word, role.name, ed.name]);
 
   const savePicture = async () => {
     const face = wrap.current?.querySelector<HTMLElement>('.holo__front');
@@ -154,9 +295,23 @@ const CardView: React.FC<{ card: CardData }> = ({ card }) => {
 
       <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-center">
         <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Your card code</p>
-        <p className="text-2xl font-black tracking-[0.14em] tabular-nums select-all">{formatCode(code)}</p>
+        {word && storeKind() !== 'none' ? (
+          <>
+            <p className="text-xl font-black tracking-[0.06em] tabular-nums select-all break-words" data-code="word">
+              {displayWordCode(word)}
+            </p>
+            <p className="text-[11px] text-slate-500 tabular-nums">
+              or <span className="select-all">{formatCode(code)}</span>
+            </p>
+          </>
+        ) : (
+          <p className="text-2xl font-black tracking-[0.14em] tabular-nums select-all" data-code="data">
+            {formatCode(code)}
+          </p>
+        )}
         <p className="text-xs text-slate-400 mt-1">Keep this page, or the code, to open your card again any time.</p>
       </div>
+      {word && storeKind() !== 'none' && <WallPanel word={word} card={card} />}
       <p className="text-xs text-slate-500 text-center">
         Drag the card to tilt it · tap it to turn it over
         {gyro === 'unavailable' && (
@@ -181,11 +336,39 @@ const Home: React.FC<{ badCode: boolean }> = ({ badCode }) => {
   const [error, setError] = useState(badCode ? "That link's card code doesn't work. Type the code from the booth below." : '');
   const saved = myCards();
 
-  const open = (e: React.FormEvent) => {
+  const words = storeKind() !== 'none';
+  const [busy, setBusy] = useState(false);
+
+  const open = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (words && looksLikeWordCode(typed)) {
+      const w = parseWordCode(typed);
+      if (!w) {
+        setError("We don't know those words. Check the spelling, like BRAVE-PENGUIN-42.");
+        return;
+      }
+      setBusy(true);
+      try {
+        const store = await loadStore();
+        if (!store) throw Object.assign(new Error('offline'), { code: 'unavailable' });
+        const found = await store.get(w);
+        if (!found) setError(`No card called ${displayWordCode(w)} yet. Check the number, or try again in a minute.`);
+        else window.location.search = cardUrl(found.data, w);
+      } catch (err) {
+        setError(`Couldn't look up the card (${errorText(err).replace(/\.$/, '')}).`);
+      }
+      setBusy(false);
+      return;
+    }
     const card = decodeCard(typed);
     if (!card) {
-      setError(normaliseCode(typed).length !== 9 ? 'A card code has 9 letters and numbers, like K7Q-29X-MAP.' : "That code doesn't match a card. Check each letter and try again.");
+      setError(
+        normaliseCode(typed).length !== 9
+          ? words
+            ? 'Type the code from the booth, like BRAVE-PENGUIN-42 or K7Q-29X-MAP.'
+            : 'A card code has 9 letters and numbers, like K7Q-29X-MAP.'
+          : "That code doesn't match a card. Check each letter and try again.",
+      );
       return;
     }
     window.location.search = `?c=${normaliseCode(typed)}`;
@@ -206,14 +389,14 @@ const Home: React.FC<{ badCode: boolean }> = ({ badCode }) => {
               setTyped(e.target.value.toUpperCase());
               setError('');
             }}
-            placeholder="K7Q-29X-MAP"
+            placeholder={words ? 'BRAVE-PENGUIN-42' : 'K7Q-29X-MAP'}
             autoCapitalize="characters"
             autoComplete="off"
             spellCheck={false}
-            className="flex-1 min-w-0 bg-slate-900 border border-white/15 rounded-xl px-3 py-3 text-lg font-black tracking-[0.12em] text-white placeholder:text-slate-600"
+            className={`flex-1 min-w-0 bg-slate-900 border border-white/15 rounded-xl px-3 py-3 ${words ? 'text-base tracking-[0.04em]' : 'text-lg tracking-[0.12em]'} font-black text-white placeholder:text-slate-600`}
           />
-          <button type="submit" className="px-4 rounded-xl bg-red-600 active:bg-red-500 text-sm font-black uppercase">
-            Open
+          <button type="submit" disabled={busy} className="px-4 rounded-xl bg-red-600 active:bg-red-500 disabled:opacity-60 text-sm font-black uppercase">
+            {busy ? '…' : 'Open'}
           </button>
         </div>
         {error && <p className="text-sm font-semibold text-amber-300">{error}</p>}
@@ -222,15 +405,15 @@ const Home: React.FC<{ badCode: boolean }> = ({ badCode }) => {
       {saved.length > 0 && (
         <div className="w-full flex flex-col gap-2">
           <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-500">Cards on this phone</p>
-          {saved.map((c) => {
+          {saved.map(({ c, w }) => {
             const card = decodeCard(c)!;
             const role = roleById(card.roleId);
             const ed = EDITION_STYLE[card.edition];
             return (
-              <a key={c} href={`?c=${c}`} className="flex items-center justify-between gap-3 rounded-xl bg-white/5 active:bg-white/10 px-4 py-3">
+              <a key={c} href={cardUrl(c, w)} className="flex items-center justify-between gap-3 rounded-xl bg-white/5 active:bg-white/10 px-4 py-3">
                 <span className="min-w-0">
                   <span className="block font-bold truncate">{role.name}</span>
-                  <span className="block text-xs text-slate-500 tabular-nums">{formatCode(c)}</span>
+                  <span className="block text-xs text-slate-500 tabular-nums">{w && words ? displayWordCode(w) : formatCode(c)}</span>
                 </span>
                 <span className="flex-shrink-0 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider text-slate-900" style={{ background: ed.colour }}>
                   {ed.name}
@@ -240,16 +423,43 @@ const Home: React.FC<{ badCode: boolean }> = ({ badCode }) => {
           })}
         </div>
       )}
-      <p className="text-xs text-slate-500 text-center">Played Spin &amp; Throw at the Common ICT Programme booth? Your code is on the screen where you scanned the QR code.</p>
+      <p className="text-xs text-slate-500 text-center">Played Spin &amp; Throw at the Common ICT Programme booth? Your code was on the screen with the QR code.</p>
+    </div>
+  );
+};
+
+/** A link with only a word code (?w=brave-penguin-42): look the card up, then show it. */
+const WordLookup: React.FC<{ word: string }> = ({ word }) => {
+  const [msg, setMsg] = useState('Finding your card…');
+  useEffect(() => {
+    (async () => {
+      try {
+        const store = await loadStore();
+        if (!store) throw Object.assign(new Error('offline'), { code: 'unavailable' });
+        const found = await store.get(word);
+        if (found) window.location.replace(cardUrl(found.data, word));
+        else setMsg(`No card called ${displayWordCode(word)} yet.`);
+      } catch (e) {
+        setMsg(`Couldn't look up the card (${errorText(e).replace(/\.$/, '')}).`);
+      }
+    })();
+  }, [word]);
+  return (
+    <div className="flex flex-col items-center gap-4">
+      <Header title="My IT career cards" />
+      <p className="text-sm text-slate-300">{msg}</p>
+      <a href="?" className="text-sm font-bold text-sky-400 underline underline-offset-4">
+        Type a code instead
+      </a>
     </div>
   );
 };
 
 const App: React.FC = () => {
-  const { card, badCode } = readAddress();
+  const { card, word, badCode } = readAddress();
   return (
     <div className="min-h-[100dvh] w-full overflow-x-hidden bg-slate-950 text-white flex flex-col items-center justify-center px-4 py-6">
-      {card ? <CardView card={card} /> : <Home badCode={badCode} />}
+      {card ? <CardView card={card} word={word} /> : word && storeKind() !== 'none' ? <WordLookup word={word} /> : <Home badCode={badCode} />}
     </div>
   );
 };

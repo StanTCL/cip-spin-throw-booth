@@ -12,6 +12,7 @@ import { getHandTracker } from './throw/handTracker';
 import { useSession } from './session/SessionContext';
 import { installButtonLayer } from './input/buttons';
 import { setSoundsEnabled } from './throw/sfx';
+import { startBoothDb } from './cards/outbox';
 
 /**
  * Top of the app: shows the screen for the current session stage.
@@ -30,6 +31,8 @@ const Root: React.FC = () => {
   useEffect(() => installButtonLayer(() => buttonsRef.current), []);
 
   useEffect(() => setSoundsEnabled(config.sounds), [config.sounds]);
+  // The card database (word codes and the wall), when one is set up; does nothing otherwise.
+  useEffect(() => startBoothDb(), []);
 
   // Load the hand tracker in the background on the start screen, so Part 2 never waits.
   // The camera is not switched on by this.

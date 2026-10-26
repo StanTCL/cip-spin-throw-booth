@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import DatabaseSection from './DatabaseSection';
 import { useSession } from '../session/SessionContext';
 import { STAGES } from '../session/session';
 import { BoothSettings, BUTTON_ACTIONS, ButtonAction, CHOICES, DEFAULT_SETTINGS, tidySiteUrl } from '../session/settings';
@@ -252,7 +253,7 @@ const StaffMenu: React.FC = () => {
           <input
             id="card-site-url"
             value={siteDraft}
-            placeholder="e.g. cip-spin-throw.pages.dev"
+            placeholder="e.g. yourname.github.io/cip-cards"
             onChange={(e) => setSiteDraft(e.target.value)}
             onBlur={() => set({ cardSiteUrl: tidySiteUrl(siteDraft) })}
             onKeyDown={(e) => {
@@ -268,6 +269,10 @@ const StaffMenu: React.FC = () => {
             {s.cardSiteUrl ? `QR codes open ${s.cardSiteUrl}` : 'Not set: QR codes only work on this laptop (testing). See README, "Card website".'}
           </span>
         </label>
+      </Section>
+
+      <Section title="Database and wall">
+        <DatabaseSection siteUrl={s.cardSiteUrl} />
       </Section>
 
       <Section title="Pinch and Throw testing">

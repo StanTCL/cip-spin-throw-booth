@@ -1,4 +1,4 @@
-// Builds the card website into card-site/, ready to drag into Cloudflare Pages.
+// Builds the card website (card page + participant wall) into card-site/, ready to upload to GitHub Pages.
 // Usage: npm run build:site   (or double-click build-card-site.bat)
 import { build } from 'vite';
 import { existsSync, mkdirSync, readdirSync, renameSync, copyFileSync, statSync } from 'node:fs';
@@ -40,4 +40,5 @@ const walk = (d) => {
 walk(OUT);
 console.log(`\nCard website built in ${OUT}\\  (${count} files, ${(bytes / 1024 / 1024).toFixed(1)} MB, ${art} card images)`);
 if (art < 25) console.log(`Note: ${25 - art} card image(s) missing from public\\cards; those cards show the placeholder figure.`);
-console.log('Next: drag the card-site folder into Cloudflare Pages (README, "Card website").');
+if (count > 100) console.log(`Note: ${count} files. GitHub's web upload takes about 100 files at a time: upload in two goes (README).`);
+console.log('Next: upload what is INSIDE the card-site folder to your GitHub repository (README, "Card website").');

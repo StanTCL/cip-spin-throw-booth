@@ -1,0 +1,121 @@
+import { initializeApp } from 'firebase/app';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import {
+  and,
+  collection,
+  doc,
+  getCountFromServer,
+  getDoc,
+  getDocs,
+  getFirestore,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import { CardData } from './params';
+import { BOOTH_EMAIL, CardStore, cardFields, toWallCard, WALL_LIMIT, WallCard } from './store';
+
+/**
+ * The card database on Firebase Firestore (free Spark plan). Loaded only when
+ * content/firebase.json is filled in. The security rules (firestore.rules) decide who may
+ * do what: anyone may read; only the booth account may add cards or hide them; anyone may
+ * add a nickname to a card once.
+ */
+
+interface Config {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  appId: string;
+}
+
+const ms = (v: unknown): number | null => (v instanceof Timestamp ? v.toMillis() : null);
+
+export function createFirestoreStore(config: Config): CardStore {
+  const app = initializeApp({
+    apiKey: config.apiKey,
+    authDomain: config.authDomain || `${config.projectId}.firebaseapp.com`,
+    projectId: config.projectId,
+    appId: config.appId,
+  });
+  const db = getFirestore(app);
+  const auth = getAuth(app);
+  const cards = collection(db, 'cards');
+
+  const toCard = (word: string, data: Record<string, unknown> | undefined, pending = false): WallCard | null => {
+    if (!data) return null;
+    const c = toWallCard({ ...data, word }, ms);
+    // A nickname just sent from this phone: the server time isn't back yet.
+    if (c && pending && 'claimedAt' in data && c.claimedAt === null) c.claimedAt = Date.now();
+    return c;
+  };
+
+  return {
+    kind: 'firebase',
+
+    async save(word: string, card: CardData) {
+      await setDoc(doc(cards, word), { ...cardFields(word, card), createdAt: serverTimestamp() });
+    },
+
+    async get(word: string) {
+      const snap = await getDoc(doc(cards, word));
+      return snap.exists() ? toCard(word, snap.data()) : null;
+    },
+
+    async claim(word: string, nickname: string) {
+      await updateDoc(doc(cards, word), { nickname, showOnWall: true, claimedAt: serverTimestamp() });
+    },
+
+    async setHidden(word: string, hidden: boolean) {
+      await updateDoc(doc(cards, word), { hidden });
+    },
+
+    watchWall(onCards, onError) {
+      // Only cards with a nickname have claimedAt, so this needs no extra index.
+      const q = query(cards, orderBy('claimedAt', 'desc'), limit(WALL_LIMIT));
+      return onSnapshot(
+        q,
+        (snap) => {
+          const list = snap.docs
+            .map((d) => toCard(d.id, d.data({ serverTimestamps: 'estimate' }), d.metadata.hasPendingWrites))
+            .filter((c): c is WallCard => !!c);
+          onCards(list);
+        },
+        onError,
+      );
+    },
+
+    async countDay(day: string) {
+      // Equality filters only: Firestore answers these without extra indexes.
+      const [all, leg] = await Promise.all([
+        getCountFromServer(query(cards, where('day', '==', day))),
+        getCountFromServer(query(cards, and(where('day', '==', day), where('edition', '==', 'legendary')))),
+      ]);
+      return { players: all.data().count, legendaries: leg.data().count };
+    },
+
+    async highestSerial() {
+      const snap = await getDocs(query(cards, orderBy('serial', 'desc'), limit(1)));
+      const v = snap.docs[0]?.get('serial');
+      return typeof v === 'number' ? v : 0;
+    },
+
+    async signIn(password: string) {
+      await signInWithEmailAndPassword(auth, BOOTH_EMAIL, password);
+    },
+
+    async signOut() {
+      await signOut(auth);
+    },
+
+    onSignedIn(cb) {
+      return onAuthStateChanged(auth, (u) => cb(!!u && u.email === BOOTH_EMAIL));
+    },
+  };
+}

@@ -131,3 +131,14 @@ describe('card codes', () => {
     expect(formatCode('k7q29xmap')).toBe('K7Q-29X-MAP');
   });
 });
+
+describe('pathway content', () => {
+  it('has a diploma entry for every track and a day-in-the-job line for every career', async () => {
+    const { CAREER_INFO, DIPLOMA_INFO } = await import('./pathwayContent');
+    for (const t of Object.keys(TRACKS)) expect(DIPLOMA_INFO[t as keyof typeof DIPLOMA_INFO].learn.length).toBeGreaterThan(20);
+    for (const r of ROLES) {
+      expect(CAREER_INFO[r.id]?.day.length, r.name).toBeGreaterThan(20);
+      expect(CAREER_INFO[r.id]?.where.length, r.name).toBeGreaterThan(5);
+    }
+  });
+});

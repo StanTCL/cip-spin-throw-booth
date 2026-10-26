@@ -15,6 +15,7 @@ import { roleById, TRACKS } from './roles';
 import { errorText, loadStore, storeKind, WallCard } from './store';
 import { displayWordCode, looksLikeWordCode, parseWordCode } from './words';
 import { nicknameProblem, tidyNickname } from './nickname';
+import { PathwayPanel } from './Pathway';
 
 /**
  * The card website (the QR code's target). A static page: the card itself comes from the
@@ -321,9 +322,7 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
           </>
         )}
       </p>
-      <p className="text-xs font-semibold text-center" style={{ color: track.colour }}>
-        {track.diploma} · {role.does}
-      </p>
+      <PathwayPanel role={role} />
       <a href="?" className="text-sm font-bold text-sky-400 underline underline-offset-4">
         All my cards
       </a>

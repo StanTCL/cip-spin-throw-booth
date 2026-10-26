@@ -37,6 +37,12 @@ After the darts, each player gets a collectible ./level_upIT career card: one of
 
 **The participant wall** (needs the card database): on the phone, under the card, players can type a nickname and tick "Show my nickname and card on the wall". The wall page (`wall.html` on the card website) shows those cards live on any screen, newest first: track colours, a gold glow for Legendary cards, new cards slide in, and counters for players today, cards on the wall and Legendary cards today. Nicknames are 2–16 letters, numbers, spaces, dots or dashes, with a rude-word check; one nickname per card, and it can't be changed afterwards. If something slips through, staff menu → **Take a card off the wall** with the code shown under that card. Nothing else personal is collected.
 
+**The Pathway of Light** (CIP → diploma → career) shows what each card means:
+- **Phone card page:** under the card, three glowing steps: *Start* (Common ICT Programme: what Year 1 covers), *Choose* (the card's diploma: what you learn), *Become* (the career: a day in the job, its four skills, where people work), with links to RP's pages.
+- **Booth reveal:** a small CIP → diploma → career strip under "You could be a…".
+- **Wall:** every 2½ minutes (when nobody is joining) the rings fade into a 30-second map: CIP in the centre, beams to the five diplomas and their 25 careers; careers that players on the wall have drawn glow with their nickname. `wall.html?scene=path` keeps this map on screen.
+- **Wording:** all in `cards/pathwayContent.ts`. CIP and diploma facts follow RP's pages; the "day in the job" and "where you could work" lines are drafts for the course teams to check.
+
 ### Card website (free, one-time setup, GitHub Pages)
 
 The QR codes need the card website to be online. It's a plain website (the card page and the wall), hosted free on GitHub Pages. Free GitHub accounts need the repository to be public; that's fine, nothing in it is secret.
@@ -155,7 +161,7 @@ To throw away what Chrome has saved and start again from these files, use **Relo
 | Address | What it does |
 | --- | --- |
 | `/card.html` | The card website on this laptop (type a code, or add `?c=CODE`) |
-| `/wall.html` | The participant wall on this laptop |
+| `/wall.html` | The participant wall on this laptop (`?theme=light` white background, `?scene=path` the Pathway of Light map) |
 | `?testdb=1` / `?testdb=0` | Switches the test database (in this Chrome only) on or off |
 | `?stage=throw&darts=5` | Opens the throw screen with a turn of 5 darts (1–5) |
 | `?stage=throw` | Opens a screen directly (`attract`, `spin`, `dartsEarned`, `tutorial`, `throw`, `reveal`, `claim`). Used once, then removed from the address |

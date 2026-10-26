@@ -7,6 +7,7 @@ import { drawEdition, EDITION_STYLE, result } from '../cards/edition';
 import { randomRole, roleById, TRACKS } from '../cards/roles';
 import { sfx } from '../throw/sfx';
 import { nextSerial, rememberCard } from '../cards/booth';
+import { PathStrip } from '../cards/Pathway';
 import { queueCard } from '../cards/outbox';
 
 // Cards already numbered and recorded (React may run effects twice in development).
@@ -189,7 +190,7 @@ const CardReveal: React.FC<Props> = ({ card, accuracy, correct, questions, onDra
                 {role.name}
               </p>
               <p className="text-lg font-semibold text-slate-300">{role.does}</p>
-              <p className="text-sm font-bold text-slate-500 uppercase tracking-[0.2em]">{track.diploma}</p>
+              <PathStrip role={role} />
               <button
                 onClick={onContinue}
                 className="mt-2 flex items-center gap-4 px-8 py-4 bg-red-600 hover:bg-red-500 rounded-2xl text-lg font-black uppercase italic tracking-tighter shadow-xl shadow-red-600/30 transition-all active:scale-95"

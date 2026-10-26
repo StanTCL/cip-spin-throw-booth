@@ -11,6 +11,8 @@ import { EDITION_STYLE } from './edition';
 import { ROLES, roleById, TRACKS } from './roles';
 import { EDITIONS } from './edition';
 import { errorText, loadStore, storeKind, today, WallCard } from './store';
+import { CIP } from './pathwayContent';
+import { TrackId } from './roles';
 
 /**
  * The participant wall, for a big screen at the booth (or any browser): /wall.html.
@@ -34,6 +36,10 @@ const WALL_SUBTITLE_EMPTY = `Who will you be? ${ROLES.length} careers to discove
 const LIGHT = new URLSearchParams(window.location.search).get('theme') === 'light';
 
 const NEW_MS = 12000; // a card that just joined stays in the spotlight this long
+const PATH_EVERY_MS = 150_000; // how often the Pathway of Light scene comes round
+const PATH_SHOW_MS = 30_000; // and how long it stays
+/** ?scene=path keeps the Pathway of Light scene on screen (for testing or a second screen). */
+const PATH_ONLY = new URLSearchParams(window.location.search).get('scene') === 'path';
 const RING_SECONDS = 110; // one full turn of the gallery
 const MAX_IN_GALLERY = 160;
 
@@ -222,6 +228,102 @@ const Spotlight: React.FC<{ card: WallCard | null; isNew: boolean; height: numbe
   );
 };
 
+// ------------------------------------------------------------------ Pathway of Light scene
+
+/**
+ * One start, five paths, 25 careers: the Common ICT Programme in the centre, beams of light
+ * out to the five diplomas, and from each diploma to its careers. Careers that players on the
+ * wall have drawn glow, with how many and the latest nickname.
+ */
+const Constellation: React.FC<{ cards: WallCard[]; active: boolean }> = ({ cards, active }) => {
+  const tracks = Object.values(TRACKS);
+  const players = useMemo(() => {
+    const m = new Map<number, { n: number; latest: string }>();
+    for (const c of cards) {
+      const e = m.get(c.roleId);
+      if (e) e.n++;
+      else m.set(c.roleId, { n: 1, latest: c.nickname ?? '' });
+    }
+    return m;
+  }, [cards]);
+
+  // Positions in % of the scene (an ellipse, wider than tall).
+  const cx = 50;
+  const cy = 50;
+  const pos = (deg: number, rx: number, ry: number) => {
+    const a = (deg * Math.PI) / 180;
+    return { x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) };
+  };
+  const dipAngle = (i: number) => -90 + i * (360 / tracks.length);
+  const nodes = tracks.map((t, i) => {
+    const d = pos(dipAngle(i), 21, 25);
+    const careers = ROLES.filter((r) => r.track === (t.id as TrackId));
+    const spread = 12.5;
+    return {
+      t,
+      d,
+      careers: careers.map((r, k) => ({ r, p: pos(dipAngle(i) + (k - (careers.length - 1) / 2) * spread, 41, 40) })),
+    };
+  });
+
+  return (
+    <div className={`wall-path ${active ? 'is-on' : ''}`}>
+      <svg className="wall-path__beams" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {nodes.map(({ t, d, careers }, i) => (
+          <g key={t.id}>
+            <line x1={cx} y1={cy} x2={d.x} y2={d.y} stroke={t.colour} className="wall-path__beam wall-path__beam--main" style={{ animationDelay: `${i * 0.25}s` }} />
+            <line x1={cx} y1={cy} x2={d.x} y2={d.y} stroke="#fff" pathLength={100} className="wall-path__spark" style={{ animationDelay: `${i * 0.6}s` }} />
+            {careers.map(({ r, p }, k) => (
+              <g key={r.id}>
+                <line x1={d.x} y1={d.y} x2={p.x} y2={p.y} stroke={t.colour} className="wall-path__beam" style={{ animationDelay: `${0.8 + i * 0.25 + k * 0.08}s` }} />
+                <line x1={d.x} y1={d.y} x2={p.x} y2={p.y} stroke="#fff" pathLength={100} className="wall-path__spark wall-path__spark--small" style={{ animationDelay: `${1.6 + i * 0.6 + k * 0.35}s` }} />
+              </g>
+            ))}
+          </g>
+        ))}
+      </svg>
+
+      <div className="wall-path__cip" style={{ left: `${cx}%`, top: `${cy}%` }}>
+        <span className="wall-path__start">Start here</span>
+        <b>{CIP.short}</b>
+        <span>{CIP.name}</span>
+      </div>
+
+      {nodes.map(({ t, d, careers }, i) => (
+        <React.Fragment key={t.id}>
+          <div className="wall-path__dip" style={{ left: `${d.x}%`, top: `${d.y}%`, ['--c' as string]: t.colour, animationDelay: `${0.4 + i * 0.25}s` }}>
+            <span>Diploma in</span>
+            <b>{t.name}</b>
+          </div>
+          {careers.map(({ r, p }, k) => {
+            const pl = players.get(r.id);
+            return (
+              <div
+                key={r.id}
+                className={`wall-path__job ${pl ? 'has-players' : ''}`}
+                style={{ left: `${p.x}%`, top: `${p.y}%`, ['--c' as string]: t.colour, animationDelay: `${1 + i * 0.25 + k * 0.08}s` }}
+              >
+                <b>{r.name}</b>
+                {pl && (
+                  <span>
+                    {pl.latest}
+                    {pl.n > 1 ? ` +${pl.n - 1}` : ''}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </React.Fragment>
+      ))}
+
+      <div className="wall-path__caption">
+        <b>One start. Five paths. {ROLES.length} careers.</b>
+        <span>Every School of Infocomm journey begins with the {CIP.name}.</span>
+      </div>
+    </div>
+  );
+};
+
 // ------------------------------------------------------------------ page
 
 function useViewport() {
@@ -324,6 +426,20 @@ const Wall: React.FC = () => {
     [],
   );
 
+  // The Pathway of Light comes round every so often, when nobody is joining.
+  const [pathOn, setPathOn] = useState(PATH_ONLY);
+  useEffect(() => {
+    if (PATH_ONLY) return;
+    let t: number;
+    const cycle = (on: boolean) => {
+      setPathOn(on);
+      t = window.setTimeout(() => cycle(!on), on ? PATH_SHOW_MS : PATH_EVERY_MS);
+    };
+    t = window.setTimeout(() => cycle(true), PATH_EVERY_MS);
+    return () => window.clearTimeout(t);
+  }, []);
+  const showPath = pathOn && !featuring;
+
   const narrow = vp.w < 820;
   const spotH = narrow ? Math.min(vp.h * 0.5, 420) : Math.min(vp.h * 0.6, (vp.w * 0.3) * CARD_RATIO);
 
@@ -373,7 +489,16 @@ const Wall: React.FC = () => {
             <p>{error ? `Can't reach the wall: ${error}` : 'Loading…'}</p>
           </div>
         ) : (
-          <Gallery cards={cards.length ? cards : showcase} showcase={!cards.length} shift={featuring && !narrow} />
+          <div className="wall-scenes">
+            <div className={`wall-scene ${showPath && !narrow ? '' : 'is-on'}`}>
+              <Gallery cards={cards.length ? cards : showcase} showcase={!cards.length} shift={featuring && !narrow} />
+            </div>
+            {!narrow && (
+              <div className={`wall-scene ${showPath ? 'is-on' : ''}`}>
+                <Constellation key={showPath ? 'on' : 'off'} cards={cards} active={showPath} />
+              </div>
+            )}
+          </div>
         )}
         <div className={`wall-spotpanel ${featuring ? 'is-in' : ''}`} aria-hidden={!featuring}>
           {lastSpot.current && <Spotlight card={lastSpot.current} isNew height={spotH} />}
@@ -409,6 +534,48 @@ const css = `
 
 .wall-main { position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; display: flex; }
 .wall-main > .wall-stage { flex: 1 1 auto; }
+.wall-scenes { position: relative; flex: 1 1 auto; min-width: 0; }
+.wall-scene { position: absolute; inset: 0; display: flex; opacity: 0; visibility: hidden; transition: opacity 1.2s ease, visibility 0s 1.2s; }
+.wall-scene.is-on { opacity: 1; visibility: visible; transition: opacity 1.2s ease; }
+.wall-scene > .wall-stage { flex: 1 1 auto; }
+
+/* Pathway of Light */
+.wall-path { position: absolute; inset: 0 2% 4%; }
+.wall-path__beams { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wall-path__beam { stroke-width: 2; vector-effect: non-scaling-stroke; stroke-opacity: .55; stroke-dasharray: 2000; stroke-dashoffset: 2000; filter: drop-shadow(0 0 4px currentColor); }
+.wall-path__beam--main { stroke-width: 4; stroke-opacity: .8; }
+.is-on .wall-path__beam { animation: beam-draw 1.4s ease-out forwards; }
+@keyframes beam-draw { to { stroke-dashoffset: 0; } }
+.wall-path__spark { stroke-width: 4; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-dasharray: 6 94; stroke-dashoffset: 6; opacity: 0; }
+.wall-path__spark--small { stroke-width: 3; }
+.is-on .wall-path__spark { animation: spark-run 2.6s ease-in-out infinite; }
+@keyframes spark-run { 0% { stroke-dashoffset: 6; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { stroke-dashoffset: -94; opacity: 0; } }
+.wall-path__cip, .wall-path__dip, .wall-path__job { position: absolute; transform: translate(-50%, -50%); text-align: center; }
+.wall-path__cip { width: 190px; height: 190px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: radial-gradient(circle, #f97316 0%, #c2410c 55%, #7c2d12 100%); box-shadow: 0 0 40px 10px rgba(249,115,22,.55), 0 0 120px 30px rgba(249,115,22,.25);
+  animation: cip-pulse 3s ease-in-out infinite; }
+@keyframes cip-pulse { 50% { box-shadow: 0 0 60px 16px rgba(249,115,22,.7), 0 0 160px 50px rgba(249,115,22,.3); } }
+.wall-path__cip b { font-size: 54px; font-weight: 900; font-style: italic; letter-spacing: -0.04em; line-height: 1; color: #fff; }
+.wall-path__cip span { font-size: 12px; font-weight: 800; line-height: 1.2; color: #ffedd5; max-width: 140px; }
+.wall-path__start { font-size: 10px !important; letter-spacing: .25em; text-transform: uppercase; color: #fff7ed !important; opacity: .85; }
+.wall-path__dip { min-width: 150px; max-width: 210px; padding: 10px 14px; border-radius: 16px; background: rgba(2,6,23,.85);
+  border: 2px solid var(--c); box-shadow: 0 0 24px color-mix(in srgb, var(--c) 55%, transparent); opacity: 0; }
+.is-on .wall-path__dip, .is-on .wall-path__job { animation: node-in .6s ease-out forwards; }
+@keyframes node-in { from { opacity: 0; transform: translate(-50%, -50%) scale(.6); } to { opacity: 1; transform: translate(-50%, -50%); } }
+.wall-path__dip span { display: block; font-size: 10px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: #94a3b8; }
+.wall-path__dip b { display: block; font-size: 16px; font-weight: 900; line-height: 1.15; color: #fff; }
+.wall-path__job { max-width: 150px; padding: 5px 10px; border-radius: 99px; background: rgba(2,6,23,.8); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); opacity: 0; }
+.wall-path__job b { display: block; font-size: 12px; font-weight: 800; line-height: 1.15; color: #e2e8f0; }
+.wall-path__job span { display: block; margin-top: 2px; font-size: 11px; font-weight: 900; color: var(--c); filter: brightness(1.3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wall-path__job.has-players { background: color-mix(in srgb, var(--c) 22%, #020617); border-color: var(--c); box-shadow: 0 0 16px color-mix(in srgb, var(--c) 60%, transparent); }
+.wall-path__job.has-players b { color: #fff; }
+.wall-path__caption { position: absolute; left: 0; right: 0; bottom: -2%; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.wall-path__caption b { font-size: 26px; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -0.03em; padding-right: .15em;
+  background: linear-gradient(90deg, #dc2626, #f97316, #f59e0b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.wall-path__caption span { font-size: 14px; font-weight: 600; color: #94a3b8; }
+.wall-root--light .wall-path__dip, .wall-root--light .wall-path__job { background: rgba(255,255,255,.92); }
+.wall-root--light .wall-path__dip b, .wall-root--light .wall-path__job b { color: #0f172a; }
+.wall-root--light .wall-path__job.has-players { background: color-mix(in srgb, var(--c) 18%, #fff); }
 .wall-spotpanel { position: absolute; left: 0; top: 0; bottom: 0; width: 36%; z-index: 3; pointer-events: none;
   transform: translateX(-105%); opacity: 0; transition: transform .9s cubic-bezier(.2,.8,.2,1), opacity .6s ease;
   background: linear-gradient(90deg, var(--wall-bg, #020617) 0%, var(--wall-bg, #020617) 70%, transparent 100%); }
@@ -484,8 +651,9 @@ const css = `
 .wall-root--light .wall-ghost { border-color: #cbd5e1; background: #fff; color: #94a3b8; }
 @media (max-width: 820px) {
   .wall-root { overflow-y: auto; }
-  .wall-main { flex: none; display: block; }
+  .wall-main { flex: none; display: flex; }
   .wall-main--narrow .wall-stage { height: 440px; }
+  .wall-main--narrow .wall-scenes { height: 440px; }
   .wall-main { flex-direction: column; }
   .wall-spotpanel { position: static; width: auto; transform: none; background: none; display: none; }
   .wall-spotpanel.is-in { display: block; order: -1; }

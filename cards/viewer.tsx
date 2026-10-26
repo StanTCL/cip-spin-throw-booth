@@ -7,7 +7,7 @@ import '@fontsource/inter/latin-600.css';
 import '@fontsource/inter/latin-700.css';
 import '@fontsource/inter/latin-800.css';
 import '../styles.css';
-import HoloCard, { HoloCardHandle } from './HoloCard';
+import HoloCard, { CARD_RATIO, HoloCardHandle } from './HoloCard';
 import { CardData, cardFromParams } from './params';
 import { decodeCard, encodeCard, formatCode, normaliseCode } from './code';
 import { EDITION_STYLE } from './edition';
@@ -59,7 +59,7 @@ function keepCard(c: string, w?: string): void {
 const cardUrl = (c: string, w?: string) => `?c=${c}${w ? `&w=${w}` : ''}`;
 
 function useWidth(): number {
-  const calc = () => Math.round(Math.min(window.innerWidth * 0.84, window.innerHeight * 0.62 * (63 / 88), 440));
+  const calc = () => Math.round(Math.min(window.innerWidth * 0.84, (window.innerHeight * 0.62) / CARD_RATIO, 440));
   const [w, setW] = useState(calc);
   useEffect(() => {
     const on = () => setW(calc());
@@ -322,7 +322,7 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
         )}
       </p>
       <p className="text-xs font-semibold text-center" style={{ color: track.colour }}>
-        {track.name} · {role.does}
+        {track.diploma} · {role.does}
       </p>
       <a href="?" className="text-sm font-bold text-sky-400 underline underline-offset-4">
         All my cards

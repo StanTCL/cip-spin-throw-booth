@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { ArrowRight } from 'lucide-react';
-import HoloCard, { HoloCardHandle } from '../cards/HoloCard';
+import HoloCard, { CARD_RATIO, HoloCardHandle } from '../cards/HoloCard';
 import { CardData } from '../cards/params';
 import { drawEdition, EDITION_STYLE, result } from '../cards/edition';
 import { randomRole, roleById, TRACKS } from '../cards/roles';
@@ -32,7 +32,7 @@ type Step = 'glow' | 'spin' | 'shown';
 const AUTO_CONTINUE_S = 25;
 
 function useCardWidth(): number {
-  const calc = () => Math.round(Math.min(window.innerHeight * 0.74 * (63 / 88), window.innerWidth * 0.42));
+  const calc = () => Math.round(Math.min((window.innerHeight * 0.74) / CARD_RATIO, window.innerWidth * 0.42));
   const [w, setW] = useState(calc);
   useEffect(() => {
     const on = () => setW(calc());
@@ -132,7 +132,7 @@ const CardReveal: React.FC<Props> = ({ card, accuracy, correct, questions, onDra
 
       <div className="relative flex flex-col lg:flex-row items-center gap-10 lg:gap-16 px-8">
         {/* Card with its edition aura */}
-        <div className="relative flex items-center justify-center" style={{ width: width * 1.5, height: width * (88 / 63) * 1.15 }}>
+        <div className="relative flex items-center justify-center" style={{ width: width * 1.5, height: width * CARD_RATIO * 1.15 }}>
           <div
             className="absolute rounded-full pointer-events-none"
             style={{
@@ -188,8 +188,8 @@ const CardReveal: React.FC<Props> = ({ card, accuracy, correct, questions, onDra
               <p className="text-5xl md:text-6xl font-black italic uppercase tracking-tighter leading-[0.95] pb-1 pr-[0.15em]" style={{ color: track.colour, filter: 'brightness(1.3)' }}>
                 {role.name}
               </p>
-              <p className="text-lg font-semibold text-slate-300">{role.does}.</p>
-              <p className="text-sm font-bold text-slate-500 uppercase tracking-[0.2em]">{track.name}</p>
+              <p className="text-lg font-semibold text-slate-300">{role.does}</p>
+              <p className="text-sm font-bold text-slate-500 uppercase tracking-[0.2em]">{track.diploma}</p>
               <button
                 onClick={onContinue}
                 className="mt-2 flex items-center gap-4 px-8 py-4 bg-red-600 hover:bg-red-500 rounded-2xl text-lg font-black uppercase italic tracking-tighter shadow-xl shadow-red-600/30 transition-all active:scale-95"

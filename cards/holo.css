@@ -21,7 +21,8 @@
   --ed2: #64748b;
   --track: #3b82f6;
   position: relative;
-  aspect-ratio: 63 / 88;
+  /* Width : height. Keep in step with CARD_RATIO in HoloCard.tsx. */
+  aspect-ratio: 1 / 1.53;
   perspective: 1100px;
   touch-action: none;
   user-select: none;
@@ -41,7 +42,7 @@
 .holo__face {
   position: absolute;
   inset: 0;
-  border-radius: 4.6% / 3.3%;
+  border-radius: 4.2% / 2.75%;
   overflow: hidden;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
@@ -54,156 +55,159 @@
   transform: rotateY(180deg);
 }
 
-/* ---------- Front: frame and layout ---------- */
+/* ---------- Frame (both sides) ----------
+ * The finished card picture (2:3) sits inside a thin frame in the edition's colours, with a
+ * strip at the bottom: the edition and number on the front, the player's result on the back.
+ * The picture itself is never painted over (apart from the light layers).
+ * In em (1em = card width / 20): side frame 0.5em, picture 19em x 28.5em, strip 1.6em.
+ */
 
 .holo__frame {
   position: absolute;
   inset: 0;
-  padding: 0.55em;
+  display: flex;
+  flex-direction: column;
+  padding: 0.5em 0.5em 0;
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.35), transparent 40%, rgba(0, 0, 0, 0.25)),
     linear-gradient(160deg, var(--ed), var(--ed2) 55%, var(--ed));
 }
 
-.holo__inner {
+.holo__pic {
   position: relative;
-  height: 100%;
-  border-radius: 0.55em;
+  flex: 0 0 auto;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 0.4em;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35em;
-  padding: 0.55em 0.6em 0.45em;
-  color: #f8fafc;
-  background:
-    radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--track) 38%, transparent), transparent 70%),
-    linear-gradient(180deg, #0f172a, #020617);
+  background: #020617;
+  box-shadow: 0 0 0 0.06em rgba(0, 0, 0, 0.6);
 }
 
-.holo__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.4em;
-}
-
-.holo__name {
-  font-weight: 900;
-  font-size: 1.02em;
-  line-height: 1.05;
-  letter-spacing: -0.01em;
-}
-
-.holo__track {
-  margin-top: 0.15em;
-  font-size: 0.5em;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--track);
-  filter: brightness(1.35);
-}
-
-.holo__badge {
-  flex-shrink: 0;
-  padding: 0.25em 0.55em;
-  border-radius: 99em;
-  font-size: 0.48em;
-  font-weight: 900;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #0f172a;
-  background: linear-gradient(135deg, var(--ed), var(--ed2));
-}
-
-.holo__art {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  border-radius: 0.45em;
-  overflow: hidden;
-  border: 0.12em solid color-mix(in srgb, var(--ed) 70%, transparent);
-  background: radial-gradient(90% 80% at 50% 35%, color-mix(in srgb, var(--track) 55%, #0f172a), #020617 80%);
-}
-
-.holo__art img,
-.holo__art svg {
+.holo__pic > img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 8%;
 }
 
-/* Edition backgrounds behind the character */
-.holo[data-edition='uncommon'] .holo__art {
-  background:
-    radial-gradient(circle, rgba(255, 255, 255, 0.09) 1px, transparent 1.6px) 0 0 / 0.7em 0.7em,
-    radial-gradient(90% 80% at 50% 35%, color-mix(in srgb, var(--track) 55%, #0f172a), #020617 80%);
-}
-.holo[data-edition='rare'] .holo__art,
-.holo[data-edition='epic'] .holo__art,
-.holo[data-edition='legendary'] .holo__art {
-  background:
-    repeating-conic-gradient(from 0deg at 50% 40%, rgba(255, 255, 255, 0.07) 0deg 6deg, transparent 6deg 14deg),
-    radial-gradient(90% 80% at 50% 35%, color-mix(in srgb, var(--ed) 45%, var(--track)), #020617 85%);
-}
-
-.holo__does {
-  font-size: 0.56em;
-  line-height: 1.3;
-  font-style: italic;
-  color: #cbd5e1;
-}
-
-.holo__ability {
-  border-radius: 0.4em;
-  padding: 0.35em 0.5em;
-  background: color-mix(in srgb, var(--track) 18%, transparent);
-  border: 1px solid color-mix(in srgb, var(--track) 55%, transparent);
-  font-size: 0.56em;
-  line-height: 1.3;
-}
-.holo__ability b {
-  color: #fff;
-  font-weight: 900;
-}
-
-.holo__stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.3em;
-}
-.holo__stat {
-  border-radius: 0.4em;
-  background: rgba(255, 255, 255, 0.06);
-  padding: 0.25em 0.4em;
+.holo__strip {
+  flex: 1 1 auto;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.3em;
-}
-.holo__stat span {
-  font-size: 0.44em;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  gap: 0.5em;
+  padding: 0 0.35em;
+  font-size: 0.5em;
+  font-weight: 900;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: #0f172a;
+  white-space: nowrap;
 }
-.holo__stat b {
-  font-size: 0.82em;
+.holo__strip b {
   font-weight: 900;
 }
+.holo__strip span:last-child {
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
 
-.holo__foot {
+/* ---------- Placeholder front (until the card's picture is approved) ---------- */
+
+.holo__ph {
+  position: absolute;
+  inset: 0;
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 0.4em;
+  padding: 0.8em 0.8em 0.7em;
+  color: #f8fafc;
+  background:
+    radial-gradient(120% 60% at 50% 30%, color-mix(in srgb, var(--track) 40%, transparent), transparent 70%),
+    linear-gradient(180deg, #111827, #020617);
+  border: 0.15em solid #f97316;
+  border-radius: inherit;
+}
+.holo__ph-school {
+  font-size: 0.45em;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  color: #fdba74;
+  text-align: center;
+}
+.holo__ph-title {
+  font-size: 1.15em;
+  font-weight: 900;
+  line-height: 1.05;
+  text-transform: uppercase;
+  text-align: center;
+  letter-spacing: -0.01em;
+}
+.holo__ph-art {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  border-radius: 0.4em;
+  overflow: hidden;
+  border: 0.1em solid color-mix(in srgb, var(--track) 70%, transparent);
+}
+.holo__ph-art svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.holo__ph-soon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.6em;
+  text-align: center;
   font-size: 0.42em;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: #64748b;
+  color: rgba(255, 255, 255, 0.55);
+}
+.holo__ph-does {
+  font-size: 0.56em;
+  line-height: 1.3;
+  text-align: center;
+  color: #e2e8f0;
+}
+.holo__ph-skills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25em;
+}
+.holo__ph-skills span {
+  border-radius: 0.3em;
+  border: 1px solid rgba(249, 115, 22, 0.6);
+  background: rgba(255, 255, 255, 0.05);
+  padding: 0.3em 0.4em;
+  font-size: 0.46em;
+  font-weight: 700;
+  text-align: center;
+}
+.holo__ph-ability {
+  border-radius: 0.35em;
+  padding: 0.35em 0.5em;
+  background: linear-gradient(90deg, #4d7c0f, #65a30d);
+  font-size: 0.52em;
+  line-height: 1.3;
+  text-align: center;
+}
+.holo__ph-ability b {
+  font-weight: 900;
+}
+.holo__ph-diploma {
+  font-size: 0.44em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-align: center;
+  color: #cbd5e1;
 }
 
 /* ---------- Light layers ---------- */
@@ -273,25 +277,15 @@
   position: absolute;
   inset: 0;
   background:
-    repeating-linear-gradient(0deg, rgba(56, 189, 248, 0.07) 0 1px, transparent 1px 1.4em),
-    repeating-linear-gradient(90deg, rgba(56, 189, 248, 0.07) 0 1px, transparent 1px 1.4em),
-    radial-gradient(70% 55% at 50% 45%, #1e293b, #020617 85%);
-  border: 0.55em solid #0f172a;
-  border-radius: inherit;
+    repeating-linear-gradient(0deg, rgba(74, 222, 128, 0.07) 0 1px, transparent 1px 1.4em),
+    repeating-linear-gradient(90deg, rgba(74, 222, 128, 0.07) 0 1px, transparent 1px 1.4em),
+    radial-gradient(70% 55% at 50% 45%, #14532d, #020617 85%);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 0.6em;
   color: #e2e8f0;
-}
-.holo__backart::before {
-  content: '';
-  position: absolute;
-  inset: 0.45em;
-  border-radius: 0.5em;
-  border: 0.12em solid rgba(249, 115, 22, 0.7);
-  box-shadow: inset 0 0 1.2em rgba(239, 68, 68, 0.35);
 }
 .holo__backart img {
   position: absolute;
@@ -303,15 +297,10 @@
 .holo__backtitle {
   position: relative;
   font-weight: 900;
-  font-style: italic;
-  font-size: 1.5em;
-  letter-spacing: -0.03em;
-  text-transform: uppercase;
-  background: linear-gradient(90deg, #dc2626, #f97316, #f59e0b);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  padding: 0 0.15em;
+  font-size: 1.6em;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+  text-shadow: 0 0 0.4em rgba(74, 222, 128, 0.8);
 }
 .holo__backsub {
   position: relative;
@@ -319,5 +308,5 @@
   font-weight: 800;
   letter-spacing: 0.3em;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: #86efac;
 }

@@ -1,22 +1,39 @@
 import { describe, expect, it } from 'vitest';
 import { drawEdition, EDITIONS, ODDS, oddsFor, result } from './edition';
-import { randomRole, ROLES, roleById } from './roles';
+import { randomRole, ROLES, roleById, TRACKS } from './roles';
 import { cardFromParams, cardToParams } from './params';
 
 describe('roles', () => {
-  it('has the 24 roles, numbered 1-24, with unique art file names', () => {
-    expect(ROLES.map((r) => r.id)).toEqual(Array.from({ length: 24 }, (_, i) => i + 1));
-    expect(new Set(ROLES.map((r) => r.art)).size).toBe(24);
-    expect(roleById(1).art).toBe('role-01-software-engineer.png');
-    expect(roleById(2).art).toBe('role-02-web-mobile-developer.png');
-    expect(roleById(14).art).toBe('role-14-iot-robotics-engineer.png');
-    expect(roleById(19).art).toBe('role-19-technical-support-specialist.png');
+  it('has the 25 careers, numbered 1-25, five per diploma, with unique picture files', () => {
+    expect(ROLES.map((r) => r.id)).toEqual(Array.from({ length: 25 }, (_, i) => i + 1));
+    expect(new Set(ROLES.map((r) => r.art)).size).toBe(25);
+    for (const t of Object.keys(TRACKS)) expect(ROLES.filter((r) => r.track === t)).toHaveLength(5);
+    for (const r of ROLES) expect(r.skills).toHaveLength(4);
+    expect(roleById(1).art).toBe('01.png');
+    expect(roleById(25).art).toBe('25.png');
   });
 
-  it('picks every role evenly', () => {
+  it('keeps the owner overrides', () => {
+    expect(roleById(12).name).toBe('Cybersecurity Engineer');
+    expect(roleById(19).does).toBe('Streamlines software builds, testing and deployment.');
+    expect(roleById(22).skills[0]).toBe('Payments');
+  });
+
+  it('gives every diploma equal standing and can draw every career', () => {
+    const perTrack: Record<string, number> = {};
     const seen = new Set<number>();
-    for (let i = 0; i < 24; i++) seen.add(randomRole(() => (i + 0.5) / 24).id);
-    expect(seen.size).toBe(24);
+    const n = 25 * 40;
+    for (let i = 0; i < n; i++) {
+      // Even spread of the two draws: diploma first, then career.
+      const a = ((i % 5) + 0.5) / 5;
+      const b = ((Math.floor(i / 5) % 5) + 0.5) / 5;
+      let k = 0;
+      const role = randomRole(() => (k++ === 0 ? a : b));
+      perTrack[role.track] = (perTrack[role.track] ?? 0) + 1;
+      seen.add(role.id);
+    }
+    expect(seen.size).toBe(25);
+    for (const t of Object.keys(TRACKS)) expect(perTrack[t]).toBe(n / 5);
   });
 });
 

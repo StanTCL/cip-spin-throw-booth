@@ -34,7 +34,7 @@ const Art: React.FC<{ file: string; colour: string; label: string }> = ({ file, 
           .slice(0, 3)}
       </div>
     );
-  return <img src={srcs[i]} alt="" onError={() => setI(i + 1)} className="w-full h-full object-cover object-top" />;
+  return <img src={srcs[i]} alt="" onError={() => setI(i + 1)} className="w-full h-full object-cover" style={{ objectPosition: '50% 38%' }} />;
 };
 
 const Tile: React.FC<{ card: WallCard; fresh: boolean }> = ({ card, fresh }) => {

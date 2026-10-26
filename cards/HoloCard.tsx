@@ -1,11 +1,16 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import './holo.css';
 import { CardData } from './params';
-import { roleById, TRACKS } from './roles';
+import { BACK_ART, Role, roleById, Track, TRACKS } from './roles';
 import { EDITION_STYLE } from './edition';
 
 /**
  * A collectible career card with a 3D holographic effect.
+ *
+ * The front is the finished career card picture (2:3, from the card production set) inside a
+ * thin frame in the edition's colours; the strip under it names the edition and card number.
+ * The back is the shared ./level_upIT back with the player's result in the strip. Until a
+ * career's picture is approved, a placeholder in the same layout shows its text.
  *
  * - Tilts towards the pointer (mouse), under a finger (drag), or with the phone (motion
  *   sensor, after `enableGyro()`); the light layers follow the tilt.
@@ -43,6 +48,9 @@ export function artSources(file: string): string[] {
   return [`${base}${file.replace(/\.png$/, '.webp')}`, `${base}${file}`];
 }
 
+/** Card height / width (frame + 2:3 picture + strip). Keep in step with holo.css. */
+export const CARD_RATIO = 1.53;
+
 const MAX_RX = 16; // deg, up/down
 const MAX_RY = 22; // deg, left/right
 
@@ -68,32 +76,45 @@ const PlaceholderArt: React.FC<{ colour: string }> = ({ colour }) => (
   </svg>
 );
 
+/** Until the career's picture is approved: its text in the production card's layout. */
+const PlaceholderFront: React.FC<{ role: Role; track: Track }> = ({ role, track }) => {
+  const [name, ...rest] = role.ability.split(':');
+  return (
+    <div className="holo__ph">
+      <div className="holo__ph-school">SCHOOL OF INFOCOMM</div>
+      <div className="holo__ph-title">{role.name}</div>
+      <div className="holo__ph-art">
+        <PlaceholderArt colour={track.colour} />
+        <div className="holo__ph-soon">Artwork coming soon</div>
+      </div>
+      <div className="holo__ph-does">{role.does}</div>
+      <div className="holo__ph-skills">
+        {role.skills.map((k) => (
+          <span key={k}>{k}</span>
+        ))}
+      </div>
+      <div className="holo__ph-ability">
+        <b>{name}</b>
+        {rest.length > 0 && <> · {rest.join(':').trim()}</>}
+      </div>
+      <div className="holo__ph-diploma">{track.diploma}</div>
+    </div>
+  );
+};
+
 const CardBack: React.FC = () => {
   // Lighter .webp first (the card website), then .png, then the built-in design.
   const [img, setImg] = useState(0);
-  const srcs = artSources('card-back.png');
+  const srcs = artSources(BACK_ART);
   return (
     <div className="holo__backart">
       {img < srcs.length && <img key={img} src={srcs[img]} alt="" onError={() => setImg((i) => i + 1)} draggable={false} />}
       {img >= srcs.length && (
         <>
-          <svg viewBox="0 0 100 100" style={{ position: 'relative', width: '52%' }} aria-hidden="true">
-            {Array.from({ length: 12 }, (_, i) => {
-              const a0 = (i * 30 * Math.PI) / 180;
-              const a1 = ((i + 1) * 30 * Math.PI) / 180;
-              const c = ['#dc2626', '#f97316', '#f59e0b'][i % 3];
-              return <path key={i} d={`M50 50 L${50 + 46 * Math.cos(a0)} ${50 + 46 * Math.sin(a0)} A46 46 0 0 1 ${50 + 46 * Math.cos(a1)} ${50 + 46 * Math.sin(a1)} Z`} fill={c} opacity={0.85} />;
-            })}
-            <circle cx="50" cy="50" r="30" fill="#0f172a" />
-            <circle cx="50" cy="50" r="22" fill="none" stroke="#f8fafc" strokeWidth="3" />
-            <circle cx="50" cy="50" r="13" fill="none" stroke="#f97316" strokeWidth="3" />
-            <circle cx="50" cy="50" r="5" fill="#dc2626" />
-          </svg>
-          <div className="holo__backtitle">Spin &amp; Throw</div>
-          <div className="holo__backsub">Common ICT Programme</div>
+          <div className="holo__backtitle">./level_upIT</div>
+          <div className="holo__backsub">School of Infocomm</div>
         </>
       )}
-      <div className="holo__glare" />
     </div>
   );
 };
@@ -284,43 +305,17 @@ const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped 
       <div className="holo__body">
         <div className="holo__face holo__front">
           <div className="holo__frame">
-            <div className="holo__inner">
-              <div className="holo__head">
-                <div>
-                  <div className="holo__name">{role.name}</div>
-                  <div className="holo__track">{track.name}</div>
-                </div>
-                <div className="holo__badge">{ed.name}</div>
-              </div>
-              <div className="holo__art">
-                {artTry < artSrcs.length ? (
-                  <img key={artTry} src={artSrcs[artTry]} alt="" draggable={false} onError={() => setArtTry((i) => i + 1)} />
-                ) : (
-                  <PlaceholderArt colour={track.colour} />
-                )}
-                {(card.edition === 'epic' || card.edition === 'legendary') && <div className="holo__foil" />}
-              </div>
-              <div className="holo__does">{role.does}</div>
-              <div className="holo__ability">
-                <b>⚡ {role.ability.split(':')[0]}</b>
-                {role.ability.includes(':') && <>: {role.ability.split(':').slice(1).join(':').trim()}</>}
-              </div>
-              <div className="holo__stats">
-                <div className="holo__stat">
-                  <span>Accuracy</span>
-                  <b>{card.accuracy}%</b>
-                </div>
-                <div className="holo__stat">
-                  <span>Quiz</span>
-                  <b>
-                    {card.correct}/{card.questions}
-                  </b>
-                </div>
-              </div>
-              <div className="holo__foot">
-                <span>Common ICT Programme</span>
-                <span>#{String(card.serial).padStart(4, '0')}</span>
-              </div>
+            <div className="holo__pic">
+              {artTry < artSrcs.length ? (
+                <img key={artTry} src={artSrcs[artTry]} alt={`${role.name} card`} draggable={false} onError={() => setArtTry((i) => i + 1)} />
+              ) : (
+                <PlaceholderFront role={role} track={track} />
+              )}
+              {card.edition === 'epic' && <div className="holo__foil" style={{ opacity: 'calc(0.12 + var(--hyp) * 0.3)' }} />}
+            </div>
+            <div className="holo__strip">
+              <b>{ed.name}</b>
+              <span>#{String(card.serial).padStart(4, '0')}</span>
             </div>
           </div>
           {card.edition !== 'common' && <div className="holo__shine" />}
@@ -329,7 +324,18 @@ const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped 
           <div className="holo__glare" />
         </div>
         <div className="holo__face holo__back">
-          <CardBack />
+          <div className="holo__frame">
+            <div className="holo__pic">
+              <CardBack />
+            </div>
+            <div className="holo__strip">
+              <span>
+                Accuracy <b>{card.accuracy}%</b> · Quiz <b>{card.correct}/{card.questions}</b>
+              </span>
+              <span>#{String(card.serial).padStart(4, '0')}</span>
+            </div>
+          </div>
+          <div className="holo__glare" />
         </div>
       </div>
     </div>

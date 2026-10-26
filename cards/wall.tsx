@@ -23,8 +23,9 @@ import { errorText, loadStore, storeKind, today, WallCard } from './store';
  * Live from the card database; new cards appear within a second or two.
  */
 
-/** The wall's name (change here). */
+/** The wall's name (change here): the title and its tag. */
 export const WALL_TITLE = 'Future Me';
+export const WALL_TAG = '#RP';
 const WALL_SUBTITLE = 'Who will you be? Play Spin & Throw, scan your card and add a nickname to join.';
 
 const SPOT_MS = 8000; // each card's turn in the spotlight
@@ -156,7 +157,7 @@ const Gallery: React.FC<{ cards: WallCard[] }> = ({ cards }) => {
                     className="wall-slot"
                     style={{ width: cardW, marginLeft: -cardW / 2, transform: `rotateY(${(k * 360) / perRow}deg) translateZ(${radius}px)` }}
                   >
-                    {card ? <Mini card={card} width={cardW} /> : <div className="wall-empty" style={{ width: cardW, height: cardW * 1.5 }} />}
+                    {card ? <Mini key={card.word} card={card} width={cardW} /> : <div className="wall-empty" style={{ width: cardW, height: cardW * 1.5 }} />}
                     <div
                       className="wall-shade"
                       ref={(el) => {
@@ -308,7 +309,9 @@ const Wall: React.FC = () => {
   if (kind === 'none')
     return (
       <div className="h-full flex flex-col items-center justify-center gap-3 text-center px-6">
-        <h1 className="text-3xl font-black italic uppercase">{WALL_TITLE}</h1>
+        <h1 className="text-3xl font-black italic uppercase">
+          {WALL_TITLE} {WALL_TAG}
+        </h1>
         <p className="text-slate-400 max-w-lg">
           The wall needs the free card database. Fill in content/firebase.json and build the card website again (README, "Card database and wall").
         </p>
@@ -321,7 +324,9 @@ const Wall: React.FC = () => {
       <header className="wall-head">
         <div className="min-w-0">
           <p className="wall-brand">./level_upIT · School of Infocomm</p>
-          <h1 className="wall-title">{WALL_TITLE}</h1>
+          <h1 className="wall-title">
+            {WALL_TITLE} <span className="wall-tag">{WALL_TAG}</span>
+          </h1>
           <p className="wall-sub">{WALL_SUBTITLE}</p>
         </div>
         <div className="wall-stats">
@@ -382,6 +387,7 @@ const css = `
 .wall-title { font-size: clamp(40px, 5.2vw, 76px); font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -0.04em; line-height: .95; padding: 0 .12em .06em 0;
   background: linear-gradient(90deg, #f97316, #fbbf24 45%, #a3e635); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 0 24px rgba(249,115,22,.35)); }
+.wall-tag { font-style: normal; letter-spacing: -0.02em; background: linear-gradient(90deg, #a3e635, #4ade80); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .wall-sub { font-size: 15px; font-weight: 600; color: #94a3b8; }
 .wall-stats { display: flex; gap: 10px; }
 .wall-stat { min-width: 108px; padding: 8px 14px; border-radius: 16px; text-align: center; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(6px); }

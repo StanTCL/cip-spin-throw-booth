@@ -1,7 +1,7 @@
 {
-  "apiKey": "",
-  "authDomain": "",
-  "projectId": "",
-  "appId": "",
+  "apiKey": "AIzaSyD7LPjadBDzeddAPnnbkOA0LmQSGS1lMXI",
+  "authDomain": "cip-spin-throw.firebaseapp.com",
+  "projectId": "cip-spin-throw",
+  "appId": "1:655269575335:web:d54c8665975a89c3e47982",
   "boothEmail": "booth@cip-spin-throw.app"
 }

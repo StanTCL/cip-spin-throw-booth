@@ -8,17 +8,18 @@ import '../styles.css';
 import HoloCard, { artSources, CARD_RATIO } from './HoloCard';
 import { CardData } from './params';
 import { EDITION_STYLE } from './edition';
-import { roleById, TRACKS } from './roles';
+import { ROLES, roleById, TRACKS } from './roles';
+import { EDITIONS } from './edition';
 import { errorText, loadStore, storeKind, today, WallCard } from './store';
 
 /**
  * The participant wall, for a big screen at the booth (or any browser): /wall.html.
  *
- *  - Spotlight (left): one player's card, large, as the real 3D holographic card, with their
- *    nickname. A card that has just joined flies in and takes the spotlight; otherwise the
- *    spotlight moves through the latest cards so everyone gets a turn.
- *  - Gallery (right): everyone's cards on slowly turning rings in 3D, with a museum-style
- *    nickname plate under each. Cards facing away fade into the dark; the floor glows.
+ *  - Gallery: everyone's cards on slowly turning rings in 3D across the whole screen, with a
+ *    museum-style nickname plate under each. Cards facing away fade into the background.
+ *    Before anyone has joined, the rings show all the careers to discover instead.
+ *  - Spotlight: when a player joins, a panel slides in from the left with their card, large,
+ *    as the real 3D holographic card, and their nickname; then it slides away again.
  *
  * Live from the card database; new cards appear within a second or two.
  */
@@ -27,11 +28,14 @@ import { errorText, loadStore, storeKind, today, WallCard } from './store';
 export const WALL_TITLE = 'Future Me';
 export const WALL_TAG = '#RP';
 const WALL_SUBTITLE = 'Who will you be? Play Spin & Throw, scan your card and add a nickname to join.';
+const WALL_SUBTITLE_EMPTY = `Who will you be? ${ROLES.length} careers to discover. Play Spin & Throw to get yours.`;
 
-const SPOT_MS = 8000; // each card's turn in the spotlight
-const NEW_MS = 12000; // a card that just joined stays this long
+/** ?theme=light: white background (for a brightly lit hall). */
+const LIGHT = new URLSearchParams(window.location.search).get('theme') === 'light';
+
+const NEW_MS = 12000; // a card that just joined stays in the spotlight this long
 const RING_SECONDS = 110; // one full turn of the gallery
-const MAX_IN_GALLERY = 84;
+const MAX_IN_GALLERY = 160;
 
 const toCardData = (c: WallCard): CardData => ({
   roleId: c.roleId,
@@ -44,7 +48,7 @@ const toCardData = (c: WallCard): CardData => ({
 
 // ------------------------------------------------------------------ gallery tile
 
-const Mini: React.FC<{ card: WallCard; width: number }> = ({ card, width }) => {
+const Mini: React.FC<{ card: WallCard; width: number; showcase?: boolean }> = ({ card, width, showcase }) => {
   const role = roleById(card.roleId);
   const track = TRACKS[role.track];
   const ed = EDITION_STYLE[card.edition];
@@ -69,8 +73,8 @@ const Mini: React.FC<{ card: WallCard; width: number }> = ({ card, width }) => {
         </div>
       </div>
       <div className="wall-mini__plate" style={{ borderTopColor: track.colour }}>
-        <b>{card.nickname}</b>
-        <span style={{ color: track.colour }}>{role.name}</span>
+        <b>{showcase ? role.name : card.nickname}</b>
+        <span style={{ color: track.colour }}>{showcase ? track.name : role.name}</span>
       </div>
     </div>
   );
@@ -78,7 +82,7 @@ const Mini: React.FC<{ card: WallCard; width: number }> = ({ card, width }) => {
 
 // ------------------------------------------------------------------ 3D gallery rings
 
-const Gallery: React.FC<{ cards: WallCard[] }> = ({ cards }) => {
+const Gallery: React.FC<{ cards: WallCard[]; showcase?: boolean; shift?: boolean }> = ({ cards, showcase, shift }) => {
   const stage = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 1000, h: 700 });
   useLayoutEffect(() => {
@@ -96,18 +100,21 @@ const Gallery: React.FC<{ cards: WallCard[] }> = ({ cards }) => {
   const list = cards.slice(0, MAX_IN_GALLERY);
   const n = list.length;
   const plate = 40;
-  const radius = Math.max(200, size.w * 0.5);
+  const radius = Math.max(200, size.w * 0.6);
   const layout = (rows: number) => {
     const cardW = Math.max(70, Math.min(((size.h * 0.8) / rows - plate - 18) / 1.5, 200));
-    const perRow = Math.max(8, Math.floor((2 * Math.PI * radius) / (cardW * 1.16)));
-    return { rows, cardW, perRow };
+    const most = Math.max(8, Math.floor((2 * Math.PI * radius) / (cardW * 1.16)));
+    return { rows, cardW, most };
   };
   let lay = layout(1);
-  for (const r of [1, 2, 3]) {
+  for (const r of [1, 2, 3, 4]) {
     lay = layout(r);
-    if (lay.rows * lay.perRow >= n) break;
+    if (lay.rows * lay.most >= n) break;
   }
-  const { rows, cardW, perRow } = lay;
+  const { rows, cardW, most } = lay;
+  // Spread the players evenly around the rings (no repeats); only a handful of players, or
+  // the careers showcase, repeat to fill the ring.
+  const perRow = Math.max(Math.min(most, 16), Math.min(most, Math.ceil(n / rows)));
   const rowH = cardW * 1.5 + plate + 18;
   const cardAt = (i: number) => (n ? list[i % n] : undefined);
 
@@ -140,7 +147,7 @@ const Gallery: React.FC<{ cards: WallCard[] }> = ({ cards }) => {
   return (
     <div ref={stage} className="wall-stage">
       <div className="wall-floor" />
-      <div className="wall-rings" style={{ height: rows * rowH }}>
+      <div className="wall-rings" style={{ height: rows * rowH, transform: shift ? 'translateX(17%) scale(.86)' : 'none' }}>
         {Array.from({ length: rows }, (_, r) => (
           <div key={r} className="wall-ringslot" style={{ height: rowH }}>
             <div
@@ -157,7 +164,7 @@ const Gallery: React.FC<{ cards: WallCard[] }> = ({ cards }) => {
                     className="wall-slot"
                     style={{ width: cardW, marginLeft: -cardW / 2, transform: `rotateY(${(k * 360) / perRow}deg) translateZ(${radius}px)` }}
                   >
-                    {card ? <Mini key={card.word} card={card} width={cardW} /> : <div className="wall-empty" style={{ width: cardW, height: cardW * 1.5 }} />}
+                    {card ? <Mini key={card.word} card={card} width={cardW} showcase={showcase} /> : <div className="wall-empty" style={{ width: cardW, height: cardW * 1.5 }} />}
                     <div
                       className="wall-shade"
                       ref={(el) => {
@@ -283,25 +290,39 @@ const Wall: React.FC = () => {
     };
   }, [kind]);
 
-  // Move the spotlight through the latest cards.
+  // The spotlight panel slides away once a new player's turn is over.
   useEffect(() => {
-    if (!cards?.length) return;
-    const id = window.setInterval(() => {
-      setSpot((s) => {
-        if (s && Date.now() < s.until) return s;
-        const pool = cards.slice(0, 20);
-        const at = s ? pool.findIndex((c) => c.word === s.word) : -1;
-        const next = pool[(at + 1) % pool.length];
-        return { word: next.word, isNew: false, until: Date.now() + SPOT_MS };
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [cards]);
+    if (!spot) return;
+    const id = window.setTimeout(() => setSpot(null), Math.max(0, spot.until - Date.now()));
+    return () => window.clearTimeout(id);
+  }, [spot]);
 
-  const spotCard = useMemo(() => {
-    if (!cards?.length) return null;
-    return cards.find((c) => c.word === spot?.word) ?? cards[0];
-  }, [cards, spot]);
+  // Keep showing the last card while the panel slides out.
+  const lastSpot = useRef<WallCard | null>(null);
+  const live = spot ? cards?.find((c) => c.word === spot.word) ?? null : null;
+  if (live) lastSpot.current = live;
+  const featuring = !!live;
+
+  // Before anyone joins: the careers to discover, in every edition.
+  const showcase = useMemo<WallCard[]>(
+    () =>
+      ROLES.map((r, i) => ({
+        word: `career-${r.id}`,
+        data: '',
+        roleId: r.id,
+        edition: EDITIONS[i % EDITIONS.length],
+        accuracy: 0,
+        correct: 0,
+        questions: 0,
+        serial: 0,
+        day: '',
+        createdAt: null,
+        hidden: false,
+        nickname: r.name,
+        showOnWall: true,
+      })),
+    [],
+  );
 
   const narrow = vp.w < 820;
   const spotH = narrow ? Math.min(vp.h * 0.5, 420) : Math.min(vp.h * 0.6, (vp.w * 0.3) * CARD_RATIO);
@@ -319,7 +340,7 @@ const Wall: React.FC = () => {
     );
 
   return (
-    <div className="wall-root">
+    <div className={`wall-root ${LIGHT ? 'wall-root--light' : ''}`}>
       <div className="wall-sky" />
       <header className="wall-head">
         <div className="min-w-0">
@@ -327,7 +348,7 @@ const Wall: React.FC = () => {
           <h1 className="wall-title">
             {WALL_TITLE} <span className="wall-tag">{WALL_TAG}</span>
           </h1>
-          <p className="wall-sub">{WALL_SUBTITLE}</p>
+          <p className="wall-sub">{cards?.length ? WALL_SUBTITLE : WALL_SUBTITLE_EMPTY}</p>
         </div>
         <div className="wall-stats">
           {(
@@ -346,15 +367,17 @@ const Wall: React.FC = () => {
       </header>
 
       <main className={`wall-main ${narrow ? 'wall-main--narrow' : ''}`}>
-        <Spotlight card={spotCard} isNew={!!spot?.isNew && spot.word === spotCard?.word && Date.now() < spot.until} height={spotH} />
-        {cards && cards.length > 0 ? (
-          <Gallery cards={cards} />
-        ) : (
+        {cards === null ? (
           <div className="wall-stage wall-stage--empty">
             <div className="wall-floor" />
-            <p>{cards === null ? (error ? `Can't reach the wall: ${error}` : 'Loading…') : 'The gallery fills up as players join.'}</p>
+            <p>{error ? `Can't reach the wall: ${error}` : 'Loading…'}</p>
           </div>
+        ) : (
+          <Gallery cards={cards.length ? cards : showcase} showcase={!cards.length} shift={featuring && !narrow} />
         )}
+        <div className={`wall-spotpanel ${featuring ? 'is-in' : ''}`} aria-hidden={!featuring}>
+          {lastSpot.current && <Spotlight card={lastSpot.current} isNew height={spotH} />}
+        </div>
       </main>
 
       <footer className="wall-legend">
@@ -384,8 +407,13 @@ const css = `
 .wall-stat b { display: block; font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; }
 .wall-stat span { font-size: 10px; font-weight: 900; letter-spacing: .2em; text-transform: uppercase; color: #94a3b8; }
 
-.wall-main { position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 34fr) minmax(0, 66fr); align-items: center; }
-.wall-main--narrow { grid-template-columns: 1fr; grid-template-rows: auto minmax(320px, 1fr); overflow-y: auto; }
+.wall-main { position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; display: flex; }
+.wall-main > .wall-stage { flex: 1 1 auto; }
+.wall-spotpanel { position: absolute; left: 0; top: 0; bottom: 0; width: 36%; z-index: 3; pointer-events: none;
+  transform: translateX(-105%); opacity: 0; transition: transform .9s cubic-bezier(.2,.8,.2,1), opacity .6s ease;
+  background: linear-gradient(90deg, var(--wall-bg, #020617) 0%, var(--wall-bg, #020617) 70%, transparent 100%); }
+.wall-spotpanel.is-in { transform: none; opacity: 1; }
+.wall-rings { transition: transform 1s cubic-bezier(.2,.8,.2,1); }
 
 /* Spotlight */
 .wall-spot { position: relative; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 8px 12px; perspective: 1200px; }
@@ -407,20 +435,20 @@ const css = `
 .wall-ghost { display: flex; align-items: center; justify-content: center; border-radius: 16px; border: 2px dashed rgba(255,255,255,.25); background: rgba(255,255,255,.03); color: #64748b; font-weight: 900; letter-spacing: .2em; text-transform: uppercase; font-size: 13px; }
 
 /* Gallery */
-.wall-stage { position: relative; height: 100%; min-height: 0; display: flex; align-items: center; justify-content: center; perspective: 1500px; perspective-origin: 50% 30%; overflow: hidden; }
+.wall-stage { position: relative; height: 100%; min-height: 0; display: flex; align-items: center; justify-content: center; perspective: 2600px; perspective-origin: 50% 30%; overflow: hidden; }
 .wall-stage--empty { color: #475569; font-weight: 700; }
 .wall-stage--empty p { position: relative; }
 .wall-floor { position: absolute; left: 5%; right: 5%; bottom: 2%; height: 30%; pointer-events: none;
   background: radial-gradient(50% 50% at 50% 50%, rgba(249,115,22,.14), rgba(220,38,38,.06) 55%, transparent 75%);
   transform: perspective(600px) rotateX(70deg); filter: blur(4px); }
-.wall-rings { position: relative; width: 100%; display: flex; flex-direction: column; transform-style: preserve-3d; }
+.wall-rings { position: relative; width: 100%; transform-origin: 50% 50%; display: flex; flex-direction: column; transform-style: preserve-3d; }
 .wall-ringslot { position: relative; transform-style: preserve-3d; }
 .wall-ring { position: absolute; left: 50%; top: 0; width: 0; height: 100%; transform-style: preserve-3d; will-change: transform; }
 .wall-slot { position: absolute; top: 0; transform-style: preserve-3d; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.wall-shade { position: absolute; inset: -2px; background: #020617; pointer-events: none; border-radius: 12px; }
+.wall-shade { position: absolute; inset: -2px; background: var(--wall-bg, #020617); pointer-events: none; border-radius: 12px; }
 .wall-empty { border-radius: 10px; border: 1px dashed rgba(255,255,255,.08); }
 .wall-fog { position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(90deg, #020617 0%, transparent 16%, transparent 84%, #020617 100%); }
+  background: linear-gradient(90deg, var(--wall-bg, #020617) 0%, transparent 16%, transparent 84%, var(--wall-bg, #020617) 100%); }
 
 .wall-mini { display: flex; flex-direction: column; align-items: stretch; }
 .wall-mini__card { padding: 3px; border-radius: 9px; box-shadow: 0 10px 22px rgba(0,0,0,.6); }
@@ -438,10 +466,29 @@ const css = `
 .wall-legend span { display: inline-flex; align-items: center; gap: 8px; }
 .wall-legend i { width: 10px; height: 10px; border-radius: 50%; }
 .wall-error { position: absolute; bottom: 10px; right: 20px; font-size: 12px; font-weight: 700; color: #fbbf24; }
+.wall-root--light { --wall-bg: #f8fafc; color: #0f172a; }
+.wall-root--light .wall-sky { background: #f8fafc; }
+.wall-root--light .wall-sky::after { opacity: .10; background-image: radial-gradient(circle, #64748b 1px, transparent 1px); }
+.wall-root--light .wall-brand, .wall-root--light .wall-sub, .wall-root--light .wall-stat span { color: #64748b; }
+.wall-root--light .wall-title { background: linear-gradient(90deg, #dc2626, #ea580c, #f97316); -webkit-background-clip: text; background-clip: text; }
+.wall-root--light .wall-stat { background: #fff; border-color: #e2e8f0; box-shadow: 0 4px 14px rgba(15,23,42,.06); }
+.wall-root--light .wall-spot__role { color: #334155; }
+.wall-root--light .wall-spot__dip { color: #94a3b8; }
+.wall-root--light .wall-spot__beam { opacity: .35; }
+.wall-root--light .wall-spot__card { filter: drop-shadow(0 30px 34px rgba(15,23,42,.35)); }
+.wall-root--light .wall-mini__card { box-shadow: 0 12px 20px rgba(15,23,42,.28); }
+.wall-root--light .wall-mini__plate { background: #fff; box-shadow: 0 2px 8px rgba(15,23,42,.10); }
+.wall-root--light .wall-mini__plate b { color: #0f172a; }
+.wall-root--light .wall-floor { background: radial-gradient(50% 50% at 50% 50%, rgba(15,23,42,.16), rgba(15,23,42,.05) 55%, transparent 75%); }
+.wall-root--light .wall-legend { color: #334155; }
+.wall-root--light .wall-ghost { border-color: #cbd5e1; background: #fff; color: #94a3b8; }
 @media (max-width: 820px) {
   .wall-root { overflow-y: auto; }
   .wall-main { flex: none; display: block; }
   .wall-main--narrow .wall-stage { height: 440px; }
+  .wall-main { flex-direction: column; }
+  .wall-spotpanel { position: static; width: auto; transform: none; background: none; display: none; }
+  .wall-spotpanel.is-in { display: block; order: -1; }
   .wall-spot { height: auto; padding: 16px 12px 8px; }
   .wall-head { padding: 16px 16px 0; }
   .wall-stats { width: 100%; }

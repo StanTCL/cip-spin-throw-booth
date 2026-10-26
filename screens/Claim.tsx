@@ -1,0 +1,128 @@
+import React, { useEffect, useMemo } from 'react';
+import { ArrowRight, Camera, Hand, PencilLine } from 'lucide-react';
+import HoloCard from '../cards/HoloCard';
+import QrCode from '../cards/QrCode';
+import { CardData } from '../cards/params';
+import { encodeCard, formatCode } from '../cards/code';
+import { cardLink, RECENT_MINUTES } from '../cards/booth';
+import { EDITION_STYLE } from '../cards/edition';
+import { roleById } from '../cards/roles';
+
+/**
+ * Take your card home: a big QR code to the card website, and the card's code in large
+ * letters for anyone without a phone to write down and type in later. Stays up for the
+ * staff-chosen time (default 90 s) or until [ENTER]; the card also stays scannable from the
+ * start screen for a while afterwards.
+ */
+
+interface Props {
+  card: CardData;
+  siteUrl: string;
+  seconds: number; // 0 = until [ENTER]
+  onDone: () => void;
+}
+
+const Claim: React.FC<Props> = ({ card, siteUrl, seconds, onDone }) => {
+  const code = useMemo(() => encodeCard(card), [card]);
+  const link = cardLink(code, siteUrl);
+  const site = siteUrl.replace(/^https?:\/\//, '');
+  const role = roleById(card.roleId);
+  const ed = EDITION_STYLE[card.edition];
+  const qr = Math.round(Math.min(window.innerHeight * 0.5, 380));
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && !e.repeat) {
+        e.preventDefault();
+        onDone();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    const id = seconds ? window.setTimeout(onDone, seconds * 1000) : undefined;
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (id) window.clearTimeout(id);
+    };
+  }, [seconds, onDone]);
+
+  const Step = ({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) => (
+    <li className="flex items-start gap-3">
+      <span className="flex-shrink-0 w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center text-red-400">{icon}</span>
+      <span className="pt-1.5 text-lg font-bold text-slate-200 leading-snug">{children}</span>
+    </li>
+  );
+
+  return (
+    <div className="relative w-screen h-screen overflow-hidden bg-slate-950 text-white flex items-center justify-center">
+      <div
+        className="absolute inset-0 opacity-[0.04] pointer-events-none"
+        style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '30px 30px' }}
+      />
+      <div className="relative flex flex-col lg:flex-row items-center gap-10 lg:gap-14 px-8 max-w-6xl">
+        {/* QR and code */}
+        <div className="flex flex-col items-center gap-4">
+          <div className="p-3 rounded-3xl" style={{ background: `linear-gradient(135deg, ${ed.colour}, ${ed.colour2})` }}>
+            <QrCode text={link} size={qr} />
+          </div>
+          <div className="text-center">
+            <p className="text-[11px] font-black uppercase tracking-[0.3em] text-slate-500">Your card code</p>
+            <p className="text-4xl xl:text-5xl font-black tracking-[0.08em] tabular-nums whitespace-nowrap">{formatCode(code)}</p>
+          </div>
+        </div>
+
+        {/* Words */}
+        <div className="flex flex-col gap-5 max-w-md min-w-0">
+          <div>
+            <p className="text-slate-400 font-bold tracking-[0.3em] uppercase text-xs">Your {ed.name} card</p>
+            <h1 className="text-5xl font-black italic uppercase tracking-tighter leading-[0.95] pr-[0.15em] text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 pb-1">
+              Take it home!
+            </h1>
+          </div>
+          <ol className="flex flex-col gap-3">
+            <Step icon={<Camera className="w-5 h-5" />}>Open your phone camera and point it at the code.</Step>
+            <Step icon={<Hand className="w-5 h-5" />}>Tap the link. Your {role.name} card appears: tilt it and tap it to turn it over.</Step>
+            <Step icon={<PencilLine className="w-5 h-5" />}>
+              No phone? Write down <b className="text-white">{formatCode(code)}</b>
+              {site ? (
+                <>
+                  {' '}and type it in at <b className="text-white">{site}</b> later.
+                </>
+              ) : (
+                ' and ask us for the card website.'
+              )}
+            </Step>
+          </ol>
+          <div className="flex items-center gap-4">
+            <button
+              onClick={onDone}
+              className="flex items-center gap-3 px-6 py-3 bg-red-600 hover:bg-red-500 rounded-2xl text-base font-black uppercase italic tracking-tighter shadow-lg shadow-red-600/30 transition-all active:scale-95"
+            >
+              Done <ArrowRight className="w-5 h-5" />
+              <span className="opacity-50 text-xs font-bold not-italic">[ENTER]</span>
+            </button>
+            <p className="text-xs font-semibold text-slate-500 leading-snug">
+              Missed it? Your card stays on the start screen for {RECENT_MINUTES} minutes.
+            </p>
+          </div>
+          {seconds > 0 && (
+            <div className="w-full h-1.5 rounded-full overflow-hidden bg-white/10">
+              <div className="h-full rounded-full origin-left bg-white/50" style={{ animation: `cip-countdown ${seconds}s linear forwards` }} />
+            </div>
+          )}
+        </div>
+
+        {/* The card, small */}
+        <div className="hidden xl:block">
+          <HoloCard card={card} width={210} idle tapToFlip />
+        </div>
+      </div>
+      {!siteUrl && (
+        <p className="absolute bottom-4 right-6 text-[11px] font-bold text-amber-400/80">
+          Testing link: the card website isn't set yet (staff menu → Card website)
+        </p>
+      )}
+    </div>
+  );
+};
+
+export default Claim;

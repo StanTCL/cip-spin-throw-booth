@@ -37,6 +37,12 @@ interface Props {
   style?: React.CSSProperties;
 }
 
+/** Where a card image may be: the smaller .webp first, then the original .png. */
+export function artSources(file: string): string[] {
+  const base = `${import.meta.env.BASE_URL}cards/`;
+  return [`${base}${file.replace(/\.png$/, '.webp')}`, `${base}${file}`];
+}
+
 const MAX_RX = 16; // deg, up/down
 const MAX_RY = 22; // deg, left/right
 
@@ -63,11 +69,13 @@ const PlaceholderArt: React.FC<{ colour: string }> = ({ colour }) => (
 );
 
 const CardBack: React.FC = () => {
-  const [img, setImg] = useState(true);
+  // Lighter .webp first (the card website), then .png, then the built-in design.
+  const [img, setImg] = useState(0);
+  const srcs = artSources('card-back.png');
   return (
     <div className="holo__backart">
-      {img && <img src="/cards/card-back.png" alt="" onError={() => setImg(false)} draggable={false} />}
-      {!img && (
+      {img < srcs.length && <img key={img} src={srcs[img]} alt="" onError={() => setImg((i) => i + 1)} draggable={false} />}
+      {img >= srcs.length && (
         <>
           <svg viewBox="0 0 100 100" style={{ position: 'relative', width: '52%' }} aria-hidden="true">
             {Array.from({ length: 12 }, (_, i) => {
@@ -94,7 +102,8 @@ const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped 
   const role = roleById(card.roleId);
   const track = TRACKS[role.track];
   const ed = EDITION_STYLE[card.edition];
-  const [artOk, setArtOk] = useState(true);
+  const [artTry, setArtTry] = useState(0);
+  const artSrcs = artSources(role.art);
   const rootRef = useRef<HTMLDivElement>(null);
 
   // Motion state (refs: updated every frame without re-rendering).
@@ -284,8 +293,8 @@ const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped 
                 <div className="holo__badge">{ed.name}</div>
               </div>
               <div className="holo__art">
-                {artOk ? (
-                  <img src={`/cards/${role.art}`} alt="" draggable={false} onError={() => setArtOk(false)} />
+                {artTry < artSrcs.length ? (
+                  <img key={artTry} src={artSrcs[artTry]} alt="" draggable={false} onError={() => setArtTry((i) => i + 1)} />
                 ) : (
                   <PlaceholderArt colour={track.colour} />
                 )}

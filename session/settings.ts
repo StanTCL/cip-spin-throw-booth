@@ -25,6 +25,10 @@ export interface BoothSettings {
   buttons: Partial<Record<ButtonAction, Binding>>;
   /** Dart sound effects in Part 2 (the wheel keeps its own sounds). */
   sounds: boolean;
+  /** How long the QR claim screen stays up (seconds); 0 = until [ENTER]. */
+  claimSeconds: number;
+  /** The card website the QR codes point to, e.g. https://cip-spin-throw.pages.dev ('' = not set up yet). */
+  cardSiteUrl: string;
 }
 
 export const BUTTON_ACTIONS: ButtonAction[] = ['ok', 'a', 'b', 'c', 'd'];
@@ -34,7 +38,23 @@ export const ACTION_KEYS: Record<ButtonAction, string> = { ok: 'Enter', a: 'a', 
 export const CHOICES = {
   questionsPerPlayer: [1, 2, 3, 4, 5],
   playZone: [1, 0.8, 0.65, 0.5],
+  claimSeconds: [45, 60, 90, 120, 0],
 };
+
+/** "cip-spin-throw.pages.dev/" → "https://cip-spin-throw.pages.dev"; '' if it isn't a web address. */
+export function tidySiteUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  let s = raw.trim();
+  if (!s) return '';
+  if (!/^https?:\/\//i.test(s)) s = `https://${s}`;
+  try {
+    const u = new URL(s);
+    if (!u.hostname.includes('.')) return '';
+    return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}`;
+  } catch {
+    return '';
+  }
+}
 
 export const DEFAULT_SETTINGS: BoothSettings = {
   mode: 'challenge',
@@ -49,6 +69,9 @@ export const DEFAULT_SETTINGS: BoothSettings = {
     d: { kind: 'pad', button: 4 },
   },
   sounds: true,
+  // Kids may need a while to find a phone and scan; staff can shorten it on busy days.
+  claimSeconds: 90,
+  cardSiteUrl: '',
 };
 
 function pick<T>(value: unknown, allowed: readonly T[], fallback: T): T {
@@ -79,6 +102,8 @@ export function normalizeSettings(raw: unknown): BoothSettings {
     playZone: pick(r.playZone, CHOICES.playZone, d.playZone),
     buttons,
     sounds: typeof r.sounds === 'boolean' ? r.sounds : d.sounds,
+    claimSeconds: pick(r.claimSeconds, CHOICES.claimSeconds, d.claimSeconds),
+    cardSiteUrl: r.cardSiteUrl === undefined ? d.cardSiteUrl : tidySiteUrl(r.cardSiteUrl),
   };
 }
 

@@ -32,3 +32,20 @@ describe('dart sounds setting', () => {
     expect(normalizeSettings({ sounds: 'no' }).sounds).toBe(true);
   });
 });
+
+describe('claim settings', () => {
+  it('claim time defaults to 90 s and only takes the offered choices', async () => {
+    const { normalizeSettings } = await import('./settings');
+    expect(normalizeSettings({}).claimSeconds).toBe(90);
+    expect(normalizeSettings({ claimSeconds: 0 }).claimSeconds).toBe(0);
+    expect(normalizeSettings({ claimSeconds: 7 }).claimSeconds).toBe(90);
+  });
+
+  it('tidies the card website address', async () => {
+    const { tidySiteUrl } = await import('./settings');
+    expect(tidySiteUrl(' cip-spin-throw.pages.dev/ ')).toBe('https://cip-spin-throw.pages.dev');
+    expect(tidySiteUrl('https://example.org/cards/')).toBe('https://example.org/cards');
+    expect(tidySiteUrl('not a site')).toBe('');
+    expect(tidySiteUrl('')).toBe('');
+  });
+});

@@ -1,0 +1,43 @@
+// Builds the card website into card-site/, ready to drag into Cloudflare Pages.
+// Usage: npm run build:site   (or double-click build-card-site.bat)
+import { build } from 'vite';
+import { existsSync, mkdirSync, readdirSync, renameSync, copyFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+const OUT = 'card-site';
+await build({ configFile: 'vite.site.config.ts', logLevel: 'warn' });
+renameSync(join(OUT, 'card.html'), join(OUT, 'index.html'));
+
+// Card art: the smaller .webp when there is one, else the .png.
+const src = join('public', 'cards');
+let art = 0;
+if (existsSync(src)) {
+  mkdirSync(join(OUT, 'cards'), { recursive: true });
+  const files = readdirSync(src);
+  for (const f of files) {
+    const isWebp = f.endsWith('.webp');
+    const isPng = f.endsWith('.png');
+    if (!isWebp && !isPng) continue;
+    if (isPng && files.includes(f.replace(/\.png$/, '.webp'))) continue;
+    copyFileSync(join(src, f), join(OUT, 'cards', f));
+    art++;
+  }
+}
+
+let count = 0;
+let bytes = 0;
+const walk = (d) => {
+  for (const f of readdirSync(d)) {
+    const p = join(d, f);
+    const s = statSync(p);
+    if (s.isDirectory()) walk(p);
+    else {
+      count++;
+      bytes += s.size;
+    }
+  }
+};
+walk(OUT);
+console.log(`\nCard website built in ${OUT}\\  (${count} files, ${(bytes / 1024 / 1024).toFixed(1)} MB, ${art} card images)`);
+if (art < 25) console.log(`Note: ${25 - art} card image(s) missing from public\\cards; those cards show the placeholder figure.`);
+console.log('Next: drag the card-site folder into Cloudflare Pages (README, "Card website").');

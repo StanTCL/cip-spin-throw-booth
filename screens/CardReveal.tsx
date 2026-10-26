@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { ArrowRight } from 'lucide-react';
 import HoloCard, { HoloCardHandle } from '../cards/HoloCard';
@@ -6,6 +6,10 @@ import { CardData } from '../cards/params';
 import { drawEdition, EDITION_STYLE, result } from '../cards/edition';
 import { randomRole, roleById, TRACKS } from '../cards/roles';
 import { sfx } from '../throw/sfx';
+import { nextSerial, rememberCard } from '../cards/booth';
+
+// Cards already numbered and recorded (React may run effects twice in development).
+const recorded = new WeakSet<object>();
 
 /**
  * The career card reveal (plan: Rewards). The card arrives face-down with a glow in its
@@ -19,7 +23,6 @@ interface Props {
   accuracy: number;
   correct: number;
   questions: number;
-  serial: number;
   onDrawn: (card: CardData) => void;
   onContinue: () => void;
 }
@@ -38,24 +41,27 @@ function useCardWidth(): number {
   return w;
 }
 
-const CardReveal: React.FC<Props> = ({ card, accuracy, correct, questions, serial, onDrawn, onContinue }) => {
+const CardReveal: React.FC<Props> = ({ card, accuracy, correct, questions, onDrawn, onContinue }) => {
   // Draw the card once (role at random, edition from the result) and keep it in the session.
-  const drawn = useMemo<CardData>(
-    () =>
-      card ?? {
-        roleId: randomRole().id,
-        edition: drawEdition(result(accuracy, correct, questions)),
-        serial,
-        accuracy,
-        correct,
-        questions,
-      },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+  const [fresh] = useState<CardData>(() =>
+    card ?? {
+      roleId: randomRole().id,
+      edition: drawEdition(result(accuracy, correct, questions)),
+      serial: 0,
+      accuracy,
+      correct,
+      questions,
+    },
   );
+  const drawn = card ?? fresh;
   useEffect(() => {
-    if (!card) onDrawn(drawn);
-  }, [card, drawn, onDrawn]);
+    // Number the card and keep it in the session and the booth's recent list (once).
+    if (card || recorded.has(fresh)) return;
+    recorded.add(fresh);
+    const numbered = { ...fresh, serial: nextSerial() };
+    onDrawn(numbered);
+    rememberCard(numbered);
+  }, [card, fresh, onDrawn]);
 
   const ed = EDITION_STYLE[drawn.edition];
   const role = roleById(drawn.roleId);

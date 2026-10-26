@@ -58,3 +58,59 @@ describe('card links (phone page)', () => {
     expect(c.accuracy).toBe(0);
   });
 });
+
+import { decodeCard, encodeCard, formatCode, normaliseCode } from './code';
+import { EDITIONS as ALL_EDITIONS } from './edition';
+
+describe('card codes', () => {
+  const sample = { roleId: 7, edition: 'epic' as const, serial: 42, accuracy: 81, correct: 2, questions: 3 };
+
+  it('round-trips every role, edition and score range', () => {
+    for (let roleId = 1; roleId <= 24; roleId++)
+      for (const edition of ALL_EDITIONS)
+        for (const [accuracy, correct, questions, serial] of [[0, 0, 1, 0], [100, 5, 5, 131071], [57, 2, 3, 1234]]) {
+          const c = { roleId, edition, accuracy, correct, questions, serial };
+          const code = encodeCard(c);
+          expect(code).toMatch(/^[0-9A-HJKMNP-TV-Z]{9}$/);
+          expect(decodeCard(code)).toEqual(c);
+        }
+  });
+
+  it('accepts typed variations: lower case, dashes, spaces, look-alike letters', () => {
+    const code = encodeCard(sample);
+    expect(decodeCard(formatCode(code).toLowerCase())).toEqual(sample);
+    expect(decodeCard(` ${code.slice(0, 4)} ${code.slice(4)} `)).toEqual(sample);
+    expect(normaliseCode('o1l-iu')).toBe('0111V');
+  });
+
+  it('rejects a single mistyped character or two swapped characters', () => {
+    const code = encodeCard(sample);
+    const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+    let caught = 0;
+    let tried = 0;
+    for (let i = 0; i < 9; i++)
+      for (const ch of alphabet) {
+        if (ch === code[i]) continue;
+        tried++;
+        if (decodeCard(code.slice(0, i) + ch + code.slice(i + 1)) === null) caught++;
+      }
+    expect(caught / tried).toBeGreaterThan(0.95);
+    for (let i = 0; i < 8; i++) {
+      if (code[i] === code[i + 1]) continue;
+      const swapped = code.slice(0, i) + code[i + 1] + code[i] + code.slice(i + 2);
+      expect(decodeCard(swapped)).toBeNull();
+    }
+  });
+
+  it('neighbouring cards get very different codes', () => {
+    const a = encodeCard({ ...sample, serial: 100 });
+    const b = encodeCard({ ...sample, serial: 101 });
+    let same = 0;
+    for (let i = 0; i < 9; i++) if (a[i] === b[i]) same++;
+    expect(same).toBeLessThan(6);
+  });
+
+  it('formats for reading aloud', () => {
+    expect(formatCode('k7q29xmap')).toBe('K7Q-29X-MAP');
+  });
+});

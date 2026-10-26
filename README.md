@@ -29,7 +29,24 @@ After the darts, each player gets a collectible card: one of 24 IT roles (picked
 
 **Card art:** put the 25 images from ChatGPT (see `cip-card-art-prompts.md`) in `public/cards/`, named exactly as in that file (`role-01-software-engineer.png` … `role-24-pre-sales-consultant.png`, `card-back.png`). Until a file is there, the card shows a placeholder figure in the track's colour, and the built-in back design.
 
-**Phone page:** `card.html` is the page the QR code will open (Phase 7 hosts it online). For now the claim screen has an "Open the phone card page (testing)" link. "Tilt with your phone" needs the secure (https) link that hosting provides; dragging and tapping work anywhere.
+**Taking the card home (QR code):** after the reveal, the claim screen shows a big QR code and the card's 9-character code (e.g. `K7Q-29X-MAP`). The phone opens the card website with the card on it: tilt it, turn it over, **Save picture** (puts it in the phone's photos), and the code to keep. Kids without a phone write the code down and type it in on the card website later, from any phone or computer. The code *is* the card (role, edition, accuracy, quiz score and card number, with a check letter that catches typos), so no database is needed, nothing personal is collected, and the booth needs no internet for this. The card website remembers every card opened on that phone under "Cards on this phone".
+
+- **Time to scan:** the claim screen stays up for 90 seconds by default (staff menu → **Claim screen time**: 45 s, 60 s, 90 s, 2 min, or until Enter). Afterwards, the last 3 cards stay scannable on the start screen for 15 minutes ("Missed your card? Scan it here").
+- **Card numbers** (#0001, #0002, …) keep counting on this laptop across days.
+
+### Card website (free, one-time setup)
+
+The QR codes need the card website to be online. It is a plain website with no database, hosted free on Cloudflare Pages (no credit card; Cloudflare doesn't limit downloads for a site like this. Firebase's free hosting allows only 360 MB a day, about 700 card views).
+
+1. **Build it:** double-click **`build-card-site.bat`**. It makes a `card-site` folder (about 1 MB plus the card pictures) and opens it.
+2. **Sign up** at dash.cloudflare.com (free plan).
+3. Go to **Workers & Pages** → **Create application** → **Get started** next to "Drag and drop your files". Name the project, e.g. `cip-spin-throw` (this becomes `cip-spin-throw.pages.dev`), then drag the **`card-site`** folder in and choose **Deploy site**.
+4. **Tell the booth:** open the staff menu (`` ` ``) → **Card website**, type `cip-spin-throw.pages.dev` and press Enter. The line below turns green.
+5. **Test:** play a round (or use Practice), scan the QR code with your phone, and check the card opens. Type the code in on another phone too.
+
+**After adding or changing card pictures:** run `build-card-site.bat` again, then in Cloudflare open the project → **Create a new deployment** → drag the new `card-site` folder in. Cards already given out keep working (the code stays the same); they just show the new picture.
+
+Until the website is set, the QR codes point to this laptop (testing only, phones can't open them) and the claim screen says so in small print.
 
 ## Throw practice (Part 2, Phases 2 and 3)
 
@@ -68,6 +85,8 @@ Press **`` ` ``** (top-left of the keyboard, under Esc) to open or close it. The
 | Mode | Challenge (start → wheel → darts → throw) · Freeplay (your wheel on its own, as before) | Challenge |
 | Wheel questions per player (= most darts) | 1–5 | 3 |
 | Dart sounds (Part 2) | On · Off | On |
+| Claim screen time | 45 s · 60 s · 90 s · 2 min · Until Enter | 90 s |
+| Card website | The address of the card website | not set |
 | Play zone (camera, Part 2) | Off · 80% · 65% · 50% of the picture tracked | 50% |
 
 **Buttons:** Enter and the A–D keys always work, exactly as your wheel already uses them. For a button panel, press **Learn all** and press each button when asked (OK, then A, B, C, D). Panels that act as a keyboard and panels that act as a game controller both work. Held-down buttons and switch bounce (two presses within 150 ms) count once. "Last press" shows what the game just received, which helps when wiring.
@@ -110,6 +129,7 @@ To throw away what Chrome has saved and start again from these files, use **Relo
 
 | Address | What it does |
 | --- | --- |
+| `/card.html` | The card website on this laptop (type a code, or add `?c=CODE`) |
 | `?stage=throw&darts=5` | Opens the throw screen with a turn of 5 darts (1–5) |
 | `?stage=throw` | Opens a screen directly (`attract`, `spin`, `dartsEarned`, `tutorial`, `throw`, `reveal`, `claim`). Used once, then removed from the address |
 | `?reset=1` | Forgets the bank and layout saved in Chrome and reloads from `content/` |

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useSession } from '../session/SessionContext';
 import { STAGES } from '../session/session';
-import { BoothSettings, BUTTON_ACTIONS, ButtonAction, CHOICES, DEFAULT_SETTINGS } from '../session/settings';
+import { BoothSettings, BUTTON_ACTIONS, ButtonAction, CHOICES, DEFAULT_SETTINGS, tidySiteUrl } from '../session/settings';
 import { describeBinding, InputSeen, learnNext, onInput } from '../input/buttons';
 import { STORAGE_KEY } from '../constants';
 import { handDataFileName, handRecorder, parseHandData, recorderInfo } from '../throw/recording';
@@ -66,6 +66,8 @@ const StaffMenu: React.FC = () => {
     () => handRecorder.summary,
   );
   const [fileError, setFileError] = useState<string | null>(null);
+  const [siteDraft, setSiteDraft] = useState(s.cardSiteUrl);
+  useEffect(() => setSiteDraft(s.cardSiteUrl), [s.cardSiteUrl]);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -235,6 +237,37 @@ const StaffMenu: React.FC = () => {
           Last press:{' '}
           {lastInput ? `${describeBinding(lastInput.binding)} → ${lastInput.action ? ACTION_LABEL[lastInput.action] : 'not assigned'}` : 'none yet'}
         </p>
+      </Section>
+
+      <Section title="Cards and QR codes">
+        <Seg
+          label="Claim screen time"
+          hint="how long the QR code stays up"
+          value={s.claimSeconds}
+          options={CHOICES.claimSeconds.map((v) => ({ value: v, label: v === 0 ? 'Until Enter' : v >= 120 ? `${v / 60} min` : `${v}s` }))}
+          onChange={(v) => set({ claimSeconds: v })}
+        />
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">Card website</span>
+          <input
+            id="card-site-url"
+            value={siteDraft}
+            placeholder="e.g. cip-spin-throw.pages.dev"
+            onChange={(e) => setSiteDraft(e.target.value)}
+            onBlur={() => set({ cardSiteUrl: tidySiteUrl(siteDraft) })}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.stopPropagation();
+                set({ cardSiteUrl: tidySiteUrl(siteDraft) });
+                (e.target as HTMLInputElement).blur();
+              }
+            }}
+            className="bg-slate-950 border border-white/10 rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-200"
+          />
+          <span className={`text-[11px] ${s.cardSiteUrl ? 'text-emerald-400' : 'text-amber-300'}`}>
+            {s.cardSiteUrl ? `QR codes open ${s.cardSiteUrl}` : 'Not set: QR codes only work on this laptop (testing). See README, "Card website".'}
+          </span>
+        </label>
       </Section>
 
       <Section title="Pinch and Throw testing">

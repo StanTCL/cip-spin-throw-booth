@@ -25,3 +25,4 @@ dist-ssr
 
 # Generated from node_modules by scripts/copy-mediapipe.mjs
 public/mediapipe/
+card-site/

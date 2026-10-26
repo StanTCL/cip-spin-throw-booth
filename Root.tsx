@@ -3,7 +3,9 @@ import App from './App';
 import StagePlaceholder from './screens/StagePlaceholder';
 import DartsEarned from './screens/DartsEarned';
 import CardReveal from './screens/CardReveal';
-import { CardData, cardToParams } from './cards/params';
+import Claim from './screens/Claim';
+import RecentCards from './screens/RecentCards';
+import { CardData } from './cards/params';
 import StaffMenu from './screens/StaffMenu';
 import ThrowTest from './throw/ThrowTest';
 import { getHandTracker } from './throw/handTracker';
@@ -57,6 +59,7 @@ const Root: React.FC = () => {
       break;
     case 'attract':
       screen = (
+        <>
         <StagePlaceholder
           eyebrow="Common ICT Programme"
           title="Spin & Throw"
@@ -65,6 +68,8 @@ const Root: React.FC = () => {
           builtIn="Phase 9"
           onContinue={start}
         />
+        <RecentCards siteUrl={config.cardSiteUrl} />
+        </>
       );
       break;
     case 'dartsEarned':
@@ -94,36 +99,16 @@ const Root: React.FC = () => {
           accuracy={session.dartScore}
           correct={session.correct}
           questions={session.questionIds.length || config.questionsPerPlayer}
-          serial={state.playersServed + 1}
           onDrawn={cardDrawn}
           onContinue={next}
         />
       );
       break;
     case 'claim':
-      screen = (
-        <StagePlaceholder
-          eyebrow="Take it with you"
-          title="Scan to claim"
-          body={
-            <>
-              A QR code for this player's card appears here.
-              {session.card && (
-                <a
-                  href={`/card.html?${cardToParams(session.card)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block mt-4 text-base text-sky-400 underline underline-offset-4"
-                >
-                  Open the phone card page (testing)
-                </a>
-              )}
-            </>
-          }
-          hint="Next player"
-          builtIn="Phase 7"
-          onContinue={next}
-        />
+      screen = session.card ? (
+        <Claim card={session.card} siteUrl={config.cardSiteUrl} seconds={config.claimSeconds} onDone={next} />
+      ) : (
+        <StagePlaceholder eyebrow="Take it with you" title="Scan to claim" body="No card yet: play a round first." hint="Next player" builtIn="testing" onContinue={next} />
       );
       break;
   }

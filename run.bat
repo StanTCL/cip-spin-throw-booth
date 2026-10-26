@@ -12,8 +12,8 @@ if %errorlevel% neq 0 (
   exit /b
 )
 
-rem Re-install when the dependency list changes (Phase 0 added packages; 1.3.0 adds three.js for the 3D darts).
-set "DEPS_STAMP=node_modules\.cip-deps-1.3.0"
+rem Re-install when the dependency list changes (Phase 0 added packages; 1.3.0 three.js; 1.4.0 QR codes and card pictures).
+set "DEPS_STAMP=node_modules\.cip-deps-1.4.0"
 if exist "%DEPS_STAMP%" (
   echo Dependencies up to date.
 ) else (

@@ -372,22 +372,12 @@ const Wall: React.FC = () => {
 
 const css = `
 .wall-root { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; color: #fff; }
-.wall-sky { position: absolute; inset: 0; pointer-events: none;
-  background:
-    radial-gradient(60% 50% at 70% 62%, rgba(56, 189, 248, 0.10), transparent 70%),
-    radial-gradient(40% 45% at 22% 55%, rgba(249, 115, 22, 0.10), transparent 70%),
-    radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,.5), transparent 2px),
-    radial-gradient(1px 1px at 35% 8%, rgba(255,255,255,.35), transparent 2px),
-    radial-gradient(1px 1px at 58% 22%, rgba(255,255,255,.4), transparent 2px),
-    radial-gradient(1px 1px at 82% 12%, rgba(255,255,255,.35), transparent 2px),
-    radial-gradient(1px 1px at 92% 34%, rgba(255,255,255,.3), transparent 2px),
-    linear-gradient(180deg, #020617 0%, #050b1f 55%, #020617 100%); }
+.wall-sky { position: absolute; inset: 0; pointer-events: none; background: #020617; }
+.wall-sky::after { content: ''; position: absolute; inset: 0; opacity: .04; background-image: radial-gradient(circle, white 1px, transparent 1px); background-size: 30px 30px; }
 .wall-head { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 32px; padding: 22px 32px 0; }
-.wall-brand { font-size: 12px; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; color: #86efac; }
-.wall-title { font-size: clamp(40px, 5.2vw, 76px); font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -0.04em; line-height: .95; padding: 0 .12em .06em 0;
-  background: linear-gradient(90deg, #f97316, #fbbf24 45%, #a3e635); -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 0 24px rgba(249,115,22,.35)); }
-.wall-tag { font-style: normal; letter-spacing: -0.02em; background: linear-gradient(90deg, #a3e635, #4ade80); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.wall-brand { font-size: 12px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: #94a3b8; }
+.wall-title { font-size: clamp(40px, 5.2vw, 76px); font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -0.05em; line-height: .95; padding: 0 .15em .06em 0;
+  background: linear-gradient(90deg, #dc2626, #f97316, #f59e0b); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .wall-sub { font-size: 15px; font-weight: 600; color: #94a3b8; }
 .wall-stats { display: flex; gap: 10px; }
 .wall-stat { min-width: 108px; padding: 8px 14px; border-radius: 16px; text-align: center; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(6px); }
@@ -410,7 +400,7 @@ const css = `
 @keyframes burst { 0% { opacity: 0; transform: scale(.3); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.4); } }
 .wall-spot__name { position: relative; text-align: center; animation: name-in .8s .35s ease-out both; }
 @keyframes name-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-.wall-spot__new { display: inline-block; margin-bottom: 6px; padding: 3px 12px; border-radius: 99px; font-size: 12px; font-weight: 900; letter-spacing: .2em; text-transform: uppercase; color: #052e16; background: #a3e635; box-shadow: 0 0 20px rgba(163,230,53,.6); }
+.wall-spot__new { display: inline-block; margin-bottom: 6px; padding: 3px 12px; border-radius: 99px; font-size: 12px; font-weight: 900; letter-spacing: .2em; text-transform: uppercase; color: #fff; background: #dc2626; box-shadow: 0 0 20px rgba(220,38,38,.55); }
 .wall-spot__nick { font-size: clamp(26px, 2.6vw, 40px); font-weight: 900; line-height: 1.05; }
 .wall-spot__role { font-size: 17px; font-weight: 600; color: #cbd5e1; }
 .wall-spot__dip { margin-top: 2px; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #64748b; }
@@ -421,7 +411,7 @@ const css = `
 .wall-stage--empty { color: #475569; font-weight: 700; }
 .wall-stage--empty p { position: relative; }
 .wall-floor { position: absolute; left: 5%; right: 5%; bottom: 2%; height: 30%; pointer-events: none;
-  background: radial-gradient(50% 50% at 50% 50%, rgba(56,189,248,.20), rgba(99,102,241,.08) 55%, transparent 75%);
+  background: radial-gradient(50% 50% at 50% 50%, rgba(249,115,22,.14), rgba(220,38,38,.06) 55%, transparent 75%);
   transform: perspective(600px) rotateX(70deg); filter: blur(4px); }
 .wall-rings { position: relative; width: 100%; display: flex; flex-direction: column; transform-style: preserve-3d; }
 .wall-ringslot { position: relative; transform-style: preserve-3d; }

@@ -1,8 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { toBlob } from 'html-to-image';
+import { Compass, Gem, Star, Target, Trophy } from 'lucide-react';
 import { artSources } from './HoloCard';
 import { decodeCard } from './code';
-import { EDITION_STYLE, EDITIONS } from './edition';
+import { Edition, EDITION_STYLE, EDITIONS } from './edition';
+import { CAREER_INFO } from './pathwayContent';
 import { formatSerial } from './params';
 import { ROLES, roleById, TRACKS, TrackId } from './roles';
 
@@ -66,31 +68,131 @@ const Mini: React.FC<{ entry: MyCard; href?: string }> = ({ entry, href }) => {
   );
 };
 
-const Progress: React.FC<{ list: MyCard[] }> = ({ list }) => {
-  const have = new Set(list.map(({ c }) => decodeCard(c)!.roleId));
+/** Each diploma: its abbreviation, five dots (careers collected) and a count, all lined up.
+ *  Tap a row to see its careers: the ones you have, and what the others do. */
+const DiplomaMap: React.FC<{ list: MyCard[] }> = ({ list }) => {
+  const best = new Map<number, Edition>();
+  for (const { c } of list) {
+    const d = decodeCard(c)!;
+    const had = best.get(d.roleId);
+    if (!had || EDITIONS.indexOf(d.edition) > EDITIONS.indexOf(had)) best.set(d.roleId, d.edition);
+  }
+  const [open, setOpen] = useState<TrackId | null>(null);
   return (
-    <div className="w-full flex flex-col gap-1.5">
+    <div className="w-full flex flex-col gap-1">
       {(Object.keys(TRACKS) as TrackId[]).map((t) => {
+        const tr = TRACKS[t];
         const careers = ROLES.filter((r) => r.track === t);
-        const n = careers.filter((r) => have.has(r.id)).length;
+        const n = careers.filter((r) => best.has(r.id)).length;
+        const isOpen = open === t;
         return (
-          <div key={t} className="flex items-center gap-2">
-            <span className="flex gap-1 flex-shrink-0">
-              {careers.map((r) => (
-                <i
-                  key={r.id}
-                  className="block w-3 h-3 rounded-full"
-                  style={have.has(r.id) ? { background: TRACKS[t].colour, boxShadow: `0 0 8px ${TRACKS[t].colour}` } : { background: 'rgba(255,255,255,0.1)' }}
-                  title={r.name}
-                />
-              ))}
-            </span>
-            <span className="min-w-0 text-[11px] font-semibold text-slate-400 leading-tight">
-              {TRACKS[t].name} <b className="text-slate-200">{n}/{careers.length}</b>
-            </span>
+          <div key={t} className="rounded-xl" style={isOpen ? { background: 'rgba(255,255,255,0.04)' } : undefined}>
+            <button
+              onClick={() => setOpen(isOpen ? null : t)}
+              className="w-full grid items-center gap-3 px-2 py-1.5 text-left"
+              style={{ gridTemplateColumns: '3.6rem auto 1fr auto' }}
+              aria-expanded={isOpen}
+            >
+              <b className="text-[13px] font-black tracking-wide" style={{ color: tr.colour, filter: 'brightness(1.25)' }}>
+                {tr.abbr}
+              </b>
+              <span className="flex gap-1.5">
+                {careers.map((r) => (
+                  <i
+                    key={r.id}
+                    className="block w-3.5 h-3.5 rounded-full"
+                    style={best.has(r.id) ? { background: tr.colour, boxShadow: `0 0 8px ${tr.colour}` } : { background: 'rgba(255,255,255,0.12)' }}
+                  />
+                ))}
+              </span>
+              <span />
+              <span className="text-[13px] font-black tabular-nums text-slate-200">
+                {n}/{careers.length}
+                {n === careers.length && <span className="ml-1 text-amber-300">★</span>}
+              </span>
+            </button>
+            {isOpen && (
+              <div className="px-2 pb-2 flex flex-col gap-1.5">
+                <p className="text-[11px] font-bold text-slate-400">{tr.diploma}</p>
+                {careers.map((r) => {
+                  const ed = best.get(r.id);
+                  return (
+                    <div key={r.id} className="flex items-start gap-2">
+                      <span
+                        className="mt-0.5 flex-shrink-0 w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black"
+                        style={ed ? { background: tr.colour, color: '#0f172a' } : { border: '1px dashed rgba(255,255,255,0.3)', color: '#64748b' }}
+                      >
+                        {ed ? '✓' : '?'}
+                      </span>
+                      <span className="min-w-0 text-[12px] leading-snug">
+                        <b className={ed ? 'text-white' : 'text-slate-400'}>{r.name}</b>
+                        {ed ? (
+                          <span className="ml-1.5 text-[10px] font-black uppercase tracking-wider" style={{ color: EDITION_STYLE[ed].colour }}>
+                            {EDITION_STYLE[ed].name}
+                          </span>
+                        ) : (
+                          <span className="block text-slate-500">{CAREER_INFO[r.id]?.day}</span>
+                        )}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         );
       })}
+      <p className="px-2 pt-1 text-[10px] leading-relaxed text-slate-500">
+        {(Object.keys(TRACKS) as TrackId[]).map((t, i) => (
+          <React.Fragment key={t}>
+            {i > 0 && ' · '}
+            <b className="text-slate-400">{TRACKS[t].abbr}</b> {TRACKS[t].name}
+          </React.Fragment>
+        ))}
+      </p>
+    </div>
+  );
+};
+
+/** Small goals that point at the real message: try every path, like CIP's first year. */
+function milestones(list: MyCard[]) {
+  const cards = list.map(({ c }) => decodeCard(c)!);
+  const roles = new Set(cards.map((d) => d.roleId));
+  const tracks = new Set(cards.map((d) => roleById(d.roleId).track));
+  const fullSet = (Object.keys(TRACKS) as TrackId[]).some((t) => ROLES.filter((r) => r.track === t).every((r) => roles.has(r.id)));
+  const rank = Math.max(0, ...cards.map((d) => EDITIONS.indexOf(d.edition)));
+  return [
+    { icon: Target, name: 'First card', how: 'Play Spin & Throw', got: cards.length >= 1 },
+    { icon: Compass, name: 'Path explorer', how: 'A career from all 5 diplomas, just like CIP Year 1', got: tracks.size === Object.keys(TRACKS).length },
+    { icon: Star, name: 'Full set', how: 'All 5 careers of one diploma', got: fullSet },
+    { icon: Gem, name: 'Epic find', how: 'An Epic or Legendary card', got: rank >= EDITIONS.indexOf('epic') },
+    { icon: Trophy, name: 'Collector', how: '10 different careers', got: roles.size >= 10 },
+  ];
+}
+
+const Milestones: React.FC<{ list: MyCard[] }> = ({ list }) => {
+  const ms = milestones(list);
+  const got = ms.filter((m) => m.got).length;
+  return (
+    <div className="w-full flex flex-col gap-2">
+      <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">
+        Milestones <span className="text-slate-500">{got}/{ms.length}</span>
+      </p>
+      <div className="grid grid-cols-1 gap-1.5">
+        {ms.map((m) => (
+          <div
+            key={m.name}
+            className={`flex items-center gap-3 rounded-xl px-3 py-2 border ${m.got ? 'border-amber-400/40 bg-amber-400/10' : 'border-white/5 bg-white/[0.03]'}`}
+          >
+            <m.icon className={`w-5 h-5 flex-shrink-0 ${m.got ? 'text-amber-300' : 'text-slate-600'}`} />
+            <span className="min-w-0 leading-tight">
+              <b className={`block text-[13px] ${m.got ? 'text-white' : 'text-slate-400'}`}>{m.name}</b>
+              <span className="block text-[11px] text-slate-500">{m.how}</span>
+            </span>
+            {m.got && <span className="ml-auto text-amber-300 text-sm font-black">✓</span>}
+          </div>
+        ))}
+      </div>
     </div>
   );
 };
@@ -121,7 +223,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
     try {
       const blob = await toBlob(sheet.current, { pixelRatio: 2, backgroundColor: '#020617' });
       if (!blob) throw new Error('no image');
-      const file = new File([blob], `my-IT-career-cards-${list.length}.png`, { type: 'image/png' });
+      const file = new File([blob], `my-RP-SOI-collection-${list.length}.png`, { type: 'image/png' });
       if ((await share(file, '', 'My IT career cards')) === 'none') {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -157,26 +259,24 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
     <div className="w-full flex flex-col gap-4">
       {/* What gets saved as a picture */}
       <div ref={sheet} className="w-full flex flex-col gap-4 rounded-3xl bg-slate-950 p-3">
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold tracking-[0.3em] uppercase text-slate-400">My collection</p>
-            <p className="text-2xl font-black italic uppercase tracking-tight leading-none pr-[0.15em] pb-0.5 text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500">
-              {list.length} {list.length === 1 ? 'card' : 'cards'}
-            </p>
-          </div>
-          <p className="text-right text-xs font-semibold text-slate-400 leading-tight">
-            <b className="text-white text-lg">{careers}</b>/{ROLES.length} careers
-            <br />
-            best: <b style={{ color: EDITION_STYLE[EDITIONS[best]].colour }}>{EDITION_STYLE[EDITIONS[best]].name}</b>
+        <div className="text-center">
+          <p className="text-[11px] font-bold tracking-[0.3em] uppercase text-slate-400">CIP Spin &amp; Throw</p>
+          <h1 className="text-[1.65rem] font-black italic uppercase tracking-tight leading-none pr-[0.15em] pb-1 text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500">
+            My RP SOI Collection
+          </h1>
+          <p className="mt-1 text-xs font-semibold text-slate-400">
+            <b className="text-white">{list.length}</b> {list.length === 1 ? 'card' : 'cards'} · <b className="text-white">{careers}</b> of {ROLES.length} careers · best{' '}
+            <b style={{ color: EDITION_STYLE[EDITIONS[best]].colour }}>{EDITION_STYLE[EDITIONS[best]].name}</b>
           </p>
         </div>
-        <Progress list={list} />
+        <DiplomaMap list={list} />
         <div className="grid grid-cols-3 gap-3">
           {list.map((e) => (
             <Mini key={e.c} entry={e} href={cardUrl(e.c, e.w)} />
           ))}
         </div>
-        <p className="text-[10px] font-bold tracking-[0.25em] uppercase text-slate-600 text-center">./level_upIT · School of Infocomm</p>
+        <Milestones list={list} />
+        <p className="text-[10px] font-bold tracking-[0.25em] uppercase text-slate-600 text-center">./level_upIT · School of Infocomm · Republic Polytechnic</p>
       </div>
 
       <div className="flex gap-2">

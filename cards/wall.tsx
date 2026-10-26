@@ -12,6 +12,7 @@ import { ROLES, roleById, TRACKS } from './roles';
 import { EDITIONS } from './edition';
 import { errorText, loadStore, storeKind, today, WallCard } from './store';
 import { CIP } from './pathwayContent';
+import { displayWordCode } from './words';
 import { TrackId } from './roles';
 
 /**
@@ -223,6 +224,7 @@ const Spotlight: React.FC<{ card: WallCard | null; isNew: boolean; height: numbe
           future <b style={{ color: track.colour }}>{role.name}</b>
         </p>
         <p className="wall-spot__dip">{track.diploma}</p>
+        <p className="wall-spot__code">{displayWordCode(card.word)}</p>
       </div>
     </div>
   );
@@ -619,6 +621,7 @@ const css = `
 .wall-spot__new { display: inline-block; margin-bottom: 6px; padding: 3px 12px; border-radius: 99px; font-size: 12px; font-weight: 900; letter-spacing: .2em; text-transform: uppercase; color: #fff; background: #dc2626; box-shadow: 0 0 20px rgba(220,38,38,.55); }
 .wall-spot__nick { font-size: clamp(26px, 2.6vw, 40px); font-weight: 900; line-height: 1.05; }
 .wall-spot__role { font-size: 17px; font-weight: 600; color: #cbd5e1; }
+.wall-spot__code { margin-top: 4px; font-size: 10px; font-weight: 700; letter-spacing: .12em; color: #475569; }
 .wall-spot__dip { margin-top: 2px; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #64748b; }
 .wall-ghost { display: flex; align-items: center; justify-content: center; border-radius: 16px; border: 2px dashed rgba(255,255,255,.25); background: rgba(255,255,255,.03); color: #64748b; font-weight: 900; letter-spacing: .2em; text-transform: uppercase; font-size: 13px; }
 

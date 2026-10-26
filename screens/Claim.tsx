@@ -79,7 +79,7 @@ const Claim: React.FC<Props> = ({ card, siteUrl, seconds, onDone }) => {
         <div className="flex flex-col gap-5 max-w-md min-w-0">
           <div>
             <p className="text-slate-400 font-bold tracking-[0.3em] uppercase text-xs">Your {ed.name} card</p>
-            <h1 className="text-5xl font-black italic uppercase tracking-tighter leading-[0.95] pr-[0.15em] text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 pb-1">
+            <h1 className="text-5xl font-black italic uppercase tracking-tighter leading-[0.95] pr-[0.15em] whitespace-nowrap text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 pb-1">
               Take it home!
             </h1>
           </div>

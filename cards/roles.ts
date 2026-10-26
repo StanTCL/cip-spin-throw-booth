@@ -18,6 +18,8 @@ export interface Track {
   id: TrackId;
   /** Short name (wall legend, labels). */
   name: string;
+  /** The diploma's abbreviation (collection page). */
+  abbr: string;
   /** Full diploma name. */
   diploma: string;
   /** Colour for this diploma on the wall, placeholders and glows. */
@@ -25,11 +27,11 @@ export interface Track {
 }
 
 export const TRACKS: Record<TrackId, Track> = {
-  it: { id: 'it', name: 'Information Technology', diploma: 'Diploma in Information Technology', colour: '#3b82f6' },
-  ai: { id: 'ai', name: 'Applied AI & Analytics', diploma: 'Diploma in Applied AI & Analytics', colour: '#a855f7' },
-  cyber: { id: 'cyber', name: 'Cybersecurity & Digital Forensics', diploma: 'Diploma in Cybersecurity & Digital Forensics', colour: '#ef4444' },
-  cloud: { id: 'cloud', name: 'Enterprise Cloud Computing & Management', diploma: 'Diploma in Enterprise Cloud Computing & Management', colour: '#14b8a6' },
-  fintech: { id: 'fintech', name: 'Financial Technology', diploma: 'Diploma in Financial Technology', colour: '#f59e0b' },
+  it: { id: 'it', abbr: 'DTECH', name: 'Information Technology', diploma: 'Diploma in Information Technology', colour: '#3b82f6' },
+  ai: { id: 'ai', abbr: 'DAAA', name: 'Applied AI & Analytics', diploma: 'Diploma in Applied AI & Analytics', colour: '#a855f7' },
+  cyber: { id: 'cyber', abbr: 'DCDF', name: 'Cybersecurity & Digital Forensics', diploma: 'Diploma in Cybersecurity & Digital Forensics', colour: '#ef4444' },
+  cloud: { id: 'cloud', abbr: 'DECM', name: 'Enterprise Cloud Computing & Management', diploma: 'Diploma in Enterprise Cloud Computing & Management', colour: '#14b8a6' },
+  fintech: { id: 'fintech', abbr: 'DFT', name: 'Financial Technology', diploma: 'Diploma in Financial Technology', colour: '#f59e0b' },
 };
 
 export interface Role {

@@ -134,7 +134,7 @@ const DatabaseSection: React.FC<{ siteUrl: string }> = ({ siteUrl }) => {
             Undo
           </button>
         </div>
-        <span className="text-[11px] text-slate-500">For a rude nickname: the code shows under each card on the wall.</span>
+        <span className="text-[11px] text-slate-500">For a rude nickname: the card's code shows in small print under the player's name in the wall's spotlight, on the booth's claim screen and on the player's phone.</span>
         {hideMsg && <span className="text-[12px] font-semibold text-slate-300">{hideMsg}</span>}
       </div>
 

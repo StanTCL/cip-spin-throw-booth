@@ -237,7 +237,7 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
   useEffect(() => {
     keepCard(code, word ?? undefined);
     setCollected(myCards().length);
-    document.title = `${role.name} · ${ed.name} card`;
+    document.title = `${role.name} · ${ed.name} card · My RP SOI Collection`;
   }, [code, word, role.name, ed.name]);
 
   const savePicture = async () => {
@@ -335,7 +335,7 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
       </p>
       <PathwayPanel role={role} />
       <a href="?" className="text-sm font-bold text-sky-400 underline underline-offset-4">
-        My collection ({collected} {collected === 1 ? 'card' : 'cards'})
+        My RP SOI Collection ({collected})
       </a>
     </div>
   );
@@ -386,7 +386,7 @@ const Home: React.FC<{ badCode: boolean }> = ({ badCode }) => {
 
   return (
     <div className="flex flex-col items-center gap-6 w-full max-w-md">
-      <Header title="My IT career cards" />
+      {saved.length === 0 && <Header title="My RP SOI Collection" />}
       {IMPORTED > 0 && (
         <p className="w-full rounded-xl bg-emerald-500/15 text-emerald-200 text-sm font-semibold px-4 py-3 text-center">
           Collection loaded: {IMPORTED} {IMPORTED === 1 ? 'card' : 'cards'} added to this phone.

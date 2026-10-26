@@ -6,13 +6,13 @@ interface StagePlaceholderProps {
   title: string;
   body?: React.ReactNode;
   hint: string;
-  /** Which build phase replaces this placeholder with the real screen. */
-  builtIn: string;
+  /** Which build phase replaces this placeholder (for developers; not shown to players). */
+  builtIn?: string;
   onContinue: () => void;
 }
 
 /** A stand-in screen for a stage that a later phase builds. Enter (the OK button) continues. */
-const StagePlaceholder: React.FC<StagePlaceholderProps> = ({ eyebrow, title, body, hint, builtIn, onContinue }) => {
+const StagePlaceholder: React.FC<StagePlaceholderProps> = ({ eyebrow, title, body, hint, onContinue }) => {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Enter' && !e.repeat) {
@@ -47,9 +47,6 @@ const StagePlaceholder: React.FC<StagePlaceholderProps> = ({ eyebrow, title, bod
           {hint} <ArrowRight className="w-6 h-6" />
           <span className="opacity-50 text-xs font-bold not-italic">[ENTER]</span>
         </button>
-      </div>
-      <div className="absolute bottom-6 right-6 px-4 py-2 rounded-full border border-white/10 bg-white/5 text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500">
-        Placeholder · built in {builtIn}
       </div>
     </div>
   );

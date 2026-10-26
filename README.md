@@ -35,7 +35,11 @@ After the darts, each player gets a collectible ./level_upIT career card: one of
 - **Time to scan:** the claim screen stays up for 90 seconds by default (staff menu → **Claim screen time**: 45 s, 60 s, 90 s, 2 min, or until Enter). Afterwards, the last 3 cards stay scannable on the start screen for 15 minutes ("Missed your card? Scan it here").
 - **Card numbers** (#0001, #0002, …) keep counting on this laptop across days. With the database, the count also picks up from the highest number saved online, so clearing Chrome never repeats a number.
 
-**My collection (on the phone):** every card a player opens on their phone is kept there. The card website's home page shows the collection: how many cards, how many of the 25 careers (by diploma, five dots each), the best edition, and every card (tap to open). **Save as a picture** saves the whole collection as one image; **Save my collection link** gives one link that brings all the cards back on any phone, even after the browser is cleared.
+**My RP SOI Collection (on the phone):** every card a player opens on their phone is kept there. The card website's home page shows:
+- the number of cards, careers collected (of 25) and best edition;
+- one line per diploma (DTECH, DAAA, DCDF, DECM, DFT) with five dots and a count; tap a line to see its five careers: the ones collected, and what the others do;
+- every card (tap to open), and five milestones (First card, Path explorer: a career from all 5 diplomas, Full set, Epic find, Collector: 10 careers).
+**Save as a picture** saves the whole collection as one image; **Save my collection link** gives one link that brings all the cards back on any phone, even after the browser is cleared.
 
 **Player names and the big screen** (needs the card database): after "Press to start", each player gets a fun player name automatically (e.g. "Neon Falcon"). [ENTER] plays with it, [A] gives another, [D] lets them type their own nickname (checked for rude words). When their card is revealed, it goes straight to the big screen with that name; no typing or phone needed. Cards made before this, or without a name, can still join from the phone.
 

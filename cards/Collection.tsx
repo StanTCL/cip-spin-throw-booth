@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { toBlob } from 'html-to-image';
 import { Compass, Gem, Star, Target, Trophy } from 'lucide-react';
-import { artSources } from './HoloCard';
+import { thumbSources } from './HoloCard';
 import { decodeCard } from './code';
 import { Edition, EDITION_STYLE, EDITIONS } from './edition';
 import { CAREER_INFO } from './pathwayContent';
@@ -41,7 +41,7 @@ const Mini: React.FC<{ entry: MyCard; href?: string }> = ({ entry, href }) => {
   const track = TRACKS[role.track];
   const ed = EDITION_STYLE[card.edition];
   const [i, setI] = useState(0);
-  const srcs = artSources(role.art);
+  const srcs = thumbSources(role.art);
   const body = (
     <>
       <div className="rounded-lg p-[3px]" style={{ background: `linear-gradient(150deg, ${ed.colour}, ${ed.colour2})` }}>
@@ -259,7 +259,7 @@ const Album: React.FC<{ list: MyCard[]; cardUrl?: (c: string, w?: string) => str
 const AlbumArt: React.FC<{ role: number }> = ({ role }) => {
   const r = roleById(role);
   const [i, setI] = useState(0);
-  const srcs = artSources(r.art);
+  const srcs = thumbSources(r.art);
   return (
     <div className="relative aspect-[2/3] rounded-[4px] overflow-hidden" style={{ background: `radial-gradient(circle at 50% 35%, ${TRACKS[r.track].colour}aa, #020617 75%)` }}>
       {i < srcs.length ? (

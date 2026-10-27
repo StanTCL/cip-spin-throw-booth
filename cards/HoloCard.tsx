@@ -56,6 +56,15 @@ export function artSources(file: string): string[] {
 /** Card height / width (frame + 2:3 picture + strip). Keep in step with holo.css. */
 export const CARD_RATIO = 1.53;
 
+/**
+ * Small pictures for lists (the phone collection): NN-thumb.webp, 240 × 360, about a tenth
+ * of the full picture's size. Falls back to the full picture if there's no thumbnail.
+ */
+export function thumbSources(file: string): string[] {
+  const base = `${import.meta.env.BASE_URL}cards/`;
+  return [`${base}${file.replace(/\.png$/, '-thumb.webp')}`, ...artSources(file)];
+}
+
 const MAX_RX = 16; // deg, up/down
 const MAX_RY = 22; // deg, left/right
 

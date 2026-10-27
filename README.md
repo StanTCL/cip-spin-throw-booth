@@ -36,7 +36,7 @@ After the darts, each player gets a collectible ./level_upIT career card: one of
 - **Card numbers** (#0001, #0002, …) keep counting on this laptop across days. With the database, the count also picks up from the highest number saved online, so clearing Chrome never repeats a number.
 
 **My RP SOI Collection (on the phone):** every card a player opens on their phone is kept there. The card website's home page shows:
-- three tabs under the title: **Cards** (every card, tap to open, and "Add another card"), **Diplomas** and **Milestones**; the number of cards, careers collected (of 25) and best edition sit above them;
+- three tabs under the title: **Cards** (**The set**: all 25 careers on one screen, one row per diploma, with "?" for careers not collected yet; or **All my cards**; plus "Add another card"), **Diplomas** and **Milestones**; the number of cards, careers collected (of 25) and best edition sit above them;
 - one line per diploma (DTECH, DAAA, DCDF, DECM, DFT) with five dots and a count; tap a line to see its five careers: the ones collected, and what the others do;
 - every card (tap to open), and five milestones (First card, Path explorer: a career from all 5 diplomas, Full set, Epic find, Collector: 10 careers).
 **Save as a picture** saves the whole collection as one image; **Save my link** gives one link that brings all the cards back on any phone, even after the browser is cleared.

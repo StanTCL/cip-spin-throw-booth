@@ -54,8 +54,8 @@ const Mini: React.FC<{ entry: MyCard; href?: string }> = ({ entry, href }) => {
         </div>
       </div>
       <span className="block mt-1 text-[11px] font-bold leading-tight truncate">{role.name}</span>
-      <span className="block text-[10px] font-black uppercase tracking-wider" style={{ color: ed.colour }}>
-        {ed.name} <span className="text-slate-500 font-semibold normal-case tracking-normal">{formatSerial(card.serial)}</span>
+      <span className="flex items-baseline justify-between gap-1 text-[10px] font-black uppercase tracking-wider whitespace-nowrap" style={{ color: ed.colour }}>
+        {ed.name} <span className="text-slate-500 font-semibold normal-case tracking-normal truncate">{formatSerial(card.serial)}</span>
       </span>
     </>
   );
@@ -197,6 +197,80 @@ const Milestones: React.FC<{ list: MyCard[] }> = ({ list }) => {
   );
 };
 
+/**
+ * The whole set at a glance: one row per diploma, its five careers side by side. Collected
+ * careers show the card (its best edition, ×2 for doubles); the rest are empty "?" slots,
+ * so all 25 fit on one phone screen, like a sticker album.
+ */
+const Album: React.FC<{ list: MyCard[]; cardUrl?: (c: string, w?: string) => string }> = ({ list, cardUrl }) => {
+  const byRole = new Map<number, { entry: MyCard; edition: Edition; n: number }>();
+  for (const e of list) {
+    const d = decodeCard(e.c)!;
+    const had = byRole.get(d.roleId);
+    if (!had) byRole.set(d.roleId, { entry: e, edition: d.edition, n: 1 });
+    else {
+      had.n++;
+      if (EDITIONS.indexOf(d.edition) > EDITIONS.indexOf(had.edition)) Object.assign(had, { entry: e, edition: d.edition });
+    }
+  }
+  return (
+    <div className="w-full flex flex-col gap-2">
+      {(Object.keys(TRACKS) as TrackId[]).map((t) => {
+        const tr = TRACKS[t];
+        const careers = ROLES.filter((r) => r.track === t);
+        return (
+          <div key={t} className="grid items-center gap-1.5" style={{ gridTemplateColumns: '2.6rem repeat(5, minmax(0, 1fr))' }}>
+            <b className="text-[10px] font-black tracking-wide leading-tight" style={{ color: tr.colour, filter: 'brightness(1.25)' }}>
+              {tr.abbr}
+            </b>
+            {careers.map((r) => {
+              const got = byRole.get(r.id);
+              if (!got)
+                return (
+                  <div key={r.id} className="aspect-[2/3] rounded-md border border-dashed border-white/15 bg-white/[0.03] flex flex-col items-center justify-center gap-0.5 p-0.5 text-center">
+                    <span className="text-sm font-black text-slate-600">?</span>
+                    <span className="text-[7px] font-bold leading-tight text-slate-600">{r.name}</span>
+                  </div>
+                );
+              const ed = EDITION_STYLE[got.edition];
+              const inner = (
+                <div className="relative rounded-md p-[2px]" style={{ background: `linear-gradient(150deg, ${ed.colour}, ${ed.colour2})` }}>
+                  <AlbumArt role={r.id} />
+                  {got.n > 1 && (
+                    <span className="absolute -top-1.5 -right-1.5 px-1 rounded-full bg-white text-slate-900 text-[9px] font-black leading-[14px]">×{got.n}</span>
+                  )}
+                </div>
+              );
+              return cardUrl ? (
+                <a key={r.id} href={cardUrl(got.entry.c, got.entry.w)} className="block active:scale-95 transition-transform" title={r.name}>
+                  {inner}
+                </a>
+              ) : (
+                <div key={r.id}>{inner}</div>
+              );
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+const AlbumArt: React.FC<{ role: number }> = ({ role }) => {
+  const r = roleById(role);
+  const [i, setI] = useState(0);
+  const srcs = artSources(r.art);
+  return (
+    <div className="relative aspect-[2/3] rounded-[4px] overflow-hidden" style={{ background: `radial-gradient(circle at 50% 35%, ${TRACKS[r.track].colour}aa, #020617 75%)` }}>
+      {i < srcs.length ? (
+        <img src={srcs[i]} alt="" draggable={false} onError={() => setI(i + 1)} className="absolute inset-0 w-full h-full object-cover" />
+      ) : (
+        <div className="absolute inset-0 flex items-center justify-center p-0.5 text-center text-[7px] font-black uppercase leading-tight">{r.name}</div>
+      )}
+    </div>
+  );
+};
+
 type Tab = 'cards' | 'diplomas' | 'milestones';
 const TAB_KEY = 'cipCollectionTab';
 
@@ -234,12 +308,15 @@ const ExportSheet = React.forwardRef<HTMLDivElement, { list: MyCard[] }>(({ list
     <div style={{ position: 'fixed', left: -10000, top: 0, width: 420 }} aria-hidden="true">
     <div ref={ref} className="flex flex-col gap-4 bg-slate-950 p-4 text-white" style={{ width: 420 }}>
       <Title list={list} />
-      <div className="grid grid-cols-3 gap-3">
-        {list.map((e) => (
-          <Mini key={e.c} entry={e} />
+      <Album list={list} />
+      <p className="text-[10px] leading-relaxed text-slate-500 text-center">
+        {(Object.keys(TRACKS) as TrackId[]).map((t, i) => (
+          <React.Fragment key={t}>
+            {i > 0 && ' · '}
+            <b className="text-slate-400">{TRACKS[t].abbr}</b> {TRACKS[t].name}
+          </React.Fragment>
         ))}
-      </div>
-      <DiplomaMap list={list} />
+      </p>
       <div className="flex flex-wrap justify-center gap-x-3 gap-y-1">
         {ms.map((m) => (
           <span key={m.name} className={`flex items-center gap-1 text-[11px] font-bold ${m.got ? 'text-amber-300' : 'text-slate-600'}`}>
@@ -259,6 +336,8 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   const [exporting, setExporting] = useState(false);
   const [linkMsg, setLinkMsg] = useState('');
   const [tab, setTabState] = useState<Tab>(readTab);
+  // The set (all 25 at a glance) once a collection grows; every single card while it's small.
+  const [view, setView] = useState<'set' | 'all'>(list.length >= 6 ? 'set' : 'all');
   const setTab = (t: Tab) => {
     setTabState(t);
     try {
@@ -291,10 +370,19 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
       await new Promise((r) => setTimeout(r, 80));
       const el = sheet.current;
       if (!el) throw new Error('no sheet');
-      await Promise.all(
-        [...el.querySelectorAll('img')].map((img) => (img.complete ? null : new Promise((r) => ((img.onload = r), (img.onerror = r))))),
-      );
-      const blob = await toBlob(el, { pixelRatio: 2, backgroundColor: '#020617' });
+      // Wait until every picture has loaded or fallen back to its placeholder (missing art tries
+      // .webp, then .png, then shows the career name).
+      for (let t = 0; t < 40; t++) {
+        const imgs = [...el.querySelectorAll('img')];
+        if (imgs.every((img) => img.complete && img.naturalWidth > 0)) break;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      const blob = await toBlob(el, {
+        pixelRatio: 2,
+        backgroundColor: '#020617',
+        // A picture that still fails must not spoil the whole sheet.
+        imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
+      });
       if (!blob) throw new Error('no image');
       const file = new File([blob], `my-RP-SOI-collection-${list.length}.png`, { type: 'image/png' });
       if ((await share(file, '', 'My RP SOI Collection')) === 'none') {
@@ -357,12 +445,32 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
       </div>
 
       {tab === 'cards' && (
-        <div className="flex flex-col gap-5" role="tabpanel">
-          <div className="grid grid-cols-3 gap-3">
-            {list.map((e) => (
-              <Mini key={e.c} entry={e} href={cardUrl(e.c, e.w)} />
+        <div className="flex flex-col gap-4" role="tabpanel">
+          <div className="flex justify-center gap-1 text-[11px] font-black uppercase tracking-wider">
+            {(
+              [
+                ['set', 'The set'],
+                ['all', 'All my cards'],
+              ] as const
+            ).map(([v, label]) => (
+              <button
+                key={v}
+                onClick={() => setView(v)}
+                className={`px-3 py-1.5 rounded-full ${view === v ? 'bg-white/15 text-white' : 'text-slate-500 active:bg-white/10'}`}
+              >
+                {label}
+              </button>
             ))}
           </div>
+          {view === 'set' ? (
+            <Album list={list} cardUrl={cardUrl} />
+          ) : (
+            <div className="grid grid-cols-3 gap-3">
+              {list.map((e) => (
+                <Mini key={e.c} entry={e} href={cardUrl(e.c, e.w)} />
+              ))}
+            </div>
+          )}
           {addCard}
         </div>
       )}

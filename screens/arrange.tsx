@@ -22,6 +22,18 @@ let layout: Layout = (() => {
   }
 })();
 let arranging = false;
+/**
+ * Layout lock: when on, nothing on the booth screens can be moved or resized (the throw screen's
+ * parts, the wheel screen's parts and the screen size), so a nudge on the day can't undo the setup.
+ */
+export const LOCK_KEY = 'cipLayoutLock_v1';
+let locked = (() => {
+  try {
+    return localStorage.getItem(LOCK_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 const subscribe = (f: () => void) => {
@@ -38,31 +50,48 @@ function save() {
 
 export const arrange = {
   set(on: boolean) {
-    arranging = on;
+    arranging = on && !locked;
     emit();
   },
   get on() {
     return arranging;
   },
+  get locked() {
+    return locked;
+  },
+  lock(on: boolean) {
+    locked = on;
+    if (on) arranging = false;
+    try {
+      if (on) localStorage.setItem(LOCK_KEY, '1');
+      else localStorage.removeItem(LOCK_KEY);
+    } catch {
+      /* ignore */
+    }
+    emit();
+  },
+  subscribe,
   place(id: string): Place {
     return layout[id] ?? { x: 0, y: 0, s: 1 };
   },
   update(id: string, p: Partial<Place>) {
+    if (locked) return;
     layout = { ...layout, [id]: { ...arrange.place(id), ...p } };
     save();
     emit();
   },
   reset(prefix?: string) {
+    if (locked) return;
     layout = prefix ? Object.fromEntries(Object.entries(layout).filter(([k]) => !k.startsWith(prefix))) : {};
     save();
     emit();
   },
 };
 
-let snapshot = { arranging, layout };
+let snapshot = { arranging, layout, locked };
 export function useArrange() {
   return useSyncExternalStore(subscribe, () => {
-    if (snapshot.arranging !== arranging || snapshot.layout !== layout) snapshot = { arranging, layout };
+    if (snapshot.arranging !== arranging || snapshot.layout !== layout || snapshot.locked !== locked) snapshot = { arranging, layout, locked };
     return snapshot;
   });
 }

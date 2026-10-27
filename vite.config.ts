@@ -13,7 +13,11 @@ export default defineConfig({
   },
   server: {
     port: 3000,
+    // Always the same address, so this browser's saved setup (wheel layout, settings) is found again.
+    strictPort: true,
     open: true,
+    // The station backup file is written while the booth runs; don't reload the page for it.
+    watch: { ignored: ['**/station-data/**'] },
   },
   test: {
     include: ['**/*.test.ts'],

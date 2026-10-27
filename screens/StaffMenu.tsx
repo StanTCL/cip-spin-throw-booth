@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import DatabaseSection from './DatabaseSection';
 import { BigScreenSection, OfflineMediaSection, WheelAdminButton } from './StaffExtras';
-import { arrange } from './arrange';
+import { arrange, useArrange } from './arrange';
+import { applyBackup, backupStatus, downloadBackup, isBackup, saveBackupFile } from '../session/stationBackup';
 import { useSession } from '../session/SessionContext';
 import { STAGES } from '../session/session';
 import { BoothSettings, BUTTON_ACTIONS, ButtonAction, CHOICES, DEFAULT_SETTINGS, tidySiteUrl } from '../session/settings';
 import { describeBinding, InputSeen, learnNext, onInput } from '../input/buttons';
-import { STORAGE_KEY } from '../constants';
 import { handDataFileName, handRecorder, parseHandData, recorderInfo } from '../throw/recording';
 import { lab, useLab } from '../throw/lab';
 
@@ -84,6 +84,17 @@ const StaffMenu: React.FC = () => {
 
   useEffect(() => (open ? onInput(setLastInput) : undefined), [open]);
 
+  // Layout lock and the station backup file.
+  const { locked } = useArrange();
+  const backup = useSyncExternalStore(backupStatus.subscribe, backupStatus.get);
+  const backupInput = useRef<HTMLInputElement>(null);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    // Closing the menu saves this laptop's setup to the backup file (if anything changed).
+    if (wasOpen.current && !open) void saveBackupFile();
+    wasOpen.current = open;
+  }, [open]);
+
   // Learning: the next button press is recorded for the first button in the queue.
   const settingsRef = useRef(s);
   settingsRef.current = s;
@@ -113,12 +124,29 @@ const StaffMenu: React.FC = () => {
 
   const reloadFromFiles = () => {
     if (!window.confirm('Replace the question bank and layout saved in this browser with the project files (content/)? Export first if you want to keep your edits.')) return;
+    // ?reset=1 clears it and stops the backup file from putting it straight back (index.tsx).
+    const u = new URL(window.location.href);
+    u.searchParams.set('reset', '1');
+    window.location.href = u.toString();
+  };
+
+  const toggleLock = async () => {
+    arrange.lock(!locked);
+    await saveBackupFile(true);
+  };
+
+  const loadBackup = async (file: File | undefined) => {
+    if (!file) return;
     try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      /* ignore */
+      const b = JSON.parse(await file.text());
+      if (!isBackup(b)) throw new Error('This is not a CIP station layout file.');
+      if (!window.confirm(`Load the setup saved ${new Date(b.savedAt).toLocaleString()}? It replaces this laptop's wheel layout, questions, settings and throw screen layout. This laptop keeps its own station number (${s.station}) and camera.`)) return;
+      applyBackup(b);
+      await saveBackupFile(true);
+      window.location.reload();
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : String(err));
     }
-    window.location.reload();
   };
 
   const saveHandData = () => {
@@ -175,37 +203,85 @@ const StaffMenu: React.FC = () => {
       </Section>
 
       <Section title="Screen size and layout">
-        <Seg
-          label="Screen size"
-          hint="all booth screens except the wheel (it has its own sizes)"
-          value={s.screenScale}
-          options={CHOICES.screenScale.map((v) => ({ value: v, label: `${Math.round(v * 100)}%` }))}
-          onChange={(v) => set({ screenScale: v })}
-        />
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => {
-              setOpen(false);
-              dispatch({ type: 'goto', stage: 'throw' });
-              arrange.set(true);
-            }}
-            className={small}
-          >
-            Arrange the throw screen
-          </button>
-          <button
-            onClick={() => {
-              setOpen(false);
-              dispatch({ type: 'goto', stage: 'spin' });
-            }}
-            className={small}
-          >
-            Arrange the wheel screen
-          </button>
+        <button
+          onClick={toggleLock}
+          className={`flex items-center gap-3 rounded-xl px-4 py-3 text-left transition-colors ${
+            locked ? 'bg-emerald-500/15 ring-1 ring-emerald-400/60 hover:bg-emerald-500/20' : 'bg-amber-400/10 ring-1 ring-amber-400/50 hover:bg-amber-400/15'
+          }`}
+        >
+          <span className="text-2xl leading-none">{locked ? '🔒' : '🔓'}</span>
+          <span className="flex-1">
+            <span className="block text-[13px] font-black">{locked ? 'Layout locked' : 'Layout unlocked'}</span>
+            <span className="block text-[11px] text-slate-400 leading-snug">
+              {locked
+                ? 'Nothing on the wheel or throw screens can be moved or resized. Tap to unlock.'
+                : 'Lay out the screens, then tap to lock them in place.'}
+            </span>
+          </span>
+          <span className={`rounded-lg px-2.5 py-1.5 text-[11px] font-black ${locked ? 'bg-white/10 text-slate-200' : 'bg-amber-400 text-slate-950'}`}>{locked ? 'Unlock' : 'Lock'}</span>
+        </button>
+        <div className={locked ? 'opacity-40 pointer-events-none select-none' : undefined} aria-disabled={locked}>
+          <div className="flex flex-col gap-4">
+            <Seg
+              label="Screen size"
+              hint="all booth screens except the wheel (it has its own sizes)"
+              value={s.screenScale}
+              options={CHOICES.screenScale.map((v) => ({ value: v, label: `${Math.round(v * 100)}%` }))}
+              onChange={(v) => set({ screenScale: v })}
+            />
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  dispatch({ type: 'goto', stage: 'throw' });
+                  arrange.set(true);
+                }}
+                className={small}
+              >
+                Arrange the throw screen
+              </button>
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  dispatch({ type: 'goto', stage: 'spin' });
+                }}
+                className={small}
+              >
+                Arrange the wheel screen
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-500 leading-snug">
+              Throw screen: drag the dashed boxes (title, dartboard, side panel) and use − / + to resize; press Done. Wheel screen: drag and resize its parts on the wheel itself, as before.
+            </p>
+          </div>
         </div>
-        <p className="text-[11px] text-slate-500 leading-snug">
-          Throw screen: drag the dashed boxes (title, dartboard, side panel) and use − / + to resize; press Done. Wheel screen: drag and resize its parts on the wheel itself, as before.
-        </p>
+        <div className="rounded-xl bg-white/5 px-3 py-2.5 flex flex-col gap-2">
+          <p className="text-[11px] leading-snug text-slate-300">
+            {backup.unavailable ? (
+              <>💾 Saved in this browser only (start the booth with run.bat to also keep a backup file).</>
+            ) : backup.lastSaved ? (
+              <>
+                💾 Remembered after a restart · backup file saved {new Date(backup.lastSaved).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                {backup.restored.length > 0 && <span className="text-emerald-300"> · restored from it at start-up</span>}
+              </>
+            ) : (
+              <>💾 Remembered after a restart · the backup file is saved when you lock or close this menu.</>
+            )}
+          </p>
+          {backup.error && <p className="text-[11px] text-red-300">{backup.error}</p>}
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => downloadBackup(s.station)} className={small}>
+              Download layout file
+            </button>
+            <button onClick={() => backupInput.current?.click()} className={small}>
+              Load layout file…
+            </button>
+            <input ref={backupInput} type="file" accept=".json,application/json" className="hidden" onChange={(e) => { void loadBackup(e.target.files?.[0]); e.target.value = ''; }} />
+          </div>
+          <p className="text-[11px] text-slate-500 leading-snug">
+            The file holds the wheel layout and questions, the throw screen layout, screen size, settings and the lock. Load it on another laptop to copy the setup (that laptop keeps its own station number and camera).
+          </p>
+        </div>
       </Section>
 
       <Section title="Game flow">

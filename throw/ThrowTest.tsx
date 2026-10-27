@@ -198,7 +198,13 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
 
   const lastUiRef = useRef(0);
 
+  const lastSeenRef = useRef(0);
   const onFrame = (f: StreamFrame) => {
+    // A hand in view counts as someone playing (the booth's idle reset), at most once a second.
+    if (f.hands.length && f.source === 'camera' && f.t - lastSeenRef.current > 1000) {
+      lastSeenRef.current = f.t;
+      window.dispatchEvent(new Event('cip-activity'));
+    }
     const p = paramsRef.current;
     const tp = throwRef.current;
     const st = engineRef.current.update(f.hands, f.t, f.aspect, f.zone);

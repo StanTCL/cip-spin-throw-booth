@@ -27,6 +27,11 @@ export interface BoothSettings {
   sounds: boolean;
   /** Background music on the booth screens (the theme song), 0 = off. Not on phones or the wall. */
   musicVolume: number;
+  /**
+   * Seconds without a button press (or a hand in view, during Pinch and Throw) before the booth
+   * asks "Still playing?" and then goes back to the start screen. 0 = never.
+   */
+  idleSeconds: number;
   /** How long the QR claim screen stays up (seconds); 0 = until [ENTER]. */
   claimSeconds: number;
   /**
@@ -46,6 +51,7 @@ export const CHOICES = {
   questionsPerPlayer: [1, 2, 3, 4, 5],
   playZone: [1, 0.8, 0.65, 0.5],
   claimSeconds: [45, 60, 90, 120, 0],
+  idleSeconds: [30, 45, 60, 90, 0],
   musicVolume: [0, 0.15, 0.3, 0.5],
   station: [1, 2, 3, 4, 5, 6, 7, 8, 9],
 };
@@ -81,6 +87,7 @@ export const DEFAULT_SETTINGS: BoothSettings = {
   musicVolume: 0.3,
   // Kids may need a while to find a phone and scan; staff can shorten it on busy days.
   claimSeconds: 90,
+  idleSeconds: 45,
   station: 1,
   cardSiteUrl: 'https://stantcl.github.io/level-upit-career',
 };
@@ -115,6 +122,7 @@ export function normalizeSettings(raw: unknown): BoothSettings {
     sounds: typeof r.sounds === 'boolean' ? r.sounds : d.sounds,
     musicVolume: pick(r.musicVolume, CHOICES.musicVolume, d.musicVolume),
     claimSeconds: pick(r.claimSeconds, CHOICES.claimSeconds, d.claimSeconds),
+    idleSeconds: pick(r.idleSeconds, CHOICES.idleSeconds, d.idleSeconds),
     station: pick(r.station, CHOICES.station, d.station),
     cardSiteUrl: r.cardSiteUrl === undefined ? d.cardSiteUrl : tidySiteUrl(r.cardSiteUrl),
   };

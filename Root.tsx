@@ -6,6 +6,7 @@ import CardReveal from './screens/CardReveal';
 import Claim from './screens/Claim';
 import NamePick from './screens/NamePick';
 import BoothMusic from './screens/BoothMusic';
+import IdleGuard from './screens/IdleGuard';
 import RecentCards from './screens/RecentCards';
 import { CardData } from './cards/params';
 import StaffMenu from './screens/StaffMenu';
@@ -55,6 +56,7 @@ const Root: React.FC = () => {
   const cardDrawn = useCallback((card: CardData) => dispatch({ type: 'cardDrawn', card }), [dispatch]);
   const start = useCallback(() => dispatch({ type: 'start' }), [dispatch]);
   const named = useCallback((nickname: string) => dispatch({ type: 'named', nickname }), [dispatch]);
+  const idleReset = useCallback(() => dispatch({ type: 'reset' }), [dispatch]);
   const throwDone = useCallback((score: number) => dispatch({ type: 'throwDone', score }), [dispatch]);
   const setZone = useCallback((playZone: number) => dispatch({ type: 'updateSettings', patch: { playZone } }), [dispatch]);
 
@@ -129,6 +131,7 @@ const Root: React.FC = () => {
     <>
       {screen}
       {challenge && <BoothMusic volume={config.musicVolume} />}
+      <IdleGuard active={challenge && ['spin', 'tutorial', 'throw'].includes(session.stage)} seconds={config.idleSeconds} onTimeout={idleReset} />
       <StaffMenu />
     </>
   );

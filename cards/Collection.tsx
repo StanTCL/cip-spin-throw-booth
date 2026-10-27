@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { toBlob } from 'html-to-image';
 import { Compass, Gem, Star, Target, Trophy } from 'lucide-react';
 import { thumbSources } from './HoloCard';
@@ -202,7 +202,7 @@ const Milestones: React.FC<{ list: MyCard[] }> = ({ list }) => {
  * careers show the card (its best edition, ×2 for doubles); the rest are empty "?" slots,
  * so all 25 fit on one phone screen, like a sticker album.
  */
-const Album: React.FC<{ list: MyCard[]; cardUrl?: (c: string, w?: string) => string }> = ({ list, cardUrl }) => {
+const Album: React.FC<{ list: MyCard[]; cardUrl?: (c: string, w?: string) => string; onPeek?: (roleId: number) => void }> = ({ list, cardUrl, onPeek }) => {
   const byRole = new Map<number, { entry: MyCard; edition: Edition; n: number }>();
   for (const e of list) {
     const d = decodeCard(e.c)!;
@@ -225,13 +225,24 @@ const Album: React.FC<{ list: MyCard[]; cardUrl?: (c: string, w?: string) => str
             </b>
             {careers.map((r) => {
               const got = byRole.get(r.id);
-              if (!got)
-                return (
-                  <div key={r.id} className="aspect-[2/3] rounded-md border border-dashed border-white/15 bg-white/[0.03] flex flex-col items-center justify-center gap-0.5 p-0.5 text-center">
+              if (!got) {
+                const slot = (
+                  <>
                     <span className="text-sm font-black text-slate-600">?</span>
                     <span className="text-[7px] font-bold leading-tight text-slate-600">{r.name}</span>
+                  </>
+                );
+                const cls = 'aspect-[2/3] rounded-md border border-dashed border-white/15 bg-white/[0.03] flex flex-col items-center justify-center gap-0.5 p-0.5 text-center';
+                return onPeek ? (
+                  <button key={r.id} onClick={() => onPeek(r.id)} className={`${cls} active:scale-95 transition-transform`} aria-label={`${r.name}: not collected yet`}>
+                    {slot}
+                  </button>
+                ) : (
+                  <div key={r.id} className={cls}>
+                    {slot}
                   </div>
                 );
+              }
               const ed = EDITION_STYLE[got.edition];
               const inner = (
                 <div className="relative rounded-md p-[2px]" style={{ background: `linear-gradient(150deg, ${ed.colour}, ${ed.colour2})` }}>
@@ -267,6 +278,65 @@ const AlbumArt: React.FC<{ role: number }> = ({ role }) => {
       ) : (
         <div className="absolute inset-0 flex items-center justify-center p-0.5 text-center text-[7px] font-black uppercase leading-tight">{r.name}</div>
       )}
+    </div>
+  );
+};
+
+/** A career not collected yet: what it is, so the empty slot teaches something. */
+const CareerPeek: React.FC<{ roleId: number; onClose: () => void }> = ({ roleId, onClose }) => {
+  const r = roleById(roleId);
+  const tr = TRACKS[r.track];
+  const info = CAREER_INFO[r.id];
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-30 flex items-end justify-center bg-slate-950/70 backdrop-blur-sm" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-label={r.name}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-t-3xl border-t border-white/10 bg-slate-900 px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-3"
+        style={{ animation: 'peek-up 260ms ease-out both' }}
+      >
+        <style>{'@keyframes peek-up { from { transform: translateY(40px); opacity: 0 } to { transform: none; opacity: 1 } }'}</style>
+        <div className="mx-auto w-10 h-1 rounded-full bg-white/20" />
+        <div className="flex items-start gap-3">
+          <div className="flex-shrink-0 w-14 aspect-[2/3] rounded-lg border border-dashed border-white/20 flex items-center justify-center text-2xl font-black text-slate-500">?</div>
+          <div className="min-w-0">
+            <p className="text-[10px] font-black uppercase tracking-[0.25em]" style={{ color: tr.colour, filter: 'brightness(1.25)' }}>
+              {tr.abbr} · not collected yet
+            </p>
+            <h3 className="text-xl font-black leading-tight">{r.name}</h3>
+            <p className="text-xs font-semibold text-slate-400">{tr.diploma}</p>
+          </div>
+        </div>
+        {info && (
+          <p className="text-sm text-slate-300 leading-snug">
+            <b className="text-white">A day in the job:</b> {info.day}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-1.5">
+          {r.skills.map((k) => (
+            <span key={k} className="px-2 py-0.5 rounded-full text-[11px] font-bold border" style={{ borderColor: `${tr.colour}88`, background: `${tr.colour}22` }}>
+              {k}
+            </span>
+          ))}
+        </div>
+        {info && (
+          <p className="text-xs text-slate-400">
+            <b className="text-slate-300">Where you could work:</b> {info.where}
+          </p>
+        )}
+        <p className="rounded-xl bg-red-600/15 border border-red-500/30 px-3 py-2 text-sm font-bold text-red-200 text-center">
+          Play Spin &amp; Throw at the CIP booth to unlock it!
+        </p>
+        <button onClick={onClose} className="py-2 text-sm font-bold text-slate-400 active:text-white">
+          Close
+        </button>
+      </div>
     </div>
   );
 };
@@ -336,6 +406,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   const [exporting, setExporting] = useState(false);
   const [linkMsg, setLinkMsg] = useState('');
   const [tab, setTabState] = useState<Tab>(readTab);
+  const [peek, setPeek] = useState<number | null>(null);
   // The set (all 25 at a glance) once a collection grows; every single card while it's small.
   const [view, setView] = useState<'set' | 'all'>(list.length >= 6 ? 'set' : 'all');
   const setTab = (t: Tab) => {
@@ -463,7 +534,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
             ))}
           </div>
           {view === 'set' ? (
-            <Album list={list} cardUrl={cardUrl} />
+            <Album list={list} cardUrl={cardUrl} onPeek={setPeek} />
           ) : (
             <div className="grid grid-cols-3 gap-3">
               {list.map((e) => (
@@ -490,6 +561,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
       )}
 
       {exporting && <ExportSheet ref={sheet} list={list} />}
+      {peek !== null && <CareerPeek roleId={peek} onClose={() => setPeek(null)} />}
 
       {/* Always at hand: saving, at the bottom of the screen. */}
       <div className="fixed left-0 right-0 bottom-0 z-20 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-slate-950/90 backdrop-blur border-t border-white/10">

@@ -124,6 +124,7 @@ Press **`` ` ``** (top-left of the keyboard, under Esc) to open or close it. The
 | --- | --- | --- |
 | Mode | Challenge (start → wheel → darts → throw) · Freeplay (your wheel on its own, as before) | Challenge |
 | Wheel questions per player (= most darts) | 1–5 | 3 |
+| Idle reset | 30 s · 45 s · 60 s · 90 s · Off: no button press (or no hand in view while throwing) → "Still playing?" with a 10-second countdown, then back to the start screen. Only on the wheel, tutorial and throw screens | 45 s |
 | Background music | Off · Low · Medium · High (the theme song on every booth screen; not on phones or the wall) | Medium |
 | Dart sounds (Part 2) | On · Off | On |
 | Claim screen time | 45 s · 60 s · 90 s · 2 min · Until Enter | 90 s |

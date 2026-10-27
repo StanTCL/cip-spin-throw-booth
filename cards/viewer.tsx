@@ -271,7 +271,10 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
 
   const btn = 'px-4 py-3 rounded-2xl text-sm font-black uppercase tracking-wider';
   return (
-    <div className="flex flex-col items-center gap-5">
+    <div className="flex flex-col items-center gap-5 w-full max-w-md">
+      <a href="?" className="self-start -mb-2 flex items-center gap-1 text-sm font-bold text-sky-400 active:text-sky-300">
+        <span className="text-lg leading-none">‹</span> My RP SOI Collection{collected > 1 ? ` (${collected})` : ''}
+      </a>
       <Header title={`${ed.name} card`} />
       <div ref={wrap} className="relative flex items-center justify-center">
         <div

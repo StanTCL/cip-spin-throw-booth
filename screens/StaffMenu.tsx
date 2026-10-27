@@ -151,6 +151,7 @@ const StaffMenu: React.FC = () => {
 
   return (
     <div
+      data-staff-menu
       className="fixed top-0 right-0 z-[1000] h-screen w-[min(100vw,420px)] overflow-y-auto scrollbar-hide border-l border-white/10 bg-slate-900/[0.97] backdrop-blur-xl px-6 py-6 text-white shadow-2xl font-sans"
       onMouseDown={(e) => e.stopPropagation()}
     >
@@ -184,6 +185,13 @@ const StaffMenu: React.FC = () => {
           value={s.questionsPerPlayer}
           options={CHOICES.questionsPerPlayer.map((v) => ({ value: v, label: String(v) }))}
           onChange={(v) => set({ questionsPerPlayer: v })}
+        />
+        <Seg
+          label="Idle reset"
+          hint="no button press for this long → 'Still playing?', then back to start"
+          value={s.idleSeconds}
+          options={CHOICES.idleSeconds.map((v) => ({ value: v, label: v === 0 ? 'Off' : `${v}s` }))}
+          onChange={(v) => set({ idleSeconds: v })}
         />
         <Seg
           label="Background music"

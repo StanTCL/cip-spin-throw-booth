@@ -26,3 +26,13 @@ describe('wall hours (Singapore)', () => {
     expect(sgt(at('2026-11-05T00:30:00'))).toEqual({ day: '2026-11-05', hour: 0 });
   });
 });
+
+describe('built-in last day', () => {
+  it('9 Jan 2027, 8pm Singapore', async () => {
+    const { DEFAULT_WALL_LAST_DAY } = await import('./wallHours');
+    expect(DEFAULT_WALL_LAST_DAY).toBe('2027-01-09');
+    expect(closesAtMs(DEFAULT_WALL_LAST_DAY)).toBe(Date.parse('2027-01-09T12:00:00Z'));
+    expect(wallOpen(DEFAULT_WALL_LAST_DAY, at('2027-01-09T19:59:00'))).toBe('open');
+    expect(wallOpen(DEFAULT_WALL_LAST_DAY, at('2027-01-09T20:00:00'))).toBe('ended');
+  });
+});

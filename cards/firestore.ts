@@ -20,7 +20,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { CardData } from './params';
-import { closesAtMs, isDay } from './wallHours';
+import { closesAtMs, DEFAULT_WALL_LAST_DAY, isDay } from './wallHours';
 import { BOOTH_EMAIL, CardStore, cardFields, toWallCard, WALL_LIMIT, WallCard } from './store';
 
 /**
@@ -112,7 +112,7 @@ export function createFirestoreStore(config: Config): CardStore {
     async wallLastDay() {
       const snap = await getDoc(doc(db, 'config', 'wall'));
       const v = snap.exists() ? snap.get('lastDay') : null;
-      return isDay(v) ? v : null;
+      return isDay(v) ? v : DEFAULT_WALL_LAST_DAY;
     },
 
     async setWallLastDay(day: string | null) {

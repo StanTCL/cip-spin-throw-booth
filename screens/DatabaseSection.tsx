@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BoothDbStatus, boothHide, boothSignIn, boothSignOut, startBoothDb, watchBoothDb } from '../cards/outbox';
 import { BOOTH_EMAIL, errorText, loadStore } from '../cards/store';
-import { prettyDay, sgt, wallOpen } from '../cards/wallHours';
+import { DEFAULT_WALL_LAST_DAY, prettyDay, sgt, wallOpen } from '../cards/wallHours';
 import { displayWordCode, parseWordCode } from '../cards/words';
 
 /**
@@ -42,7 +42,11 @@ const WallClosing: React.FC<{ signedIn: boolean }> = ({ signedIn }) => {
       await s.setWallLastDay(next);
       setDay(next);
       setDraft(next ?? '');
-      setMsg(next ? 'Saved.' : 'Cleared: no closing day.');
+      setMsg(next ? 'Saved.' : `Back to the built-in last day, ${prettyDay(DEFAULT_WALL_LAST_DAY)}.`);
+      if (!next) {
+        setDay(DEFAULT_WALL_LAST_DAY);
+        setDraft(DEFAULT_WALL_LAST_DAY);
+      }
     } catch (e) {
       setMsg(errorText(e));
     }
@@ -53,7 +57,7 @@ const WallClosing: React.FC<{ signedIn: boolean }> = ({ signedIn }) => {
       <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">Joining the wall from phones</span>
       <p className="text-[12px] text-slate-300 leading-snug">
         {now === null ? '…' : now === 'open' ? '🟢 Open now' : now === 'night' ? '🌙 Closed for the night' : '🔒 Closed for good'} · phones can add a name 8am–8pm (Singapore)
-        {day ? `, until 8pm on ${prettyDay(day)}` : ', no last day set yet'}. Booth cards save at any time.
+        {day ? `, until 8pm on ${prettyDay(day)}` : ''}. Booth cards save at any time.
       </p>
       <div className="flex gap-2 items-center">
         <span className="text-[11px] text-slate-400 whitespace-nowrap">Last event day</span>
@@ -72,13 +76,13 @@ const WallClosing: React.FC<{ signedIn: boolean }> = ({ signedIn }) => {
         <button onClick={() => save(draft || null)} disabled={!signedIn || !draft || draft === day} className={small}>
           Save
         </button>
-        {day && (
-          <button onClick={() => save(null)} disabled={!signedIn} className={small} title="No closing day">
-            Clear
+        {day && day !== DEFAULT_WALL_LAST_DAY && (
+          <button onClick={() => save(null)} disabled={!signedIn} className={small} title={`Back to ${prettyDay(DEFAULT_WALL_LAST_DAY)}`}>
+            Reset
           </button>
         )}
       </div>
-      <span className="text-[11px] text-slate-500">After 8pm on this day, no phone can put a card on the wall again. Leave it empty until the date is confirmed; you can change it any time.</span>
+      <span className="text-[11px] text-slate-500">After 8pm on this day, no phone can put a card on the wall again. Set to {prettyDay(DEFAULT_WALL_LAST_DAY)} 2027 already; change it here only if the event dates change.</span>
       {msg && <span className="text-[12px] font-semibold text-slate-300">{msg}</span>}
     </div>
   );

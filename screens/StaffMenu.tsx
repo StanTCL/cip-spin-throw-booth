@@ -186,6 +186,13 @@ const StaffMenu: React.FC = () => {
           onChange={(v) => set({ questionsPerPlayer: v })}
         />
         <Seg
+          label="Background music"
+          hint="the theme song, on every booth screen"
+          value={s.musicVolume}
+          options={CHOICES.musicVolume.map((v) => ({ value: v, label: v === 0 ? 'Off' : v <= 0.15 ? 'Low' : v <= 0.3 ? 'Medium' : 'High' }))}
+          onChange={(v) => set({ musicVolume: v })}
+        />
+        <Seg
           label="Dart sounds (Part 2)"
           hint="the wheel keeps its own"
           value={s.sounds ? 'on' : 'off'}

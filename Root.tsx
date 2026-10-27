@@ -5,6 +5,7 @@ import DartsEarned from './screens/DartsEarned';
 import CardReveal from './screens/CardReveal';
 import Claim from './screens/Claim';
 import NamePick from './screens/NamePick';
+import BoothMusic from './screens/BoothMusic';
 import RecentCards from './screens/RecentCards';
 import { CardData } from './cards/params';
 import StaffMenu from './screens/StaffMenu';
@@ -127,6 +128,7 @@ const Root: React.FC = () => {
   return (
     <>
       {screen}
+      {challenge && <BoothMusic volume={config.musicVolume} />}
       <StaffMenu />
     </>
   );

@@ -25,6 +25,8 @@ export interface BoothSettings {
   buttons: Partial<Record<ButtonAction, Binding>>;
   /** Dart sound effects in Part 2 (the wheel keeps its own sounds). */
   sounds: boolean;
+  /** Background music on the booth screens (the theme song), 0 = off. Not on phones or the wall. */
+  musicVolume: number;
   /** How long the QR claim screen stays up (seconds); 0 = until [ENTER]. */
   claimSeconds: number;
   /**
@@ -44,6 +46,7 @@ export const CHOICES = {
   questionsPerPlayer: [1, 2, 3, 4, 5],
   playZone: [1, 0.8, 0.65, 0.5],
   claimSeconds: [45, 60, 90, 120, 0],
+  musicVolume: [0, 0.15, 0.3, 0.5],
   station: [1, 2, 3, 4, 5, 6, 7, 8, 9],
 };
 
@@ -75,6 +78,7 @@ export const DEFAULT_SETTINGS: BoothSettings = {
     d: { kind: 'pad', button: 4 },
   },
   sounds: true,
+  musicVolume: 0.3,
   // Kids may need a while to find a phone and scan; staff can shorten it on busy days.
   claimSeconds: 90,
   station: 1,
@@ -109,6 +113,7 @@ export function normalizeSettings(raw: unknown): BoothSettings {
     playZone: pick(r.playZone, CHOICES.playZone, d.playZone),
     buttons,
     sounds: typeof r.sounds === 'boolean' ? r.sounds : d.sounds,
+    musicVolume: pick(r.musicVolume, CHOICES.musicVolume, d.musicVolume),
     claimSeconds: pick(r.claimSeconds, CHOICES.claimSeconds, d.claimSeconds),
     station: pick(r.station, CHOICES.station, d.station),
     cardSiteUrl: r.cardSiteUrl === undefined ? d.cardSiteUrl : tidySiteUrl(r.cardSiteUrl),

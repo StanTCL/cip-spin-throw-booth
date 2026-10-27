@@ -124,6 +124,7 @@ Press **`` ` ``** (top-left of the keyboard, under Esc) to open or close it. The
 | --- | --- | --- |
 | Mode | Challenge (start → wheel → darts → throw) · Freeplay (your wheel on its own, as before) | Challenge |
 | Wheel questions per player (= most darts) | 1–5 | 3 |
+| Background music | Off · Low · Medium · High (the theme song on every booth screen; not on phones or the wall) | Medium |
 | Dart sounds (Part 2) | On · Off | On |
 | Claim screen time | 45 s · 60 s · 90 s · 2 min · Until Enter | 90 s |
 | Card website | The address of the card website | not set |

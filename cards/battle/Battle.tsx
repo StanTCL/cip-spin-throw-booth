@@ -8,7 +8,11 @@ import {
   CHARGE_FULL,
   cooldownFor,
   cooldownOf,
+  curveballOptions,
   effectOf,
+  isBanned,
+  LEVELS,
+  specialsOff,
   Fighter,
   growAmount,
   isFull,
@@ -23,6 +27,7 @@ import {
   waitingCards,
 } from './engine';
 import { Mission } from './missions';
+import { modifierLabel } from './daily';
 import { ABILITY_SHORT, Art, buzz, Coach, finishCoach, missionColour, Overlay, ProblemIcon, readCoach, shortName, threatIcon, threatShort } from './parts';
 import { SkillType, TYPES } from './types';
 
@@ -56,7 +61,7 @@ export const Battle: React.FC<{
   const [lunge, setLunge] = useState<{ id: number; key: string } | null>(null);
   const [banner, setBanner] = useState<{ id: number; icon: string; text: string; good?: boolean } | null>(null);
   const [sweep, setSweep] = useState<{ id: number; f: Fighter } | null>(null);
-  const [roundBanner, setRoundBanner] = useState<{ id: number; round: number; glitch: SkillType } | null>({ id: 0, round: 1, glitch: s.glitch });
+  const [roundBanner, setRoundBanner] = useState<{ id: number; round: number; glitches: SkillType[] } | null>({ id: 0, round: 1, glitches: [s.glitch, ...(s.glitch2 ? [s.glitch2] : [])] });
   const [combo, setCombo] = useState<number | null>(null);
   const [aiming, setAiming] = useState<{ key: string; move: number } | null>(null);
   const [coach, setCoach] = useState(readCoach);
@@ -94,7 +99,7 @@ export const Battle: React.FC<{
         buzz(70);
       }
       setState(next);
-      if (next.status === 'play') window.setTimeout(() => setRoundBanner({ id: id + 1000, round: next.round, glitch: next.glitch }), 1300);
+      if (next.status === 'play') window.setTimeout(() => setRoundBanner({ id: id + 1000, round: next.round, glitches: [next.glitch, ...(next.glitch2 ? [next.glitch2] : [])] }), 1300);
       if (coach === 1) setCoach(2);
     }, THREAT_DELAY);
     return () => window.clearTimeout(t);
@@ -166,7 +171,7 @@ export const Battle: React.FC<{
           ? 'm-boom 700ms ease-in forwards'
           : 'm-bounce 2.4s ease-in-out infinite';
   const charge = (k: string) => Math.min(1, (s.charge[k] ?? 0) / CHARGE_FULL);
-  const ready = isFull(s, selected.key) && s.stunned !== selected.key && !(selected.ability.kind === 'strike' && s.acted.includes(selected.key));
+  const ready = !specialsOff(s) && isFull(s, selected.key) && s.stunned !== selected.key && !(selected.ability.kind === 'strike' && s.acted.includes(selected.key));
 
   return (
     <Overlay label={`Battle: ${m.name}`} tint={missionColour(m)}>
@@ -193,9 +198,13 @@ export const Battle: React.FC<{
         <div key={`r${roundBanner.id}`} className="fixed inset-0 z-30 flex items-center justify-center pointer-events-none bg-black/40">
           <div className="text-center" style={{ animation: `m-round ${ROUND_BANNER_MS}ms ease-out forwards` }}>
             <p className="text-6xl font-black italic uppercase tracking-tight text-white drop-shadow-[0_4px_12px_rgba(0,0,0,.8)] pr-2">Round {roundBanner.round}</p>
-            <p className="mt-2 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-base font-black bg-slate-950" style={{ boxShadow: `0 0 0 2px ${TYPES[roundBanner.glitch].colour}, 0 0 24px ${TYPES[roundBanner.glitch].colour}`, color: TYPES[roundBanner.glitch].colour }}>
-              <span style={{ animation: 'm-glitch 300ms linear infinite', display: 'inline-block' }}>⚡</span> Glitch: {TYPES[roundBanner.glitch].icon} {TYPES[roundBanner.glitch].name} ×1.5
-            </p>
+            <span className="mt-2 flex flex-col items-center gap-2">
+              {roundBanner.glitches.map((g) => (
+                <span key={g} className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-base font-black bg-slate-950" style={{ boxShadow: `0 0 0 2px ${TYPES[g].colour}, 0 0 24px ${TYPES[g].colour}`, color: TYPES[g].colour }}>
+                  <span style={{ animation: 'm-glitch 300ms linear infinite', display: 'inline-block' }}>⚡</span> Glitch: {TYPES[g].icon} {TYPES[g].name} ×{s.modifier?.kind === 'mega-glitch' ? '2.25' : '1.5'}
+                </span>
+              ))}
+            </span>
           </div>
         </div>
       )}
@@ -224,6 +233,16 @@ export const Battle: React.FC<{
         <button onClick={onLeave} className="text-sm font-bold text-slate-400 active:text-white">
           ‹ Leave
         </button>
+        <span className="flex items-center gap-1">
+          <span className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider" style={{ background: `${LEVELS[s.level].colour}26`, color: LEVELS[s.level].colour }}>
+            {LEVELS[s.level].icon} {LEVELS[s.level].name}
+          </span>
+          {s.modifier && (
+            <span className="rounded-full px-2 py-0.5 text-[10px] font-black bg-cyan-400/15 text-cyan-200" title={modifierLabel(s.modifier).text}>
+              {modifierLabel(s.modifier).icon}
+            </span>
+          )}
+        </span>
         <span className="flex items-center gap-1.5" aria-label={`Round ${s.round}, ${left} rounds left`}>
           <span className="text-[11px] font-black uppercase tracking-widest text-slate-300">Round {s.round}</span>
           {Array.from({ length: Math.max(left, 0) }, (_, i) => (
@@ -238,16 +257,18 @@ export const Battle: React.FC<{
           <div key={enemyAnim?.id ?? 0} style={{ animation: enemyCss }}>
             <ProblemIcon m={m} size={116} />
           </div>
-          {/* This round's glitch, jittering on the problem */}
-          {s.status === 'play' && (
-            <span
-              className="absolute -right-4 -top-1 rounded-full px-2 py-1 text-[13px] font-black shadow-lg bg-slate-950"
-              style={{ boxShadow: `0 0 0 2px ${TYPES[s.glitch].colour}, 0 0 14px ${TYPES[s.glitch].colour}`, color: TYPES[s.glitch].colour, animation: 'm-glitch 380ms linear infinite' }}
-              title={`Glitch: ${TYPES[s.glitch].name} ×1.5 this round`}
-            >
-              ⚡{TYPES[s.glitch].icon}
-            </span>
-          )}
+          {/* This round's glitch (two on Expert), jittering on the problem */}
+          {s.status === 'play' &&
+            [s.glitch, ...(s.glitch2 ? [s.glitch2] : [])].map((g, gi) => (
+              <span
+                key={g + gi}
+                className="absolute rounded-full px-2 py-1 text-[13px] font-black shadow-lg bg-slate-950"
+                style={{ right: -16, top: gi === 0 ? -4 : 30, boxShadow: `0 0 0 2px ${TYPES[g].colour}, 0 0 14px ${TYPES[g].colour}`, color: TYPES[g].colour, animation: 'm-glitch 380ms linear infinite' }}
+                title={`Glitch: ${TYPES[g].name} this round`}
+              >
+                ⚡{TYPES[g].icon}
+              </span>
+            ))}
           {fx?.burst && <span key={`r${fx.id}`} className="absolute left-1/2 top-1/2 w-28 h-28 rounded-full pointer-events-none" style={{ border: `6px solid ${fx.burst}`, animation: 'm-burst 600ms ease-out forwards' }} />}
           {fx && (
             <span
@@ -359,10 +380,11 @@ export const Battle: React.FC<{
               const p = preview(s, selected, mv);
               const great = p.effect === 'super' || p.effect === 'fresh';
               const cd = cooldownOf(s, selected.key, i);
+              const banned = isBanned(s, mv);
               return (
                 <button
                   key={i}
-                  disabled={cd > 0}
+                  disabled={cd > 0 || banned}
                   onClick={() => setAiming({ key: selected.key, move: i })}
                   className="relative text-left rounded-2xl px-3 py-2.5 active:scale-95 transition-transform overflow-hidden min-h-[66px] disabled:active:scale-100"
                   style={{
@@ -392,7 +414,10 @@ export const Battle: React.FC<{
                       </span>
                     )}
                   </span>
-                  {cd > 0 && (
+                  {banned && (
+                    <span className="absolute inset-0 rounded-2xl bg-slate-950/85 flex items-center justify-center gap-1.5 text-[12px] font-black text-slate-400">🚫 Off today</span>
+                  )}
+                  {cd > 0 && !banned && (
                     <span className="absolute inset-0 rounded-2xl bg-slate-950/80 flex items-center justify-center gap-2 text-[13px] font-black text-slate-300">
                       <span className="relative w-8 h-8">
                         <svg viewBox="0 0 36 36" className="w-8 h-8 -rotate-90">
@@ -447,7 +472,7 @@ export const Battle: React.FC<{
           }}
         />
       )}
-      {showQuestion && <Curveball mission={m} onAnswer={(correct) => doAction({ type: 'answer', correct })} />}
+      {showQuestion && <Curveball mission={m} choices={LEVELS[s.level].choices} onAnswer={(correct) => doAction({ type: 'answer', correct })} />}
     </Overlay>
   );
 };
@@ -543,9 +568,9 @@ const TimingBar: React.FC<{ move: string; type: SkillType; firstTime: boolean; o
 const ANSWER_SECONDS = 10;
 
 /** Mid-mission: "Who would you call?" Two careers, ten seconds. */
-const Curveball: React.FC<{ mission: Mission; onAnswer: (correct: boolean) => void }> = ({ mission, onAnswer }) => {
+const Curveball: React.FC<{ mission: Mission; choices: 2 | 3; onAnswer: (correct: boolean) => void }> = ({ mission, choices, onAnswer }) => {
   const cb = mission.curveball;
-  const options = mission.id.length % 2 ? [cb.right, cb.wrong] : [cb.wrong, cb.right];
+  const options = curveballOptions(mission, choices);
   const [picked, setPicked] = useState<number | null>(null);
   const [left, setLeft] = useState(ANSWER_SECONDS);
 
@@ -586,7 +611,7 @@ const Curveball: React.FC<{ mission: Mission; onAnswer: (correct: boolean) => vo
         </div>
         <p className="text-[17px] font-black leading-snug">{cb.text}</p>
         <p className="text-[12px] font-black uppercase tracking-[0.2em] text-slate-400">Who would you call?</p>
-        <div className="grid grid-cols-2 gap-3">
+        <div className={`grid gap-2.5 ${options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
           {options.map((id) => {
             const f = makeFighter(id, 'explorer');
             const state = picked === null ? 'idle' : id === cb.right ? 'right' : id === picked ? 'wrong' : 'dim';

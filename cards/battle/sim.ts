@@ -1,4 +1,4 @@
-import { act, BattleState, canAct, cooldownOf, effectOf, Fighter, isFull, makeFighter, preview, questionOpen, STARTER, startBattle, starsFor, Timing, waitingCards } from './engine';
+import { act, BattleOptions, BattleState, canAct, effectOf, Fighter, isFull, makeFighter, preview, questionOpen, specialsOff, STARTER, startBattle, starsFor, Timing, usable, waitingCards } from './engine';
 import { Mission, MISSIONS } from './missions';
 
 export interface SimOptions {
@@ -7,6 +7,7 @@ export interface SimOptions {
   timing?: { perfect: number; miss: number };
   answerRight?: boolean;
   seed?: number;
+  battle?: BattleOptions;
 }
 
 /** A simple "sensible player": answers, uses full meters, then the hardest hit available. */
@@ -18,13 +19,13 @@ export function autoPlay(mission: Mission, team: Fighter[], opts: SimOptions = {
     const r = rnd();
     return r < timing.perfect ? 'perfect' : r < timing.perfect + timing.miss ? 'miss' : 'good';
   };
-  let s = startBattle(mission, team);
+  let s = startBattle(mission, team, opts.battle);
   for (let guard = 0; s.status === 'play' && guard < 200; guard++) {
     if (questionOpen(s)) {
       s = act(s, { type: 'answer', correct: answerRight });
       continue;
     }
-    if (abilities) {
+    if (abilities && !specialsOff(s)) {
       const free = s.team.find((f) => f.ability.kind !== 'strike' && isFull(s, f.key) && s.stunned !== f.key);
       if (free) {
         s = act(s, { type: 'ability', key: free.key });
@@ -34,13 +35,13 @@ export function autoPlay(mission: Mission, team: Fighter[], opts: SimOptions = {
     let best: { key: string; move: number; dmg: number } | null = null;
     for (const f of waitingCards(s)) {
       f.moves.forEach((m, i) => {
-        if (cooldownOf(s, f.key, i) > 0) return;
+        if (!usable(s, f, i)) return;
         const d = preview(s, f, m).damage;
         if (!best || d > best.dmg) best = { key: f.key, move: i, dmg: d };
       });
     }
     const b = best as { key: string; move: number; dmg: number } | null;
-    const striker = abilities && waitingCards(s).find((f) => f.ability.kind === 'strike' && isFull(s, f.key));
+    const striker = abilities && !specialsOff(s) && waitingCards(s).find((f) => f.ability.kind === 'strike' && isFull(s, f.key));
     if (striker && (!b || striker.power * 3 >= b.dmg)) s = act(s, { type: 'ability', key: striker.key });
     else if (b) s = act(s, { type: 'skill', key: b.key, move: b.move, timing: tap() });
     else {

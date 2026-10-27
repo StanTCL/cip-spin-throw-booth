@@ -178,3 +178,89 @@ describe('experience from duplicate cards', () => {
     expect(loadProgress().xp[6]).toBe(2);
   });
 });
+
+describe('levels, daily challenge and endless shift', () => {
+  const m = missionById('messy-sheet')!;
+  const commons = [6, 1, 11].map((id) => makeFighter(id, 'common'));
+  const legends = [6, 1, 11].map((id) => makeFighter(id, 'legendary'));
+  it('harder levels mean a bigger problem and (Expert) fewer rounds and two glitches', async () => {
+    const { startBattle: sb } = await import('./engine');
+    const a = sb(m, commons, { level: 'intern' });
+    const b = sb(m, commons, { level: 'pro' });
+    const c = sb(m, commons, { level: 'expert' });
+    expect(a.problem).toBeLessThan(b.problem);
+    expect(b.problem).toBeLessThan(c.problem);
+    expect(c.deadline).toBe(a.deadline - 1);
+    expect(a.glitch2).toBeNull();
+    expect(c.glitch2).not.toBeNull();
+    expect(c.glitch2).not.toBe(c.glitch);
+  });
+  it('a team over the power limit is overqualified: at most 1 star', async () => {
+    const { isOverqualified, earnedStars, teamPower, LEVELS } = await import('./engine');
+    expect(teamPower(commons)).toBeLessThanOrEqual(LEVELS.intern.powerCap);
+    expect(isOverqualified('intern', legends)).toBe(true);
+    expect(isOverqualified('expert', legends)).toBe(false);
+    const s = autoPlay(m, legends, { timing: { perfect: 1, miss: 0 }, battle: { level: 'intern' } });
+    expect(s.status).toBe('won');
+    expect(starsFor(s)).toBe(3);
+    expect(earnedStars(s)).toBe(1);
+  });
+  it('typical players: Intern is friendly with Common cards; Expert needs strong cards', () => {
+    const typical = { perfect: 0.3, miss: 0.2 };
+    const rate = (team: ReturnType<typeof makeFighter>[], level: 'intern' | 'pro' | 'expert') => {
+      let w = 0;
+      for (const mm of MISSIONS.filter((x) => x.track !== 'boss')) for (let k = 1; k <= 4; k++) if (autoPlay(mm, team, { timing: typical, seed: k, battle: { level } }).status === 'won') w++;
+      return w / 40;
+    };
+    expect(rate(commons, 'intern')).toBeGreaterThanOrEqual(0.8);
+    expect(rate(commons, 'expert')).toBeLessThan(0.5);
+    expect(rate(legends, 'expert')).toBeGreaterThanOrEqual(0.6);
+  });
+  it('banned skills cannot be used; specials can be switched off', async () => {
+    const { startBattle: sb, playerMove, usable } = await import('./engine');
+    const f = makeFighter(6, 'common'); // Data Analyst: mostly Data
+    const s = sb(m, [f], { modifier: { kind: 'ban', type: 'data' } });
+    const dataMove = f.moves.findIndex((mv) => mv.type === 'data');
+    expect(usable(s, f, dataMove)).toBe(false);
+    expect(playerMove(s, { type: 'skill', key: f.key, move: dataMove })).toBe(s);
+    const s2 = { ...sb(m, [f], { modifier: { kind: 'no-special' } }), charge: { [f.key]: 100 } };
+    expect(playerMove(s2, { type: 'ability', key: f.key })).toBe(s2);
+  });
+  it('a 3-choice curveball has the right answer and a career from another diploma', async () => {
+    const { curveballOptions } = await import('./engine');
+    for (const mm of MISSIONS) {
+      const o = curveballOptions(mm, 3);
+      expect(o).toHaveLength(3);
+      expect(o).toContain(mm.curveball.right);
+      expect(new Set(o).size).toBe(3);
+    }
+  });
+  it('the daily challenge is the same all day and changes day to day', async () => {
+    const { dailyFor } = await import('./daily');
+    expect(dailyFor('2026-11-02')).toEqual(dailyFor('2026-11-02'));
+    const days = Array.from({ length: 14 }, (_, i) => dailyFor(`2026-11-${String(i + 1).padStart(2, '0')}`));
+    expect(new Set(days.map((d) => d.mission.id + d.modifier.kind)).size).toBeGreaterThan(7);
+    for (const d of days) if (d.modifier.kind === 'ban') expect(d.mission.weak).not.toContain(d.modifier.type);
+  });
+  it('the endless shift gets harder every problem', async () => {
+    const { shiftHp } = await import('./daily');
+    expect(shiftHp(1)).toBeLessThan(shiftHp(5));
+  });
+  it('stars are kept per level; medals and promotions are recorded', async () => {
+    const store: Record<string, string> = {};
+    globalThis.localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => void (store[k] = v) } as Storage;
+    // Old saves (before levels) count as Intern stars.
+    store.cipMissions = JSON.stringify({ stars: { 'messy-sheet': 2 }, ranks: {}, wins: 1 });
+    const { loadProgress, recordResult, levelOpen, missionStars } = await import('./progress');
+    expect(loadProgress().stars['messy-sheet:intern']).toBe(2);
+    expect(levelOpen(loadProgress(), 'messy-sheet', 'pro')).toBe(true);
+    expect(levelOpen(loadProgress(), 'messy-sheet', 'expert')).toBe(false);
+    recordResult('messy-sheet', 'pro', 3, [6, 0]);
+    const p = loadProgress();
+    expect(missionStars(p, 'messy-sheet')).toBe(5);
+    expect(p.medals[6]).toBe(2);
+    expect(p.medals[0]).toBeUndefined();
+    recordResult(BOSS_ID, 'pro', 1, [6], true);
+    expect(loadProgress().ranks[6]).toBe(1);
+  });
+});

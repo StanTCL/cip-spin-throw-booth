@@ -1,5 +1,5 @@
 import { Edition, EDITIONS } from '../edition';
-import { roleById, TrackId } from '../roles';
+import { roleById, ROLES, TrackId } from '../roles';
 import { Mission, Threat } from './missions';
 import { ABILITY_EFFECT, ABILITY_KIND, AbilityKind, SIGNATURE, SkillType, skillType, TYPES } from './types';
 
@@ -90,6 +90,57 @@ export const HP_SCALE = 3.3;
 export const GROW_SCALE = 2;
 export const BOSS_HP_PER_RANK = 10;
 
+// ---------- difficulty levels and daily twists ----------
+
+export type Level = 'intern' | 'pro' | 'expert';
+export const LEVEL_ORDER: Level[] = ['intern', 'pro', 'expert'];
+
+export interface LevelRules {
+  name: string;
+  icon: string;
+  colour: string;
+  /** Problem bar and "grow" threats, × the normal size. */
+  hp: number;
+  grow: number;
+  /** Rounds added to (or taken off) the mission's deadline. */
+  deadline: number;
+  /** Expert: a second ⚡ glitch each round, but both are harder to use well (they change more). */
+  glitches: 1 | 2;
+  /** Careers to choose from in the curveball. */
+  choices: 2 | 3;
+  /** Team power above this is "overqualified": at most 1 star, no card pack. */
+  powerCap: number;
+}
+
+export const LEVELS: Record<Level, LevelRules> = {
+  intern: { name: 'Intern', icon: '🟢', colour: '#22c55e', hp: 0.85, grow: 1, deadline: 0, glitches: 1, choices: 2, powerCap: 17 },
+  pro: { name: 'Pro', icon: '🟠', colour: '#f97316', hp: 1.15, grow: 1.25, deadline: 0, glitches: 1, choices: 3, powerCap: 23 },
+  expert: { name: 'Expert', icon: '🔴', colour: '#ef4444', hp: 1.4, grow: 1.5, deadline: -1, glitches: 2, choices: 3, powerCap: Infinity },
+};
+
+/** Daily challenge twists. */
+export type Modifier =
+  | { kind: 'ban'; type: SkillType } // no skills of this type
+  | { kind: 'mega-glitch' } // the glitch does ×2.25 instead of ×1.5
+  | { kind: 'solo' } // one card only
+  | { kind: 'rush' } // 1 round less, problem 20% smaller
+  | { kind: 'no-special' } // no signature abilities
+  | { kind: 'combo' }; // combos count double
+
+export interface BattleOptions {
+  level?: Level;
+  modifier?: Modifier;
+  /** Endless shift: the problem grows with every problem fixed. */
+  hpMult?: number;
+}
+
+/** Team power: the total ⚡ of the cards (what the levels' limits compare against). */
+export function teamPower(team: Fighter[]): number {
+  return team.reduce((n, f) => n + f.power, 0);
+}
+
+export const isOverqualified = (level: Level, team: Fighter[]) => teamPower(team) > LEVELS[level].powerCap;
+
 export function makeFighter(roleId: number, edition: Fighter['edition'], rank = 0, xp = 0): Fighter {
   rank = Math.max(0, Math.min(MAX_RANK, rank));
   if (roleId === 0) return { ...STARTER, rank, xp: 0, power: EDITION_POWER.starter + rank * RANK_POWER };
@@ -163,11 +214,13 @@ export function teamBonus(team: Fighter[]): number {
   return tracks.size >= 3 ? 1 : 0;
 }
 
-/** The problem bar at the start: scaled for team size; the boss also grows with your ranks. */
-export function problemFor(mission: Mission, team: Fighter[]): number {
+/** The problem bar at the start: scaled for team size and level; the boss also grows with your ranks. */
+export function problemFor(mission: Mission, team: Fighter[], opts: BattleOptions = {}): number {
   const size = Math.max(1, Math.min(3, team.length));
   const ranks = mission.track === 'boss' ? BOSS_HP_PER_RANK * team.reduce((n, f) => n + f.rank, 0) : 0;
-  return Math.round((mission.hp * HP_SCALE + ranks) * TEAM_HP[size - 1]);
+  const level = LEVELS[opts.level ?? 'intern'];
+  const rush = opts.modifier?.kind === 'rush' ? 0.8 : 1;
+  return Math.round((mission.hp * HP_SCALE + ranks) * TEAM_HP[size - 1] * level.hp * rush * (opts.hpMult ?? 1));
 }
 
 const ALL_TYPES = Object.keys(TYPES) as SkillType[];
@@ -181,6 +234,16 @@ export function glitchFor(mission: Mission, round: number): SkillType {
   const start = h % pool.length;
   const idx = (start + (round - 1) * 7) % pool.length; // 7 is coprime with 5 and 6: every type comes round
   return pool[idx];
+}
+
+/** Expert's second glitch: a different type from the first. */
+export function glitch2For(mission: Mission, round: number): SkillType {
+  const first = glitchFor(mission, round);
+  for (let k = 3; k < 12; k++) {
+    const g = glitchFor(mission, round + k);
+    if (g !== first) return g;
+  }
+  return first;
 }
 
 export type Effect = 'super' | 'weak' | 'normal' | 'fresh';
@@ -215,6 +278,10 @@ export interface BattleState {
   roundTypes: SkillType[]; // skill types used this round (combo)
   usedTypes: SkillType[]; // all types used this mission (boss)
   glitch: SkillType;
+  /** Expert only: a second glitch type this round. */
+  glitch2: SkillType | null;
+  level: Level;
+  modifier: Modifier | null;
   weaken: number; // hits left with +50%
   boostUntil: number; // +3 power up to and including this round
   answerBoost: number; // round with +ANSWER_POWER (0 = none)
@@ -235,8 +302,9 @@ export type Action =
   | { type: 'ability'; key: string }
   | { type: 'answer'; correct: boolean };
 
-export function startBattle(mission: Mission, team: Fighter[]): BattleState {
-  const hp = problemFor(mission, team);
+export function startBattle(mission: Mission, team: Fighter[], opts: BattleOptions = {}): BattleState {
+  const hp = problemFor(mission, team, opts);
+  const level = opts.level ?? 'intern';
   return {
     mission,
     team,
@@ -244,7 +312,7 @@ export function startBattle(mission: Mission, team: Fighter[]): BattleState {
     problem: hp,
     maxProblem: hp,
     round: 1,
-    deadline: mission.deadline,
+    deadline: mission.deadline + LEVELS[level].deadline - (opts.modifier?.kind === 'rush' ? 1 : 0),
     acted: [],
     stunned: null,
     cooldown: {},
@@ -252,6 +320,9 @@ export function startBattle(mission: Mission, team: Fighter[]): BattleState {
     roundTypes: [],
     usedTypes: [],
     glitch: glitchFor(mission, 1),
+    glitch2: LEVELS[level].glitches === 2 ? glitch2For(mission, 1) : null,
+    level,
+    modifier: opts.modifier ?? null,
     weaken: 0,
     boostUntil: 0,
     answerBoost: 0,
@@ -274,9 +345,19 @@ export const cooldownOf = (s: BattleState, key: string, move: number) => s.coold
 export const isFull = (s: BattleState, key: string) => (s.charge[key] ?? 0) >= CHARGE_FULL;
 export const questionOpen = (s: BattleState) => s.question === 'ask';
 
-/** Can this card act right now? */
+/** A skill type the daily twist has switched off. */
+export const isBanned = (s: BattleState, move: Move) => s.modifier?.kind === 'ban' && s.modifier.type === move.type;
+export const specialsOff = (s: BattleState) => s.modifier?.kind === 'no-special';
+
+/** Can this skill be used now (recharged and not switched off)? */
+export const usable = (s: BattleState, f: Fighter, i: number) => cooldownOf(s, f.key, i) === 0 && !isBanned(s, f.moves[i]);
+
+/** Can this card act right now? (It needs a usable skill, or a full big-hit special.) */
 export function canAct(s: BattleState, key: string): boolean {
-  return s.status === 'play' && !s.threatDue && !questionOpen(s) && s.stunned !== key && !s.acted.includes(key);
+  if (s.status !== 'play' || s.threatDue || questionOpen(s) || s.stunned === key || s.acted.includes(key)) return false;
+  const f = s.team.find((x) => x.key === key);
+  if (!f) return false;
+  return f.moves.some((_, i) => usable(s, f, i)) || (!specialsOff(s) && f.ability.kind === 'strike' && isFull(s, key));
 }
 
 /** Cards still to act this round. */
@@ -294,9 +375,11 @@ export function comboFor(s: BattleState, type: SkillType): number {
 /** What a skill would do right now with a "good" tap (shown on the button before you tap it). */
 export function preview(s: BattleState, f: Fighter, move: Move, timing: Timing = 'good'): { damage: number; effect: Effect; glitch: boolean; combo: number } {
   const { mult, effect } = effectOf(s.mission, move.type, s.usedTypes, move.signature);
-  const glitch = move.type === s.glitch;
+  const glitch = move.type === s.glitch || move.type === s.glitch2;
   const combo = comboFor(s, move.type);
-  const m = mult * (move.signature ? SIGNATURE_MULT : 1) * (glitch ? GLITCH_MULT : 1) * (1 + COMBO_STEP * combo) * TIMING_MULT[timing] * (s.weaken > 0 ? 1.5 : 1);
+  const glitchMult = s.modifier?.kind === 'mega-glitch' ? 2.25 : GLITCH_MULT;
+  const comboStep = s.modifier?.kind === 'combo' ? COMBO_STEP * 2 : COMBO_STEP;
+  const m = mult * (move.signature ? SIGNATURE_MULT : 1) * (glitch ? glitchMult : 1) * (1 + comboStep * combo) * TIMING_MULT[timing] * (s.weaken > 0 ? 1.5 : 1);
   return { damage: Math.max(1, Math.round(powerOf(s, f) * m)), effect, glitch, combo };
 }
 
@@ -305,6 +388,11 @@ export function starsFor(s: BattleState): number {
   if (s.status !== 'won') return 0;
   const spare = s.deadline - s.round;
   return spare >= 2 ? 3 : spare >= 1 ? 2 : 1;
+}
+
+/** Stars actually earned: an overqualified team gets at most 1. */
+export function earnedStars(s: BattleState): number {
+  return isOverqualified(s.level, s.team) ? Math.min(1, starsFor(s)) : starsFor(s);
 }
 
 function hit(s: BattleState, dmg: number, key: string): BattleState {
@@ -320,7 +408,7 @@ function afterAct(s: BattleState): BattleState {
 
 /** How much a "grow" threat adds: bigger for bigger teams (they hit more often). */
 export function growAmount(s: BattleState, base: number): number {
-  return Math.round(base * GROW_SCALE * TEAM_HP[Math.max(1, Math.min(3, s.team.length)) - 1]);
+  return Math.round(base * GROW_SCALE * TEAM_HP[Math.max(1, Math.min(3, s.team.length)) - 1] * LEVELS[s.level].grow);
 }
 
 /** The problem's turn: its threat (unless blocked), then a new round (or out of time). */
@@ -364,6 +452,7 @@ export function resolveThreat(s: BattleState): BattleState {
     cooldown,
     roundTypes: [],
     glitch: glitchFor(n.mission, round),
+    glitch2: n.glitch2 !== null ? glitch2For(n.mission, round) : null,
     question: n.question === 'waiting' && round >= CURVEBALL_ROUND ? 'ask' : n.question,
     log,
   };
@@ -394,7 +483,7 @@ export function playerMove(s: BattleState, a: Action): BattleState {
   if (a.type === 'skill') {
     if (!canAct(s, f.key)) return s;
     const move = f.moves[a.move];
-    if (!move || cooldownOf(s, f.key, a.move) > 0) return s;
+    if (!move || !usable(s, f, a.move)) return s;
     const timing = a.timing ?? 'good';
     const p = preview(s, f, move, timing);
     const great = p.effect === 'super' || p.effect === 'fresh';
@@ -435,7 +524,7 @@ export function playerMove(s: BattleState, a: Action): BattleState {
   }
 
   // Signature ability: when its meter is full.
-  if (!isFull(s, f.key) || s.status !== 'play' || questionOpen(s) || s.stunned === f.key) return s;
+  if (specialsOff(s) || !isFull(s, f.key) || s.status !== 'play' || questionOpen(s) || s.stunned === f.key) return s;
   const charge = { ...s.charge, [f.key]: 0 };
   const say = (text: string, damage?: number): LogLine => ({ text: `${f.name}: ${f.ability.name}! ${text}`, tone: 'great', damage });
   switch (f.ability.kind) {
@@ -457,4 +546,22 @@ export function playerMove(s: BattleState, a: Action): BattleState {
     case 'time':
       return { ...s, charge, deadline: s.deadline + 1, log: [...s.log, say('+1 round before the deadline.')] };
   }
+}
+
+/** The careers in the curveball: the right one, the wrong one and (Pro and Expert) one more from another diploma. */
+export function curveballOptions(mission: Mission, choices: 2 | 3): number[] {
+  const cb = mission.curveball;
+  const ids = [cb.right, cb.wrong];
+  if (choices === 3) {
+    const used = new Set([roleById(cb.right).track, roleById(cb.wrong).track]);
+    const pool = ROLES.filter((r) => !used.has(r.track));
+    let h = 11;
+    for (const ch of mission.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    ids.push(pool[h % pool.length].id);
+  }
+  // A fixed shuffle per mission, so the right answer isn't always first.
+  let h = 3;
+  for (const ch of mission.id) h = (h * 17 + ch.charCodeAt(0)) >>> 0;
+  const shift = h % ids.length;
+  return [...ids.slice(shift), ...ids.slice(0, shift)];
 }

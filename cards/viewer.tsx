@@ -229,9 +229,7 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
   const ref = useRef<HoloCardHandle>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const width = useWidth();
-  const [gyro, setGyro] = useState<'off' | 'on' | 'unavailable'>('off');
   const [saving, setSaving] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
-  const hasMotion = 'DeviceOrientationEvent' in window && window.matchMedia('(pointer: coarse)').matches;
 
   const [collected, setCollected] = useState(() => myCards().length);
   useEffect(() => {
@@ -279,29 +277,15 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
           className="absolute rounded-full pointer-events-none"
           style={{ width: width * 1.3, height: width * 1.3, background: `radial-gradient(circle, ${ed.colour}66 0%, transparent 65%)`, filter: 'blur(8px)' }}
         />
-        <HoloCard ref={ref} card={card} width={width} />
+        <HoloCard ref={ref} card={card} width={width} autoMotion idle />
       </div>
 
       <div className="flex flex-wrap justify-center gap-2">
         <button onClick={savePicture} disabled={saving === 'busy'} className={`${btn} bg-red-600 active:bg-red-500 disabled:opacity-60`}>
           {saving === 'busy' ? 'Saving…' : 'Save picture'}
         </button>
-        <button onClick={() => ref.current?.flip()} className={`${btn} bg-white/10 active:bg-white/20`}>
-          Turn over
-        </button>
-        {hasMotion && gyro !== 'unavailable' && (
-          <button
-            onClick={async () => {
-              if (gyro === 'on') return;
-              const ok = await ref.current?.enableGyro();
-              setGyro(ok ? 'on' : 'unavailable');
-            }}
-            className={`${btn} ${gyro === 'on' ? 'bg-emerald-500/25 text-emerald-200' : 'bg-white/10 active:bg-white/20'}`}
-          >
-            {gyro === 'on' ? 'Tilting' : 'Tilt with phone'}
-          </button>
-        )}
       </div>
+      <p className="text-xs text-slate-500 -mt-2 text-center">Tap the card to turn it over · tilt your phone to make it shine</p>
       {saving === 'done' && <p className="text-xs font-semibold text-emerald-300">Saved. Look in your photos or downloads.</p>}
       {saving === 'failed' && <p className="text-xs font-semibold text-amber-300">Couldn't save the picture here. Take a screenshot instead.</p>}
 
@@ -324,15 +308,6 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
         <p className="text-xs text-slate-400 mt-1">Keep this page, or the code, to open your card again any time.</p>
       </div>
       {word && storeKind() !== 'none' && <WallPanel word={word} card={card} />}
-      <p className="text-xs text-slate-500 text-center">
-        Drag the card to tilt it · tap it to turn it over
-        {gyro === 'unavailable' && (
-          <>
-            <br />
-            This phone didn't allow tilting. Dragging still works.
-          </>
-        )}
-      </p>
       <PathwayPanel role={role} />
       <a href="?" className="text-sm font-bold text-sky-400 underline underline-offset-4">
         My RP SOI Collection ({collected})

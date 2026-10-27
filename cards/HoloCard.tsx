@@ -38,6 +38,11 @@ interface Props {
   idle?: boolean;
   /** Tap to flip (default on). */
   tapToFlip?: boolean;
+  /**
+   * Follow the phone's tilt by itself (motion sensor). Android: straight away. iPhone: Apple
+   * asks once, on the first tap anywhere on the page. Without a sensor (computers), `idle` drift.
+   */
+  autoMotion?: boolean;
   className?: string;
   style?: React.CSSProperties;
 }
@@ -119,7 +124,7 @@ const CardBack: React.FC = () => {
   );
 };
 
-const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped = false, idle = false, tapToFlip = true, className, style }, ref) => {
+const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped = false, idle = false, tapToFlip = true, autoMotion = false, className, style }, ref) => {
   const role = roleById(card.roleId);
   const track = TRACKS[role.track];
   const ed = EDITION_STYLE[card.edition];
@@ -173,7 +178,33 @@ const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped 
     },
   }));
 
-  // Phone tilt: relative to how the phone was held when it was switched on.
+  // Switch the motion sensor on by itself where the phone allows it.
+  useEffect(() => {
+    if (!autoMotion || !('DeviceOrientationEvent' in window)) return;
+    const DOE = (window as unknown as { DeviceOrientationEvent?: { requestPermission?: () => Promise<string> } }).DeviceOrientationEvent;
+    if (DOE && typeof DOE.requestPermission === 'function') {
+      // iPhone: the permission has to be asked during a tap; use the first one.
+      const ask = () => {
+        DOE.requestPermission!()
+          .then((res) => {
+            if (res === 'granted') m.current.gyro = { b0: NaN, g0: NaN, rx: 0, ry: 0 };
+          })
+          .catch(() => {});
+        document.removeEventListener('touchend', ask, true);
+        document.removeEventListener('click', ask, true);
+      };
+      document.addEventListener('touchend', ask, true);
+      document.addEventListener('click', ask, true);
+      return () => {
+        document.removeEventListener('touchend', ask, true);
+        document.removeEventListener('click', ask, true);
+      };
+    }
+    // Android and others: no question needed (without a sensor, no readings arrive and the card drifts).
+    m.current.gyro = { b0: NaN, g0: NaN, rx: 0, ry: 0 };
+  }, [autoMotion]);
+
+  // Phone tilt: relative to how the phone is held, slowly re-centring as the hold changes.
   useEffect(() => {
     const onOrient = (e: DeviceOrientationEvent) => {
       const g = m.current.gyro;
@@ -182,6 +213,8 @@ const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped 
         g.b0 = e.beta;
         g.g0 = e.gamma;
       }
+      g.b0 += (e.beta - g.b0) * 0.004;
+      g.g0 += (e.gamma - g.g0) * 0.004;
       g.rx = clamp(-(e.beta - g.b0) * 0.8, -MAX_RX, MAX_RX);
       g.ry = clamp((e.gamma - g.g0) * 0.9, -MAX_RY, MAX_RY);
     };

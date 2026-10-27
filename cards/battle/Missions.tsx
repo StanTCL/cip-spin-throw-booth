@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import HoloCard, { HoloCardHandle } from '../HoloCard';
 import { decodeCard } from '../code';
 import { addExplorer } from '../explorer';
-import { roleById, TRACKS } from '../roles';
+import { randomRole, roleById, TRACKS } from '../roles';
 import type { MyCard } from '../Collection';
 import { Battle } from './Battle';
+import { CardPack, XpPips } from './Pack';
 import { BattleState, effectOf, Fighter, makeFighter, RANKS, rosterFrom, startBattle, starsFor, teamBonus } from './engine';
 import { BOSS_ID, Mission, MISSIONS } from './missions';
 import {
@@ -24,7 +24,7 @@ import {
   Stars,
   TypeChip,
 } from './parts';
-import { BOSS_UNLOCK, loadProgress, MissionProgress, recordResult, totalStars } from './progress';
+import { addXp, BOSS_UNLOCK, loadProgress, MissionProgress, recordResult, totalStars } from './progress';
 import { TYPES } from './types';
 
 /**
@@ -69,7 +69,7 @@ export const Missions: React.FC<{ list: MyCard[]; explored: number[]; onProgress
             </span>
           )}
         </div>
-        <p className="mt-2 text-[11px] font-bold text-slate-500">★★★ = recruit a new career · Beat the boss = promotion</p>
+        <p className="mt-2 text-[11px] font-bold text-slate-500">★★★ = a card pack · Beat the boss = promotion + pack</p>
       </div>
 
       <div className="flex flex-col gap-2">
@@ -157,7 +157,7 @@ const MissionFlow: React.FC<{
       .map(({ c }) => decodeCard(c))
       .filter((d): d is NonNullable<typeof d> => !!d)
       .map((d) => ({ roleId: d.roleId, edition: d.edition }));
-    return [makeFighter(0, 'starter', progress.ranks[0] ?? 0), ...rosterFrom(booth, [...explored, ...recruited], progress.ranks)];
+    return [makeFighter(0, 'starter', progress.ranks[0] ?? 0), ...rosterFrom(booth, [...explored, ...recruited], progress.ranks, progress.xp)];
   }, [list, explored, recruited, progress]);
   const owned = useMemo(() => new Set(roster.map((f) => f.roleId)), [roster]);
 
@@ -188,9 +188,11 @@ const MissionFlow: React.FC<{
       <Result
         outcome={outcome}
         owned={owned}
-        onRecruit={(id) => {
-          addExplorer([id]);
-          setRecruited((r) => [...r, id]);
+        onRecruit={(id, isNew) => {
+          if (isNew) {
+            addExplorer([id]);
+            setRecruited((r) => [...r, id]);
+          } else onRecorded(addXp(id));
         }}
         onAgain={start}
         onTeam={() => {
@@ -290,6 +292,11 @@ const TeamPick: React.FC<{
               {strong && <span className="absolute left-0.5 bottom-12 rounded-md bg-emerald-500 text-slate-950 px-1.5 py-0.5 text-[10px] font-black">×2</span>}
               {pos >= 0 && <span className="absolute top-0.5 right-0.5 w-6 h-6 rounded-full bg-red-600 text-xs font-black flex items-center justify-center shadow-lg">{pos + 1}</span>}
               <span className="block mt-1 text-[11px] font-bold leading-tight truncate">{f.name}</span>
+              {f.xp > 0 && (
+                <span className="block my-0.5">
+                  <XpPips xp={f.xp} />
+                </span>
+              )}
               <span className="flex items-center justify-between text-[10px] font-black">
                 <span className="text-amber-300">⚡{f.power}</span>
                 <span className="flex gap-0.5">
@@ -377,7 +384,7 @@ const Promotion: React.FC<{ outcome: Outcome; onDone: () => void }> = ({ outcome
 const Result: React.FC<{
   outcome: Outcome;
   owned: Set<number>;
-  onRecruit: (roleId: number) => void;
+  onRecruit: (roleId: number, isNew: boolean) => void;
   onAgain: () => void;
   onTeam: () => void;
   onClose: () => void;
@@ -392,7 +399,6 @@ const Result: React.FC<{
   const clearedAfter = MISSIONS.filter((x) => x.id !== BOSS_ID && (after.stars[x.id] ?? 0) > 0).length;
   const bossJustOpened = clearedBefore < BOSS_UNLOCK && clearedAfter >= BOSS_UNLOCK;
   // Careers you could recruit: who really does this job, that you don't have yet (fixed when the result opens).
-  const [candidates] = useState(() => m.heroes.filter((id) => !owned.has(id)).slice(0, 3));
 
   useEffect(() => {
     if (!won) return;
@@ -419,9 +425,9 @@ const Result: React.FC<{
         )}
       </div>
 
-      {won && stars === 3 && <Recruit candidates={candidates} onRecruit={onRecruit} />}
-      {won && stars < 3 && candidates.length > 0 && (
-        <p className="text-center text-[12px] font-black text-cyan-200/80 rounded-2xl bg-cyan-400/5 border border-cyan-300/20 px-3 py-2">🎁 Get ★★★ to recruit a new career!</p>
+      {won && (m.track === 'boss' || stars === 3) && <RewardPack owned={owned} boss={m.track === 'boss'} onGot={onRecruit} />}
+      {won && stars < 3 && m.track !== 'boss' && (
+        <p className="text-center text-[12px] font-black text-cyan-200/80 rounded-2xl bg-cyan-400/5 border border-cyan-300/20 px-3 py-2">🎁 Get ★★★ for a card pack!</p>
       )}
 
       {/* A day in the job, from the card that did the most */}
@@ -489,65 +495,33 @@ const Result: React.FC<{
 
 // ---------- recruiting a new career after a 3-star win ----------
 
-/** Face-down cards of the careers who'd really do this job; pick one and it flips into your set. */
-const Recruit: React.FC<{ candidates: number[]; onRecruit: (roleId: number) => void }> = ({ candidates, onRecruit }) => {
-  const [picked, setPicked] = useState<number | null>(null);
-  const cardRef = useRef<HoloCardHandle>(null);
-
+/**
+ * A card pack with a random career (diploma first, then a career: every diploma equally likely,
+ * as at the booth). A career you don't have joins as an Explorer card; one you already have
+ * becomes +1 experience for that career.
+ */
+const RewardPack: React.FC<{ owned: Set<number>; boss?: boolean; onGot: (roleId: number, isNew: boolean) => void }> = ({ owned, boss, onGot }) => {
+  const [got] = useState(() => {
+    const roleId = randomRole().id;
+    const isNew = !owned.has(roleId);
+    const xpBefore = loadProgress().xp[roleId] ?? 0;
+    return { roleId, result: { isNew, xpBefore, xpAfter: isNew ? xpBefore : xpBefore + 1 } };
+  });
+  // The card is yours as soon as the pack appears (opening it is the show). Once only, even if
+  // React runs the effect twice (development mode).
+  const given = useRef(false);
   useEffect(() => {
-    if (picked === null) return;
-    onRecruit(picked);
-    const t = window.setTimeout(async () => {
-      await cardRef.current?.spin(2, 1300);
-      confetti({ particleCount: 110, spread: 80, origin: { y: 0.4 }, colors: ['#a5f3fc', '#22d3ee', '#f97316', '#ffffff'] });
-      buzz([30, 50, 30, 50, 90]);
-    }, 250);
-    return () => window.clearTimeout(t);
-  }, [picked]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  if (candidates.length === 0) {
-    return (
-      <p className="text-center text-[12px] font-black text-cyan-200 rounded-2xl bg-cyan-400/10 border border-cyan-300/30 px-3 py-2" style={{ animation: 'm-in 400ms 1500ms ease-out both' }}>
-        🎉 You already have every career for this mission!
-      </p>
-    );
-  }
-
+    if (given.current) return;
+    given.current = true;
+    onGot(got.roleId, got.result.isNew);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="rounded-3xl border-2 border-cyan-300/50 bg-gradient-to-b from-cyan-400/15 to-transparent p-3 flex flex-col items-center gap-3 text-center" style={{ animation: 'm-in 400ms 1500ms ease-out both' }}>
-      {picked === null ? (
-        <>
-          <p className="text-xl font-black italic uppercase text-cyan-100">🎁 Recruit a career!</p>
-          <p className="text-[12px] font-bold text-slate-300 -mt-2">Pick one to join your collection</p>
-          <div className="flex justify-center gap-2.5">
-            {candidates.map((id, i) => {
-              const f = makeFighter(id, 'explorer');
-              const track = TRACKS[roleById(id).track];
-              return (
-                <button key={id} onClick={() => setPicked(id)} className="w-[92px] flex flex-col items-center gap-1 active:scale-95 transition-transform" style={{ animation: `m-bounce 1.6s ${i * 200}ms ease-in-out infinite` }}>
-                  {/* Face-down: the card back in the diploma's colour */}
-                  <div className="w-full aspect-[2/3] rounded-lg p-[3px] shadow-lg shadow-cyan-500/20" style={{ background: 'linear-gradient(150deg, #a5f3fc, #0e7490)' }}>
-                    <div className="w-full h-full rounded-md flex flex-col items-center justify-center gap-1" style={{ background: `radial-gradient(circle at 50% 40%, ${track.colour}aa, #020617 80%)` }}>
-                      <span className="text-3xl font-black text-white/90">?</span>
-                      <span className="text-[9px] font-black tracking-widest text-white/70">{track.abbr}</span>
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-black leading-tight">{f.name}</span>
-                </button>
-              );
-            })}
-          </div>
-        </>
-      ) : (
-        <>
-          <HoloCard ref={cardRef} card={{ roleId: picked, edition: 'common', serial: 0, accuracy: 0, correct: 0, questions: 0 }} width={170} explorer startFlipped idle tapToFlip />
-          <div style={{ animation: 'm-stamp 450ms 1500ms ease-out both' }}>
-            <p className="text-2xl font-black italic uppercase text-cyan-100">New recruit!</p>
-            <p className="text-sm font-black">{roleById(picked).name}</p>
-            <p className="text-[11px] font-bold text-slate-400">Explorer card · ready for your next mission</p>
-          </div>
-        </>
-      )}
+    <div
+      className={`rounded-3xl border-2 p-3 flex flex-col items-center gap-2 text-center ${boss ? 'border-amber-300/60 bg-gradient-to-b from-amber-400/15 to-transparent' : 'border-cyan-300/50 bg-gradient-to-b from-cyan-400/15 to-transparent'}`}
+      style={{ animation: 'm-in 400ms 1200ms ease-out both' }}
+    >
+      <p className={`text-xl font-black italic uppercase ${boss ? 'text-amber-100' : 'text-cyan-100'}`}>{boss ? '🏆 Boss reward pack!' : '🎁 You earned a card pack!'}</p>
+      <CardPack roleId={got.roleId} result={got.result} label={boss ? 'Boss pack' : 'Career pack'} />
     </div>
   );
 };

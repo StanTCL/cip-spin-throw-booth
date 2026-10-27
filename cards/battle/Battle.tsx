@@ -6,6 +6,7 @@ import {
   BattleState,
   canAct,
   CHARGE_FULL,
+  cooldownFor,
   cooldownOf,
   effectOf,
   Fighter,
@@ -365,11 +366,16 @@ export const Battle: React.FC<{
                   onClick={() => setAiming({ key: selected.key, move: i })}
                   className="relative text-left rounded-2xl px-3 py-2.5 active:scale-95 transition-transform overflow-hidden min-h-[66px] disabled:active:scale-100"
                   style={{
-                    background: `linear-gradient(140deg, ${TYPES[mv.type].colour}${p.effect === 'weak' ? '1f' : '4d'}, rgba(255,255,255,0.04))`,
-                    boxShadow: `inset 0 0 0 ${great ? 2 : 1}px ${great ? '#34d399' : TYPES[mv.type].colour + '55'}`,
+                    background: mv.signature
+                      ? `linear-gradient(140deg, ${TYPES[mv.type].colour}66, rgba(250,204,21,0.18))`
+                      : `linear-gradient(140deg, ${TYPES[mv.type].colour}${p.effect === 'weak' ? '1f' : '4d'}, rgba(255,255,255,0.04))`,
+                    boxShadow: `inset 0 0 0 ${great || mv.signature ? 2 : 1}px ${great ? '#34d399' : mv.signature ? '#facc15aa' : TYPES[mv.type].colour + '55'}`,
                   }}
                 >
-                  <span className="flex items-center gap-1.5 text-[13px] font-black leading-tight pr-10">
+                  {mv.signature && (
+                    <span className="absolute left-2 -top-px rounded-b-md bg-amber-300 text-slate-950 px-1.5 text-[8px] font-black uppercase tracking-widest">✦ Signature</span>
+                  )}
+                  <span className={`flex items-center gap-1.5 text-[13px] font-black leading-tight pr-10 ${mv.signature ? 'mt-1.5' : ''}`}>
                     <span aria-hidden="true">{TYPES[mv.type].icon}</span>
                     {mv.name}
                   </span>
@@ -391,7 +397,7 @@ export const Battle: React.FC<{
                       <span className="relative w-8 h-8">
                         <svg viewBox="0 0 36 36" className="w-8 h-8 -rotate-90">
                           <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.15)" strokeWidth="4" />
-                          <circle cx="18" cy="18" r="15" fill="none" stroke={TYPES[mv.type].colour} strokeWidth="4" strokeDasharray={`${(1 - cd / 2) * 94.2} 94.2`} strokeLinecap="round" />
+                          <circle cx="18" cy="18" r="15" fill="none" stroke={TYPES[mv.type].colour} strokeWidth="4" strokeDasharray={`${(1 - cd / cooldownFor(mv)) * 94.2} 94.2`} strokeLinecap="round" />
                         </svg>
                         <span className="absolute inset-0 flex items-center justify-center text-[12px]">{cd}</span>
                       </span>

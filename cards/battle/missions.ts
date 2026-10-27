@@ -44,7 +44,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'launch-crash', track: 'it', name: 'Launch-day crash', icon: '💥',
     story: 'The new school app freezes at 9 am, just as everyone logs in.',
-    hp: 40, deadline: 5, weak: ['build', 'plan'], resist: ['finance'],
+    hp: 45, deadline: 5, weak: ['build', 'connect'], resist: ['finance'],
     threats: [
       { kind: 'grow', amount: 6, text: 'More students log in' },
       { kind: 'stun', text: 'Helpdesk phones ringing non-stop' },
@@ -58,7 +58,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'bug-swarm', track: 'it', name: 'Bug swarm', icon: '🐛',
     story: 'A week before release, testers find bug after bug in the shopping app.',
-    hp: 45, deadline: 5, weak: ['plan', 'build'], resist: ['connect'],
+    hp: 50, deadline: 5, weak: ['build', 'plan'], resist: ['connect'],
     threats: [
       { kind: 'grow', amount: 5, text: 'Two new bugs appear' },
       { kind: 'clock', text: 'The release date moves up' },
@@ -71,7 +71,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'messy-sheet', track: 'ai', name: 'The messy spreadsheet', icon: '🗂️',
     story: '10,000 rows of sales data, full of typos, blanks and duplicates.',
-    hp: 40, deadline: 5, weak: ['data'], resist: ['secure'],
+    hp: 45, deadline: 5, weak: ['data', 'plan'], resist: ['secure'],
     threats: [
       { kind: 'grow', amount: 6, text: 'More rows arrive' },
       { kind: 'clock', text: 'The boss needs the chart today' },
@@ -84,7 +84,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'chatbot', track: 'ai', name: 'Chatbot gone wrong', icon: '🤖',
     story: "The shop's AI helper starts giving customers silly answers.",
-    hp: 50, deadline: 5, weak: ['data', 'build'], resist: ['connect'],
+    hp: 45, deadline: 5, weak: ['data', 'build'], resist: ['connect'],
     threats: [
       { kind: 'stun', text: 'Angry customers flood in' },
       { kind: 'grow', amount: 6, text: 'It learns a bad habit' },
@@ -97,7 +97,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'phishing', track: 'cyber', name: 'Phishing wave', icon: '🎣',
     story: 'Fake "reset your password" emails are flooding everyone at school.',
-    hp: 40, deadline: 5, weak: ['secure'], resist: ['finance'],
+    hp: 45, deadline: 5, weak: ['secure', 'connect'], resist: ['finance'],
     threats: [
       { kind: 'stun', text: 'Someone clicked the link!' },
       { kind: 'grow', amount: 6, text: 'More fake emails arrive' },
@@ -110,7 +110,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'night-login', track: 'cyber', name: 'Mystery login at 3 am', icon: '🕵️',
     story: 'Someone logged in to the school server in the middle of the night.',
-    hp: 50, deadline: 5, weak: ['secure', 'data'], resist: ['build'],
+    hp: 42, deadline: 5, weak: ['secure', 'data'], resist: ['build'],
     threats: [
       { kind: 'clock', text: 'The logs are being erased' },
       { kind: 'grow', amount: 6, text: 'The intruder opens more files' },
@@ -123,7 +123,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'ticket-rush', track: 'cloud', name: 'Concert ticket rush', icon: '🎫',
     story: 'Tickets for the biggest concert of the year go on sale. The website melts.',
-    hp: 50, deadline: 5, weak: ['connect'], resist: ['finance'],
+    hp: 40, deadline: 5, weak: ['connect', 'finance'], resist: ['secure'],
     threats: [
       { kind: 'grow', amount: 8, text: 'Traffic spike!' },
       { kind: 'grow', amount: 8, text: 'Fans keep refreshing' },
@@ -136,7 +136,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'wifi-down', track: 'cloud', name: 'Wi-Fi down in the hall', icon: '📡',
     story: 'The exam hall’s Wi-Fi drops just before an online test.',
-    hp: 40, deadline: 5, weak: ['connect', 'plan'], resist: ['data'],
+    hp: 45, deadline: 5, weak: ['connect', 'plan'], resist: ['data'],
     threats: [
       { kind: 'stun', text: 'Everyone is offline' },
       { kind: 'grow', amount: 5, text: 'Another floor goes down' },
@@ -162,7 +162,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'new-rules', track: 'fintech', name: 'New rules deadline', icon: '📜',
     story: 'A new law says the bank app must check every payment by Friday.',
-    hp: 45, deadline: 5, weak: ['finance', 'plan'], resist: ['connect'],
+    hp: 40, deadline: 5, weak: ['finance', 'secure'], resist: ['connect'],
     threats: [
       { kind: 'clock', text: 'The auditors arrive early' },
       { kind: 'grow', amount: 5, text: 'Another rule is added' },
@@ -175,7 +175,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'city-outage', track: 'boss', name: 'BOSS: City-wide outage', icon: '🌃',
     story: 'Banks, apps and Wi-Fi go down across the city at once. Only a team from different diplomas can fix it.',
-    hp: 66, deadline: 6, weak: [], resist: [],
+    hp: 58, deadline: 6, weak: [], resist: [],
     threats: [
       { kind: 'grow', amount: 8, text: 'Another service goes dark' },
       { kind: 'stun', text: 'Panic in the control room' },

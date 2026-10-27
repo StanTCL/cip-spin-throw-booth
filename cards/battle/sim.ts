@@ -1,5 +1,5 @@
-import { act, BattleState, canAct, cooldownOf, Fighter, isFull, preview, questionOpen, startBattle, Timing, waitingCards } from './engine';
-import { Mission } from './missions';
+import { act, BattleState, canAct, cooldownOf, effectOf, Fighter, isFull, makeFighter, preview, questionOpen, STARTER, startBattle, starsFor, Timing, waitingCards } from './engine';
+import { Mission, MISSIONS } from './missions';
 
 export interface SimOptions {
   abilities?: boolean;
@@ -51,4 +51,72 @@ export function autoPlay(mission: Mission, team: Fighter[], opts: SimOptions = {
     }
   }
   return s;
+}
+
+/** Seeded random numbers for reports. */
+function rng(seed: number) {
+  let s = seed;
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+}
+
+export interface CareerStrength {
+  roleId: number;
+  /** Missions (of 10) where at least one of its skills does ×2. */
+  cover: number;
+  /** Win rate with just the CIP Student beside it, across all 10 missions. */
+  duo: number;
+  duoStars: number;
+  /** Win rate of random 3-card teams that include it. */
+  team: number;
+}
+
+/** How strong each career is, played by a typical player (30% perfect taps, 20% misses). */
+export function careerStrengths(roleIds: number[], tries = 8): CareerStrength[] {
+  const ms = MISSIONS.filter((m) => m.track !== 'boss');
+  const timing = { perfect: 0.3, miss: 0.2 };
+  return roleIds.map((id) => {
+    const f = makeFighter(id, 'common');
+    const cover = ms.filter((m) => f.moves.some((mv) => effectOf(m, mv.type).mult > 1)).length;
+    let duoW = 0;
+    let duoS = 0;
+    for (const m of ms)
+      for (let k = 0; k < tries; k++) {
+        const s = autoPlay(m, [STARTER, f], { timing, seed: k + 1 });
+        if (s.status === 'won') duoW++;
+        duoS += starsFor(s);
+      }
+    const rnd = rng(id * 99);
+    let teamW = 0;
+    const N = ms.length * tries;
+    for (let k = 0; k < N; k++) {
+      const others = new Set<number>();
+      while (others.size < 2) {
+        const x = 1 + Math.floor(rnd() * 25);
+        if (x !== id) others.add(x);
+      }
+      const s = autoPlay(ms[k % ms.length], [f, ...[...others].map((x) => makeFighter(x, 'common'))], { timing, seed: k + 1 });
+      if (s.status === 'won') teamW++;
+    }
+    return { roleId: id, cover, duo: duoW / (ms.length * tries), duoStars: duoS / (ms.length * tries), team: teamW / N };
+  });
+}
+
+/** Per mission: how often a typical player passes with a random 3-card team, and with 3 stars. */
+export function missionPassRates(tries = 200): { id: string; pass: number; three: number; heroes: number }[] {
+  const timing = { perfect: 0.3, miss: 0.2 };
+  return MISSIONS.map((m) => {
+    const rnd = rng(m.id.length * 31 + 7);
+    let pass = 0;
+    let three = 0;
+    for (let k = 0; k < tries; k++) {
+      const ids = new Set<number>();
+      while (ids.size < 3) ids.add(1 + Math.floor(rnd() * 25));
+      const s = autoPlay(m, [...ids].map((x) => makeFighter(x, 'common')), { timing, seed: k + 1 });
+      if (s.status === 'won') pass++;
+      if (starsFor(s) === 3) three++;
+    }
+    let heroes = 0;
+    for (let k = 0; k < 20; k++) if (autoPlay(m, m.heroes.slice(0, 3).map((x) => makeFighter(x, 'common')), { timing, seed: k + 1 }).status === 'won') heroes++;
+    return { id: m.id, pass: pass / tries, three: three / tries, heroes: heroes / 20 };
+  });
 }

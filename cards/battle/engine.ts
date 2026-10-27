@@ -1,7 +1,7 @@
 import { Edition, EDITIONS } from '../edition';
 import { roleById, TrackId } from '../roles';
 import { Mission, Threat } from './missions';
-import { ABILITY_EFFECT, ABILITY_KIND, AbilityKind, SkillType, skillType, TYPES } from './types';
+import { ABILITY_EFFECT, ABILITY_KIND, AbilityKind, SIGNATURE, SkillType, skillType, TYPES } from './types';
 
 /**
  * Missions battle rules: a small, pure state machine (no screens, no randomness), so it's easy
@@ -21,6 +21,8 @@ import { ABILITY_EFFECT, ABILITY_KIND, AbilityKind, SkillType, skillType, TYPES 
 export interface Move {
   name: string;
   type: SkillType;
+  /** This career's own skill: ×1.5, never resisted, 3 rounds to recharge. */
+  signature?: boolean;
 }
 
 export interface Fighter {
@@ -31,6 +33,7 @@ export interface Fighter {
   edition: Edition | 'explorer' | 'starter';
   power: number;
   rank: number; // 0 Intern … 3 Lead
+  xp: number; // from duplicate cards
   moves: Move[];
   ability: { name: string; kind: AbilityKind; text: string };
 }
@@ -54,10 +57,20 @@ export const RANKS = ['Intern', 'Junior', 'Senior', 'Lead'] as const;
 export const MAX_RANK = RANKS.length - 1;
 export const RANK_POWER = 2;
 
+/** Experience from duplicate cards: every 2 XP is +1 power, up to +3 (6 XP). */
+export const XP_PER_POWER = 2;
+export const MAX_XP_POWER = 3;
+export const MAX_XP = XP_PER_POWER * MAX_XP_POWER;
+export const xpPower = (xp: number) => Math.min(MAX_XP_POWER, Math.floor(Math.max(0, xp) / XP_PER_POWER));
+
 // Tuning (checked by simulation, see battle.test.ts).
 export const COOLDOWN = 2; // rounds before a used skill can be used again
+export const SIGNATURE_COOLDOWN = 3;
+export const SIGNATURE_MULT = 1.3;
+/** Specialists (skills of only 1–2 types) hit harder than all-rounders: +power by number of types. */
+export const SPECIALIST_POWER: Record<number, number> = { 1: 2, 2: 1, 3: 0, 4: 0 };
 export const GLITCH_MULT = 1.5;
-export const COMBO_STEP = 0.2;
+export const COMBO_STEP = 0.15;
 export const TIMING_MULT = { perfect: 1.5, good: 1, miss: 0.6 } as const;
 export type Timing = keyof typeof TIMING_MULT;
 export const CHARGE_FULL = 100;
@@ -69,14 +82,14 @@ export const CHARGE_ANSWER = 50;
 export const ANSWER_POWER = 2; // +power for the rest of the round after a right answer
 export const CURVEBALL_ROUND = 2;
 /** The problem bar by team size (1, 2, 3 cards): fewer cards, a smaller problem. */
-export const TEAM_HP = [0.4, 0.68, 1];
-export const HP_SCALE = 2.8;
+export const TEAM_HP = [0.3, 0.55, 1];
+export const HP_SCALE = 4.0;
 export const GROW_SCALE = 2;
 export const BOSS_HP_PER_RANK = 10;
 
-export function makeFighter(roleId: number, edition: Fighter['edition'], rank = 0): Fighter {
+export function makeFighter(roleId: number, edition: Fighter['edition'], rank = 0, xp = 0): Fighter {
   rank = Math.max(0, Math.min(MAX_RANK, rank));
-  if (roleId === 0) return { ...STARTER, rank, power: EDITION_POWER.starter + rank * RANK_POWER };
+  if (roleId === 0) return { ...STARTER, rank, xp: 0, power: EDITION_POWER.starter + rank * RANK_POWER };
   const role = roleById(roleId);
   const [abilityName, abilityText] = role.ability.split(':').map((s) => s.trim());
   const kind = ABILITY_KIND[roleId] ?? 'strike';
@@ -86,11 +99,24 @@ export function makeFighter(roleId: number, edition: Fighter['edition'], rank = 
     name: role.name,
     track: role.track,
     edition,
-    power: EDITION_POWER[edition] + rank * RANK_POWER,
+    power: EDITION_POWER[edition] + rank * RANK_POWER + specialistBonus(role.skills.map(skillType)) + (CAREER_TUNE[roleId] ?? 0) + xpPower(xp),
     rank,
-    moves: role.skills.map((s) => ({ name: s, type: skillType(s) })),
+    xp,
+    moves: role.skills.map((s) => ({ name: s, type: skillType(s), ...(SIGNATURE[roleId] === s ? { signature: true } : {}) })),
     ability: { name: abilityName, kind, text: abilityText ?? ABILITY_EFFECT[kind] },
   };
+}
+
+/**
+ * Balance patch: small power tweaks per career so that, played by a typical player, every
+ * career wins about as often as the others (measured with simulated games; see sim.ts).
+ */
+export const CAREER_TUNE: Record<number, number> = {
+  1: 1, 2: 1, 5: 1, 10: 1, 22: 1, 8: -1, 9: -1, 13: -1, 16: -1, 19: 1, 21: 1, 25: 1,
+};
+
+export function specialistBonus(types: SkillType[]): number {
+  return SPECIALIST_POWER[new Set(types).size] ?? 0;
 }
 
 /** The starter card everyone has: a CIP student tries a bit of everything. */
@@ -102,6 +128,7 @@ export const STARTER: Fighter = {
   edition: 'starter',
   power: 4,
   rank: 0,
+  xp: 0,
   moves: [
     { name: 'Coding', type: 'build' },
     { name: 'Data Review', type: 'data' },
@@ -112,20 +139,25 @@ export const STARTER: Fighter = {
 };
 
 /** Your best version of each career: booth cards beat explorer cards, rarer beats commoner. */
-export function rosterFrom(booth: { roleId: number; edition: Edition }[], explored: number[], ranks: Record<number, number> = {}): Fighter[] {
+export function rosterFrom(
+  booth: { roleId: number; edition: Edition }[],
+  explored: number[],
+  ranks: Record<number, number> = {},
+  xp: Record<number, number> = {},
+): Fighter[] {
   const best = new Map<number, Fighter['edition']>();
   for (const { roleId, edition } of booth) {
     const had = best.get(roleId);
     if (!had || had === 'explorer' || EDITIONS.indexOf(edition) > EDITIONS.indexOf(had as Edition)) best.set(roleId, edition);
   }
   for (const id of explored) if (!best.has(id)) best.set(id, 'explorer');
-  return [...best.entries()].sort((a, b) => a[0] - b[0]).map(([id, ed]) => makeFighter(id, ed, ranks[id] ?? 0));
+  return [...best.entries()].sort((a, b) => a[0] - b[0]).map(([id, ed]) => makeFighter(id, ed, ranks[id] ?? 0, xp[id] ?? 0));
 }
 
-/** Team bonus: +1 power to everyone for each extra diploma in the team (CIP mixes it up). */
+/** Mix bonus: +1 power to everyone when the team has careers from 3 different diplomas. */
 export function teamBonus(team: Fighter[]): number {
   const tracks = new Set(team.map((f) => f.track).filter(Boolean));
-  return Math.max(0, tracks.size - 1);
+  return tracks.size >= 3 ? 1 : 0;
 }
 
 /** The problem bar at the start: scaled for team size; the boss also grows with your ranks. */
@@ -150,12 +182,14 @@ export function glitchFor(mission: Mission, round: number): SkillType {
 
 export type Effect = 'super' | 'weak' | 'normal' | 'fresh';
 
-export function effectOf(mission: Mission, type: SkillType, usedTypes: SkillType[] = []): { mult: number; effect: Effect } {
+export function effectOf(mission: Mission, type: SkillType, usedTypes: SkillType[] = [], signature = false): { mult: number; effect: Effect } {
   if (mission.track === 'boss') return usedTypes.includes(type) ? { mult: 1, effect: 'normal' } : { mult: 2, effect: 'fresh' };
   if (mission.weak.includes(type)) return { mult: 2, effect: 'super' };
-  if (mission.resist.includes(type)) return { mult: 0.5, effect: 'weak' };
+  if (mission.resist.includes(type) && !signature) return { mult: 0.5, effect: 'weak' };
   return { mult: 1, effect: 'normal' };
 }
+
+export const cooldownFor = (move: Move) => (move.signature ? SIGNATURE_COOLDOWN : COOLDOWN);
 
 export interface LogLine {
   text: string;
@@ -256,10 +290,10 @@ export function comboFor(s: BattleState, type: SkillType): number {
 
 /** What a skill would do right now with a "good" tap (shown on the button before you tap it). */
 export function preview(s: BattleState, f: Fighter, move: Move, timing: Timing = 'good'): { damage: number; effect: Effect; glitch: boolean; combo: number } {
-  const { mult, effect } = effectOf(s.mission, move.type, s.usedTypes);
+  const { mult, effect } = effectOf(s.mission, move.type, s.usedTypes, move.signature);
   const glitch = move.type === s.glitch;
   const combo = comboFor(s, move.type);
-  const m = mult * (glitch ? GLITCH_MULT : 1) * (1 + COMBO_STEP * combo) * TIMING_MULT[timing] * (s.weaken > 0 ? 1.5 : 1);
+  const m = mult * (move.signature ? SIGNATURE_MULT : 1) * (glitch ? GLITCH_MULT : 1) * (1 + COMBO_STEP * combo) * TIMING_MULT[timing] * (s.weaken > 0 ? 1.5 : 1);
   return { damage: Math.max(1, Math.round(powerOf(s, f) * m)), effect, glitch, combo };
 }
 
@@ -365,6 +399,7 @@ export function playerMove(s: BattleState, a: Action): BattleState {
     const teamCombo = roundTypes.length >= 3 && s.roundTypes.length < 3;
     const bits = [
       timing === 'perfect' ? 'PERFECT' : timing === 'miss' ? 'Oops' : '',
+      move.signature ? 'signature' : '',
       p.effect === 'super' ? 'super effective' : p.effect === 'fresh' ? 'new type ×2' : p.effect === 'weak' ? 'not very effective' : '',
       p.glitch ? 'glitch ⚡' : '',
       p.combo ? `combo +${p.combo * 20}%` : '',
@@ -373,7 +408,7 @@ export function playerMove(s: BattleState, a: Action): BattleState {
       ...s,
       acted: [...s.acted, f.key],
       lastActed: f.key,
-      cooldown: { ...s.cooldown, [`${f.key}:${a.move}`]: COOLDOWN },
+      cooldown: { ...s.cooldown, [`${f.key}:${a.move}`]: cooldownFor(move) },
       charge: {
         ...s.charge,
         [f.key]: Math.min(CHARGE_FULL, (s.charge[f.key] ?? 0) + CHARGE_HIT + (timing === 'perfect' ? CHARGE_PERFECT : 0) + (great ? CHARGE_GREAT : 0)),

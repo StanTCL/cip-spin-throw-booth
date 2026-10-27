@@ -30,7 +30,7 @@ export function parseCollection(m: string): MyCard[] {
     .split('.')
     .map((part): MyCard | null => {
       const [c, w] = part.split('~');
-      return decodeCard(c ?? '') ? { c: c.toUpperCase(), w: w && /^[a-z]+-[a-z]+-\d{1,6}$/.test(w) ? w : undefined } : null;
+      return decodeCard(c ?? '') ? { c: c.toUpperCase(), w: w && /^[a-z]+-[a-z]+-(\d{1,6}|[2-9]-\d{1,4})$/.test(w) ? w : undefined } : null;
     })
     .filter((x): x is MyCard => !!x);
 }

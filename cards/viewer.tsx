@@ -13,7 +13,7 @@ import { decodeCard, encodeCard, formatCode, normaliseCode } from './code';
 import { EDITION_STYLE } from './edition';
 import { roleById, TRACKS } from './roles';
 import { errorText, loadStore, storeKind, WallCard } from './store';
-import { displayWordCode, looksLikeWordCode, parseWordCode } from './words';
+import { displayWordCode, looksLikeWordCode, parseWordCode, wordCodeFor } from './words';
 import { nicknameProblem, tidyNickname } from './nickname';
 import { PathwayPanel } from './Pathway';
 import { Collection, MyCard as CollectionCard, parseCollection } from './Collection';
@@ -85,7 +85,8 @@ function readAddress(): { card: CardData | null; word: string | null; badCode: b
   const w = p.get('w') ? parseWordCode(p.get('w')!) : null;
   if (c) {
     const card = decodeCard(c);
-    return { card, word: card ? w : null, badCode: !card };
+    // The word code can always be worked out from the card itself (links from a collection may not carry it).
+    return { card, word: card ? w ?? (storeKind() !== 'none' ? wordCodeFor(normaliseCode(c), card.serial) : null) : null, badCode: !card };
   }
   if (p.has('r')) return { card: cardFromParams(p), word: null, badCode: false }; // older testing links
   return { card: null, word: w, badCode: false };

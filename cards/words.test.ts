@@ -73,3 +73,18 @@ describe('suggested player names', () => {
     }
   });
 });
+
+describe('short word codes with stations', () => {
+  it('uses the card number at its station: short, like captain-hercules-32', async () => {
+    const { wordCodeFor, wordNumber } = await import('./words');
+    expect(wordNumber(10032)).toBe('32');
+    expect(wordNumber(20032)).toBe('2-32');
+    expect(wordNumber(42)).toBe('42');
+    expect(wordCodeFor('X1PEAP4DA', 10032)).toMatch(/^[a-z]+-[a-z]+-32$/);
+    const two = wordCodeFor('X1PEAP4DA', 20032);
+    expect(two).toMatch(/^[a-z]+-[a-z]+-2-32$/);
+    expect(parseWordCode(two.toUpperCase().replace(/-/g, ' '))).toBe(two);
+    expect(looksLikeWordCode('Brave Penguin 2 32')).toBe(true);
+    expect(parseWordCode('brave penguin 1 32')).toBeNull(); // station 1 has no station part
+  });
+});

@@ -29,9 +29,20 @@ export const ANIMALS = [
 
 const pick = <T,>(list: T[], rand: () => number) => list[Math.min(list.length - 1, Math.floor(rand() * list.length))];
 
-/** A new word code for card number `serial`. */
+/**
+ * The number part of a word code: the card's number at its station, short like "32".
+ * Station 1 (or a single booth): "32". Station 2 and up add the station: "2-32".
+ */
+export function wordNumber(serial: number): string {
+  if (serial < 10000) return String(serial); // older cards, before station numbers
+  const station = Math.floor(serial / 10000);
+  const n = serial % 10000;
+  return station <= 1 ? String(n) : `${station}-${n}`;
+}
+
+/** A new word code for card number `serial`, e.g. brave-penguin-32 (station 2: brave-penguin-2-32). */
 export function makeWordCode(serial: number, rand: () => number = Math.random): string {
-  return `${pick(ADJECTIVES, rand)}-${pick(ANIMALS, rand)}-${serial}`;
+  return `${pick(ADJECTIVES, rand)}-${pick(ANIMALS, rand)}-${wordNumber(serial)}`;
 }
 
 /** "brave-penguin-42" → "BRAVE-PENGUIN-42" (for showing on screens). */
@@ -80,17 +91,27 @@ export function parseWordCode(input: string): string | null {
     .replace(/#/g, ' ')
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
-  if (parts.length !== 3 || !/^\d{1,6}$/.test(parts[2])) return null;
+  // adjective animal number, or adjective animal station number (stations 2–9)
+  const nums = parts.slice(2);
+  const ok =
+    (nums.length === 1 && /^\d{1,6}$/.test(nums[0])) ||
+    (nums.length === 2 && /^[2-9]$/.test(nums[0]) && /^\d{1,4}$/.test(nums[1]));
+  if (!ok) return null;
   const adj = closest(parts[0], ADJECTIVES);
   const animal = closest(parts[1], ANIMALS);
   if (!adj || !animal) return null;
-  return `${adj}-${animal}-${Number(parts[2])}`;
+  return `${adj}-${animal}-${nums.map((x) => Number(x)).join('-')}`;
 }
 
 /** True if this looks like a word code rather than a 9-character card code. */
 export function looksLikeWordCode(input: string): boolean {
   const parts = input.toLowerCase().replace(/#/g, ' ').split(/[^a-z0-9]+/).filter(Boolean);
-  return parts.length === 3 && /^[a-z]{2,}$/.test(parts[0]) && /^[a-z]{2,}$/.test(parts[1]) && /^\d{1,6}$/.test(parts[2]);
+  return (
+    (parts.length === 3 || parts.length === 4) &&
+    /^[a-z]{2,}$/.test(parts[0]) &&
+    /^[a-z]{2,}$/.test(parts[1]) &&
+    parts.slice(2).every((x) => /^\d{1,6}$/.test(x))
+  );
 }
 
 /**

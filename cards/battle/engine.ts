@@ -38,15 +38,18 @@ export interface Fighter {
   ability: { name: string; kind: AbilityKind; text: string };
 }
 
-/** Base power by edition; each rank above Intern adds 2. */
+/**
+ * Base power by edition; each rank above Intern adds 2. Explorer cards (from the quiz or packs)
+ * are the weakest; booth editions climb one step each, up to Legendary.
+ */
 export const EDITION_POWER: Record<Fighter['edition'], number> = {
-  starter: 4,
-  explorer: 4,
-  common: 5,
-  uncommon: 6,
-  rare: 7,
-  epic: 8,
-  legendary: 10,
+  starter: 3,
+  explorer: 3,
+  common: 4,
+  uncommon: 5,
+  rare: 6,
+  epic: 7,
+  legendary: 8,
 };
 
 /**
@@ -83,7 +86,7 @@ export const ANSWER_POWER = 2; // +power for the rest of the round after a right
 export const CURVEBALL_ROUND = 2;
 /** The problem bar by team size (1, 2, 3 cards): fewer cards, a smaller problem. */
 export const TEAM_HP = [0.3, 0.55, 1];
-export const HP_SCALE = 4.0;
+export const HP_SCALE = 3.3;
 export const GROW_SCALE = 2;
 export const BOSS_HP_PER_RANK = 10;
 
@@ -126,7 +129,7 @@ export const STARTER: Fighter = {
   name: 'CIP Student',
   track: null,
   edition: 'starter',
-  power: 4,
+  power: 3,
   rank: 0,
   xp: 0,
   moves: [

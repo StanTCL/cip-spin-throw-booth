@@ -616,7 +616,11 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
         </div>
       )}
 
-      {tab === 'missions' && <Missions list={list} explored={explored} onProgress={() => {
+      {tab === 'missions' && <Missions list={list} explored={explored} onUnlockMore={() => {
+            setTab('cards');
+            setView('set');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }} onProgress={() => {
             setMissionTick((n) => n + 1);
             setExplored(explorerCards());
           }} />}

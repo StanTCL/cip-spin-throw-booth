@@ -41,7 +41,7 @@ const TEAM_SIZE = 3;
 
 // ---------- the Missions tab ----------
 
-export const Missions: React.FC<{ list: MyCard[]; explored: number[]; onProgress?: () => void }> = ({ list, explored, onProgress }) => {
+export const Missions: React.FC<{ list: MyCard[]; explored: number[]; onProgress?: () => void; onUnlockMore?: () => void }> = ({ list, explored, onProgress, onUnlockMore }) => {
   const [progress, setProgress] = useState<MissionProgress>(loadProgress);
   const [open, setOpen] = useState<Mission | null>(null);
   const cleared = MISSIONS.filter((m) => m.id !== BOSS_ID && (progress.stars[m.id] ?? 0) > 0).length;
@@ -71,6 +71,19 @@ export const Missions: React.FC<{ list: MyCard[]; explored: number[]; onProgress
         </div>
         <p className="mt-2 text-[11px] font-bold text-slate-500">★★★ = a card pack · Beat the boss = promotion + pack</p>
       </div>
+
+      {onUnlockMore && new Set([...list.map(({ c }) => decodeCard(c)?.roleId), ...explored]).size < 3 && (
+        <button
+          onClick={onUnlockMore}
+          className="rounded-2xl border border-cyan-300/40 bg-cyan-400/10 px-3 py-2.5 text-left flex items-center gap-3 active:scale-[0.98] transition-transform"
+        >
+          <span className="text-2xl">🧠</span>
+          <span className="flex-1 text-[13px] font-black leading-snug text-cyan-100">
+            Need a bigger team? Unlock more careers with the quiz
+          </span>
+          <span className="text-cyan-200 font-black">▸</span>
+        </button>
+      )}
 
       <div className="flex flex-col gap-2">
         {MISSIONS.map((m) => {

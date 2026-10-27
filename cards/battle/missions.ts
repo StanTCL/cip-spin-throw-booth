@@ -162,7 +162,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'new-rules', track: 'fintech', name: 'New rules deadline', icon: '📜',
     story: 'A new law says the bank app must check every payment by Friday.',
-    hp: 40, deadline: 5, weak: ['finance', 'secure'], resist: ['connect'],
+    hp: 36, deadline: 5, weak: ['finance', 'secure'], resist: ['connect'],
     threats: [
       { kind: 'clock', text: 'The auditors arrive early' },
       { kind: 'grow', amount: 5, text: 'Another rule is added' },

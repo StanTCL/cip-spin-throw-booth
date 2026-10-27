@@ -1,0 +1,186 @@
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+
+/**
+ * Moving and resizing parts of a booth screen to fit the screen at the venue (like the wheel's
+ * own drag-and-resize). Staff turn on "Arrange" from the staff menu; each part then shows a
+ * dashed outline: drag it to move, use − / + to resize, ↺ to put it back. Saved on this laptop.
+ */
+
+export interface Place {
+  x: number;
+  y: number;
+  s: number;
+}
+type Layout = Record<string, Place>;
+
+const KEY = 'cipScreenLayout_v1';
+let layout: Layout = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) || '{}');
+  } catch {
+    return {};
+  }
+})();
+let arranging = false;
+/**
+ * Layout lock: when on, nothing on the booth screens can be moved or resized (the throw screen's
+ * parts, the wheel screen's parts and the screen size), so a nudge on the day can't undo the setup.
+ */
+export const LOCK_KEY = 'cipLayoutLock_v1';
+let locked = (() => {
+  try {
+    return localStorage.getItem(LOCK_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
+const subs = new Set<() => void>();
+const emit = () => subs.forEach((f) => f());
+const subscribe = (f: () => void) => {
+  subs.add(f);
+  return () => subs.delete(f);
+};
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(layout));
+  } catch {
+    /* ignore */
+  }
+}
+
+export const arrange = {
+  set(on: boolean) {
+    arranging = on && !locked;
+    emit();
+  },
+  get on() {
+    return arranging;
+  },
+  get locked() {
+    return locked;
+  },
+  lock(on: boolean) {
+    locked = on;
+    if (on) arranging = false;
+    try {
+      if (on) localStorage.setItem(LOCK_KEY, '1');
+      else localStorage.removeItem(LOCK_KEY);
+    } catch {
+      /* ignore */
+    }
+    emit();
+  },
+  subscribe,
+  place(id: string): Place {
+    return layout[id] ?? { x: 0, y: 0, s: 1 };
+  },
+  update(id: string, p: Partial<Place>) {
+    if (locked) return;
+    layout = { ...layout, [id]: { ...arrange.place(id), ...p } };
+    save();
+    emit();
+  },
+  reset(prefix?: string) {
+    if (locked) return;
+    layout = prefix ? Object.fromEntries(Object.entries(layout).filter(([k]) => !k.startsWith(prefix))) : {};
+    save();
+    emit();
+  },
+};
+
+let snapshot = { arranging, layout, locked };
+export function useArrange() {
+  return useSyncExternalStore(subscribe, () => {
+    if (snapshot.arranging !== arranging || snapshot.layout !== layout || snapshot.locked !== locked) snapshot = { arranging, layout, locked };
+    return snapshot;
+  });
+}
+
+const STEP = 0.05;
+
+/** A part of a screen that staff can move and resize. */
+export const Arrangeable: React.FC<{ id: string; label: string; className?: string; style?: React.CSSProperties; children: React.ReactNode; origin?: string }> = ({
+  id,
+  label,
+  className = '',
+  style,
+  children,
+  origin = 'center',
+}) => {
+  const { arranging: on } = useArrange();
+  const p = arrange.place(id);
+  const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    if (!dragging) return;
+    const move = (e: PointerEvent) => {
+      const d = drag.current;
+      if (!d) return;
+      arrange.update(id, { x: Math.round(d.px + e.clientX - d.x), y: Math.round(d.py + e.clientY - d.y) });
+    };
+    const up = () => {
+      drag.current = null;
+      setDragging(false);
+      document.body.style.userSelect = '';
+    };
+    document.body.style.userSelect = 'none';
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+  }, [dragging, id]);
+
+  const moved = p.x !== 0 || p.y !== 0 || p.s !== 1;
+  return (
+    <div
+      className={`relative ${className}`}
+      style={{ ...style, transform: moved ? `translate(${p.x}px, ${p.y}px) scale(${p.s})` : style?.transform, transformOrigin: origin }}
+    >
+      {children}
+      {on && (
+        <div
+          className="absolute inset-0 z-[900] rounded-xl border-2 border-dashed border-amber-400/90 bg-amber-400/5 cursor-move select-none touch-none"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            drag.current = { x: e.clientX, y: e.clientY, px: p.x, py: p.y };
+            setDragging(true);
+          }}
+        >
+          <div className="absolute left-1 top-1 flex items-center gap-1 rounded-lg bg-amber-400 px-1.5 py-1 text-slate-950 text-[11px] font-black shadow-lg" onPointerDown={(e) => e.stopPropagation()}>
+            <span className="px-1">✥ {label}</span>
+            <button className="w-6 h-6 rounded bg-slate-950/15 hover:bg-slate-950/25" onClick={() => arrange.update(id, { s: Math.max(0.4, +(p.s - STEP).toFixed(2)) })} aria-label={`Smaller ${label}`}>
+              −
+            </button>
+            <span className="tabular-nums w-9 text-center">{Math.round(p.s * 100)}%</span>
+            <button className="w-6 h-6 rounded bg-slate-950/15 hover:bg-slate-950/25" onClick={() => arrange.update(id, { s: Math.min(2, +(p.s + STEP).toFixed(2)) })} aria-label={`Bigger ${label}`}>
+              +
+            </button>
+            <button className="w-6 h-6 rounded bg-slate-950/15 hover:bg-slate-950/25" onClick={() => arrange.update(id, { x: 0, y: 0, s: 1 })} aria-label={`Reset ${label}`}>
+              ↺
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** The banner shown while arranging, with a Done button. */
+export const ArrangeBar: React.FC<{ screen: string; prefix: string }> = ({ screen, prefix }) => {
+  const { arranging: on } = useArrange();
+  if (!on) return null;
+  return (
+    <div className="fixed left-1/2 -translate-x-1/2 bottom-4 z-[950] flex items-center gap-2 rounded-2xl bg-amber-400 text-slate-950 px-4 py-2 shadow-2xl text-[13px] font-black">
+      Arranging the {screen}: drag the dashed boxes, − / + to resize
+      <button onClick={() => arrange.reset(prefix)} className="rounded-lg bg-slate-950/15 hover:bg-slate-950/25 px-2 py-1">
+        Reset all
+      </button>
+      <button onClick={() => arrange.set(false)} className="rounded-lg bg-slate-950 text-amber-300 px-3 py-1">
+        Done
+      </button>
+    </div>
+  );
+};

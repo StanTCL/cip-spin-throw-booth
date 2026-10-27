@@ -1,0 +1,41 @@
+/* Tailwind is now installed locally (it used to load from cdn.tailwindcss.com),
+   so the game is styled correctly with no internet. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Moved here unchanged from the old inline <style> in index.html. */
+body {
+  font-family: 'Inter', sans-serif;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.wheel-transition {
+  transition: transform 5s cubic-bezier(0.1, 0, 0.2, 1);
+}
+@keyframes gradient {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+.animate-gradient {
+  background-size: 200% 200%;
+  animation: gradient 15s ease infinite;
+}
+/* Answer timer and auto-continue bars (Phase 1). */
+@keyframes cip-countdown {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+@keyframes cip-pop {
+  from { transform: scale(0.2) rotate(-30deg); opacity: 0; }
+  to { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

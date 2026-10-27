@@ -1,0 +1,312 @@
+/*
+ * Holographic card effect. Our own implementation of the well-known technique (CSS 3D
+ * transforms + gradient layers with blend modes, driven by CSS variables from pointer,
+ * touch or phone tilt). Inspired by the look of simeydotme/pokemon-cards-css; no code
+ * copied from it (that project is GPL-3.0).
+ *
+ * Variables set by HoloCard every frame:
+ *   --rx, --ry   tilt (deg)          --px, --py  light position (%)
+ *   --hyp        0-1, how far from centre the light is
+ *   --flip       flip angle (deg): 0 front, 180 back
+ */
+
+.holo {
+  --rx: 0deg;
+  --ry: 0deg;
+  --px: 50%;
+  --py: 50%;
+  --hyp: 0;
+  --flip: 0deg;
+  --ed: #cbd5e1;
+  --ed2: #64748b;
+  --track: #3b82f6;
+  position: relative;
+  /* Width : height. Keep in step with CARD_RATIO in HoloCard.tsx. */
+  aspect-ratio: 1 / 1.53;
+  perspective: 1100px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+.holo__body {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx)) rotateY(calc(var(--ry) + var(--flip)));
+  will-change: transform;
+}
+
+.holo__face {
+  position: absolute;
+  inset: 0;
+  border-radius: 4.2% / 2.75%;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow:
+    0 0.8em 2.4em rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.holo__back {
+  transform: rotateY(180deg);
+}
+
+/* ---------- Frame (both sides) ----------
+ * The finished card picture (2:3) sits inside a thin frame in the edition's colours, with a
+ * strip at the bottom: the edition and number on the front, the player's result on the back.
+ * The picture itself is never painted over (apart from the light layers).
+ * In em (1em = card width / 20): side frame 0.5em, picture 19em x 28.5em, strip 1.6em.
+ */
+
+.holo__frame {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.5em 0.5em 0;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.35), transparent 40%, rgba(0, 0, 0, 0.25)),
+    linear-gradient(160deg, var(--ed), var(--ed2) 55%, var(--ed));
+}
+
+.holo__pic {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 0.4em;
+  overflow: hidden;
+  background: #020617;
+  box-shadow: 0 0 0 0.06em rgba(0, 0, 0, 0.6);
+}
+
+.holo__pic > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.holo__strip {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+  padding: 0 0.35em;
+  font-size: 0.5em;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #0f172a;
+  white-space: nowrap;
+}
+.holo__strip b {
+  font-weight: 900;
+}
+.holo__strip span:last-child {
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Placeholder front (until the card's picture is approved) ---------- */
+
+.holo__ph {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  padding: 0.8em 0.8em 0.7em;
+  color: #f8fafc;
+  background:
+    radial-gradient(120% 60% at 50% 30%, color-mix(in srgb, var(--track) 40%, transparent), transparent 70%),
+    linear-gradient(180deg, #111827, #020617);
+  border: 0.15em solid #f97316;
+  border-radius: inherit;
+}
+.holo__ph-school {
+  font-size: 0.45em;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  color: #fdba74;
+  text-align: center;
+}
+.holo__ph-title {
+  font-size: 1.15em;
+  font-weight: 900;
+  line-height: 1.05;
+  text-transform: uppercase;
+  text-align: center;
+  letter-spacing: -0.01em;
+}
+.holo__ph-art {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  border-radius: 0.4em;
+  overflow: hidden;
+  border: 0.1em solid color-mix(in srgb, var(--track) 70%, transparent);
+}
+.holo__ph-art svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.holo__ph-soon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.6em;
+  text-align: center;
+  font-size: 0.42em;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+}
+.holo__ph-does {
+  font-size: 0.56em;
+  line-height: 1.3;
+  text-align: center;
+  color: #e2e8f0;
+}
+.holo__ph-skills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25em;
+}
+.holo__ph-skills span {
+  border-radius: 0.3em;
+  border: 1px solid rgba(249, 115, 22, 0.6);
+  background: rgba(255, 255, 255, 0.05);
+  padding: 0.3em 0.4em;
+  font-size: 0.46em;
+  font-weight: 700;
+  text-align: center;
+}
+.holo__ph-ability {
+  border-radius: 0.35em;
+  padding: 0.35em 0.5em;
+  background: linear-gradient(90deg, #4d7c0f, #65a30d);
+  font-size: 0.52em;
+  line-height: 1.3;
+  text-align: center;
+}
+.holo__ph-ability b {
+  font-weight: 900;
+}
+.holo__ph-diploma {
+  font-size: 0.44em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-align: center;
+  color: #cbd5e1;
+}
+
+/* ---------- Light layers ---------- */
+
+.holo__glare,
+.holo__shine,
+.holo__foil,
+.holo__sparkle {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+/* Every card: a soft light that follows the tilt. */
+.holo__glare {
+  background: radial-gradient(farthest-corner circle at var(--px) var(--py), rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0.18) 28%, rgba(0, 0, 0, 0.35) 95%);
+  mix-blend-mode: overlay;
+  opacity: calc(0.25 + var(--hyp) * 0.55);
+}
+
+/* Uncommon and up: a light band sweeping across as the card tilts. */
+.holo__shine {
+  background: linear-gradient(115deg, transparent 25%, rgba(255, 255, 255, 0.55) 47%, rgba(255, 255, 255, 0.1) 53%, transparent 70%);
+  background-size: 300% 300%;
+  background-position: var(--px) var(--py);
+  mix-blend-mode: soft-light;
+  opacity: calc(0.35 + var(--hyp) * 0.5);
+}
+.holo[data-edition='rare'] .holo__shine {
+  mix-blend-mode: overlay;
+}
+
+/* Epic and Legendary: rainbow foil over the art (Legendary: the whole card). */
+.holo__foil {
+  background:
+    repeating-linear-gradient(55deg, rgba(255, 255, 255, 0.0) 0%, rgba(255, 255, 255, 0.22) 1.5%, rgba(255, 255, 255, 0) 3%),
+    repeating-linear-gradient(115deg,
+      hsl(0, 100%, 72%) 0%,
+      hsl(45, 100%, 70%) 6%,
+      hsl(120, 90%, 68%) 12%,
+      hsl(190, 100%, 70%) 18%,
+      hsl(260, 100%, 74%) 24%,
+      hsl(320, 100%, 72%) 30%,
+      hsl(0, 100%, 72%) 36%);
+  background-size: 160% 160%, 400% 400%;
+  background-position: calc(100% - var(--px)) var(--py), var(--px) var(--py);
+  mix-blend-mode: color-dodge;
+  filter: brightness(0.75) contrast(1.4) saturate(1.3);
+  opacity: calc(0.3 + var(--hyp) * 0.45);
+}
+
+/* Legendary: glitter that twinkles against the tilt. */
+.holo__sparkle {
+  background:
+    radial-gradient(circle at 20% 30%, #fff 0.06em, transparent 0.12em) 0 0 / 2.1em 2.3em,
+    radial-gradient(circle at 70% 60%, #fff 0.05em, transparent 0.1em) 0 0 / 1.7em 1.9em,
+    radial-gradient(circle at 40% 80%, #fde68a 0.07em, transparent 0.13em) 0 0 / 2.7em 2.5em;
+  background-position: calc(var(--px) * -0.3) calc(var(--py) * -0.3), calc(var(--px) * 0.4) calc(var(--py) * 0.2), calc(var(--px) * -0.2) calc(var(--py) * 0.5);
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.15 + var(--hyp) * 0.85);
+}
+
+/* ---------- Back ---------- */
+
+.holo__backart {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(0deg, rgba(74, 222, 128, 0.07) 0 1px, transparent 1px 1.4em),
+    repeating-linear-gradient(90deg, rgba(74, 222, 128, 0.07) 0 1px, transparent 1px 1.4em),
+    radial-gradient(70% 55% at 50% 45%, #14532d, #020617 85%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  color: #e2e8f0;
+}
+.holo__backart img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.holo__backtitle {
+  position: relative;
+  font-weight: 900;
+  font-size: 1.6em;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+  text-shadow: 0 0 0.4em rgba(74, 222, 128, 0.8);
+}
+.holo__backsub {
+  position: relative;
+  font-size: 0.5em;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #86efac;
+}

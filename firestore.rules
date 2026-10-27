@@ -1,0 +1,48 @@
+rules_version = '2';
+
+// CIP Spin & Throw card database. Paste this into Firebase console → Firestore Database → Rules.
+// Change the e-mail below if you used a different booth account (it must match content/firebase.json).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isBooth() {
+      return request.auth != null && request.auth.token.email == 'toematoe@gmail.com';
+    }
+
+    match /cards/{word} {
+      // Anyone can look a card up and see the wall.
+      allow get, list: if true;
+
+      // Only the booth adds cards, with exactly these fields. A card made with the player's
+      // name goes straight onto the wall (nickname, showOnWall and claimedAt set at once).
+      allow create: if isBooth()
+        && request.resource.data.keys().hasOnly(['word', 'data', 'roleId', 'edition', 'accuracy', 'correct', 'questions', 'serial', 'day', 'hidden', 'createdAt', 'nickname', 'showOnWall', 'claimedAt'])
+        && (!('nickname' in request.resource.data) || (
+              request.resource.data.nickname is string
+              && request.resource.data.nickname.matches('^[A-Za-z0-9 ._-]{2,16}$')
+              && request.resource.data.showOnWall == true
+              && request.resource.data.claimedAt == request.time))
+        && request.resource.data.word == word
+        && request.resource.data.data is string && request.resource.data.data.size() == 9
+        && request.resource.data.edition in ['common', 'uncommon', 'rare', 'epic', 'legendary']
+        && request.resource.data.hidden == false
+        && request.resource.data.createdAt == request.time;
+
+      // The booth may only take a card off the wall (or put it back).
+      allow update: if isBooth()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden'])
+        && request.resource.data.hidden is bool;
+
+      // A player may add a nickname once and put the card on the wall.
+      allow update: if !('claimedAt' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'showOnWall', 'claimedAt'])
+        && request.resource.data.showOnWall == true
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.matches('^[A-Za-z0-9 ._-]{2,16}$')
+        && request.resource.data.claimedAt == request.time;
+
+      allow delete: if isBooth();
+    }
+  }
+}

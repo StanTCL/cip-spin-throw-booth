@@ -1,0 +1,5 @@
+{
+  "name": "CIP Wheel of Fortune",
+  "description": "An interactive Wheel of Fortune style quiz game for Republic Polytechnic's Common ICT Programme (CIP), featuring a spinning wheel, synced lyrics media player, and admin management system.",
+  "requestFramePermissions": []
+}

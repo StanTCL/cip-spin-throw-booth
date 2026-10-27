@@ -1,0 +1,5 @@
+{
+  "filename": "run.bat",
+  "description": "Windows Batch script to automate the local environment setup and execution.",
+  "content": "@echo off\r\nTITLE CIP Wheel of Fortune Launcher\r\necho Checking environment...\r\nnode -v >nul 2>&1\r\nif %errorlevel% neq 0 (\r\n    echo [ERROR] Node.js is required but not found.\r\n    echo Please install Node.js from https://nodejs.org/\r\n    pause\r\n    exit /b\r\n)\r\nif not exist node_modules (\r\n    echo Installing dependencies...\r\n    call npm install\r\n)\r\necho Starting local development server...\r\ncall npm run dev\r\npause"
+}

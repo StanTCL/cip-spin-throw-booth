@@ -1,0 +1,226 @@
+[
+  {
+    "id": "q1",
+    "text": "3, 9, 27, __. What is the next number in this pattern?",
+    "options": [
+      "36",
+      "54",
+      "81",
+      "243"
+    ],
+    "answer": "81",
+    "type": "MCQ",
+    "explanation": "Each number is 3 times the one before, so the next is 27 × 3 = 81. This is a question on pattern recognition. This enables the developers to identify trends within data or processes, leading to more efficient and effective code.",
+    "imageUrl": "https://images.unsplash.com/photo-1509228468518-180dd4864904?w=800&q=80"
+  },
+  {
+    "id": "q2",
+    "text": "You're building a pyramid with cups, starting with 1 cup at the top, then 2 in the next row, and so on. How many cups are needed for a 7-row pyramid?",
+    "options": [
+      "21",
+      "28",
+      "35",
+      "49"
+    ],
+    "answer": "28",
+    "type": "MCQ",
+    "explanation": "This problem involves decomposition and pattern recognition. Breaking down the pyramid row by row (1+2+3+4+5+6+7=28) demonstrates how complex problems can be solved by breaking them into smaller, manageable parts.",
+    "imageUrl": "https://images.unsplash.com/photo-1760931657899-c4b4cf664bc9?q=80&w=688&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
+  },
+  {
+    "id": "q3",
+    "text": "If a computer program repeatedly executes an instruction as long as a condition is true, this is known as a:",
+    "options": [
+      "Loop",
+      "End",
+      "Cycle",
+      "Flow"
+    ],
+    "answer": "Loop",
+    "type": "MCQ",
+    "explanation": "Loops are fundamental to computational thinking, representing iteration and repetition in algorithms. Understanding loops is crucial for process automation and efficient problem-solving in programming.",
+    "imageUrl": "https://images.unsplash.com/photo-1484417894907-623942c8ee29?w=800&q=80"
+  },
+  {
+    "id": "q4",
+    "text": "You're a secret agent. To decode a message, you need to reverse each word but keep their order. The original message is 'mission start'",
+    "options": [
+      "trats noissim",
+      "start mission",
+      "noissim start",
+      "noissim trats"
+    ],
+    "answer": "noissim trats",
+    "type": "MCQ",
+    "explanation": "Reversing the letters of each word is a simple cipher: a rule that scrambles a message so that someone who knows the rule can unscramble it. Real encryption uses far stronger rules, but the idea of transforming data step by step to protect it is the same.",
+    "imageUrl": "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=800&q=80"
+  },
+  {
+    "id": "q5",
+    "text": "A ladder has 10 steps. If a person climbs 2 steps up and then falls 1 step back, how many times do they need to repeat this to reach the top?",
+    "options": [
+      "5",
+      "8",
+      "9",
+      "10"
+    ],
+    "answer": "9",
+    "type": "MCQ",
+    "explanation": "Each round gains 1 step, so after 8 rounds the person is on step 8. On the 9th round they climb 2 steps and reach the top before they can slip back. Spotting this edge case is algorithmic thinking: simulating the process step by step instead of assuming the pattern holds to the very end.",
+    "imageUrl": "https://plus.unsplash.com/premium_photo-1711036292383-dd2c17c6fcd6?q=80&w=1316&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
+  },
+  {
+    "id": "q6",
+    "text": "In a game where the player should jump when pressing the space bar, which line of code is missing before the following:\n\nif (key == 'space') {\n  player.jump();\n}",
+    "options": [
+      "Wait for enter input",
+      "Listen for key press",
+      "Check if down is activated",
+      "Read keyboard input"
+    ],
+    "answer": "Listen for key press",
+    "type": "MCQ",
+    "explanation": "Debugging is a crucial computational thinking skill. This question tests logical reasoning and the ability to identify missing components in a system, demonstrating the importance of precise instructions in programming.",
+    "imageUrl": "https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=800&q=80"
+  },
+  {
+    "id": "q7",
+    "text": "An online support system is available only from 9 AM - 5 PM for basic users. During high-demand periods, support is available 24/7 for premium users, but still limited to regular hours for basic users. \n\nWhen is support available for basic and premium users?",
+    "options": [
+      "Both only during high-demand periods",
+      "Premium only in high-demand; otherwise, both 9 AM - 5 PM",
+      "Basic 9 AM - 5 PM; premium 24/7 in high-demand",
+      "Basic 9 AM - 5 PM; premium 24/7 always"
+    ],
+    "answer": "Basic 9 AM - 5 PM; premium 24/7 in high-demand",
+    "type": "MCQ",
+    "explanation": "This question tests logical analysis and conditional thinking. It requires evaluating multiple conditions (user type, time, demand) simultaneously - a key aspect of computational thinking used in programming logic and decision trees.",
+    "imageUrl": "https://images.unsplash.com/photo-1521737711867-e3b97375f902?w=800&q=80"
+  },
+  {
+    "id": "q8",
+    "text": "You have the word 'STOP' and you need to rearrange it to spell 'TOPS'. What is the minimum number of moves required if you can only swap adjacent characters?",
+    "options": [
+      "2",
+      "3",
+      "4",
+      "6"
+    ],
+    "answer": "3",
+    "type": "MCQ",
+    "explanation": "This problem involves algorithmic thinking and optimization. Finding the minimum number of swaps requires planning ahead and understanding how each move affects the solution - similar to how algorithms need to be optimized for efficiency.",
+    "imageUrl": "https://images.unsplash.com/photo-1525972475276-711875162dd1?q=80&w=687&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
+  },
+  {
+    "id": "q9",
+    "text": "When installing a new app, you must complete these steps: 1) Open the app, 2) Download it from the app store, 3) Accept the terms and conditions. What is the correct order?",
+    "options": [
+      "1, 3, 2",
+      "2, 1, 3",
+      "1, 2, 3",
+      "3, 2, 1"
+    ],
+    "answer": "2, 1, 3",
+    "type": "MCQ",
+    "explanation": "This question tests sequential thinking and logical ordering, which are essential skills in programming where the order of operations matters significantly.",
+    "imageUrl": "https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?q=80&w=1374&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
+  },
+  {
+    "id": "q10",
+    "text": "If today is Friday, what day of the week will it be 5 days from now?",
+    "options": [
+      "Thursday",
+      "Monday",
+      "Wednesday",
+      "Tuesday"
+    ],
+    "answer": "Wednesday",
+    "type": "MCQ",
+    "explanation": "This problem demonstrates modular arithmetic and cyclic patterns in programming. By understanding that days repeat every 7 (5 % 7 = 5), we can calculate that 5 days after Friday is Wednesday.",
+    "imageUrl": "https://images.unsplash.com/photo-1506784365847-bbad939e9335?w=800&q=80"
+  },
+  {
+    "id": "q11",
+    "text": "How many diplomas can you choose after completing Common ICT Programme (R58)?",
+    "options": [
+      "Three",
+      "Four",
+      "Six",
+      "Five"
+    ],
+    "answer": "Five",
+    "type": "MCQ",
+    "explanation": "Upon completion of the Common ICT Programme(R58), you will have a better understanding of all the diploma programmes available at SOI. Students can opt for one of the following diplomas: Applied AI & Analytics (R13), Cybersecurity & Digital Forensics (R55), Enterprise Cloud Computing & Management (R12), Financial Technology (R18), Information Technology (R47)",
+    "imageUrl": "https://www.rp.edu.sg/images/default-source/soi-images/soi-masthead-min.jpg"
+  },
+  {
+    "id": "q12",
+    "text": "Which award recognises RP students who excel in areas such as Sports, Arts, Leadership, Community Service, or personal resilience?",
+    "options": [
+      "RISE Award",
+      "Edusave Merit Bursary",
+      "Edusave Good Progress Award",
+      "Needy Student Fund"
+    ],
+    "answer": "RISE Award",
+    "type": "MCQ",
+    "explanation": "Students who shine beyond the classroom in areas such as Sports, Arts, Leadership, Community Service, or personal resilience are celebrated for their passion, commitment, and positive impact on the RP community.",
+    "imageUrl": "https://www.rp.edu.sg/images/default-source/graduation/graduation-2025/masthead/graduand-in-theatre.jpg"
+  },
+  {
+    "id": "q13",
+    "text": "What is the primary objective of the Common ICT Programme (CIP)?",
+    "options": [
+      "To provide specialized training in cybersecurity",
+      "To help students build a strong foundation in ICT and to better understand SOI diploma before choosing a diploma",
+      "To prepare students for immediate employment after one year",
+      "To offer certifications in AI and Cloud Computing only"
+    ],
+    "answer": "To help students build a strong foundation in ICT and to better understand SOI diploma before choosing a diploma",
+    "type": "MCQ",
+    "explanation": "The CIP equips students with a broad ICT foundation while giving them time to explore different aspects of ICT, ensuring they make an informed choice when selecting their diploma.",
+    "imageUrl": "https://www.rp.edu.sg/images/default-source/soi-images/full-time-courses-img/cip.jpg?sfvrsn=fcb95355_1"
+  },
+  {
+    "id": "q14",
+    "text": "Which of these diploma options prepares students to develop solutions for financial services?",
+    "options": [
+      "Diploma in Enterprise Cloud Computing & Management (DECM)",
+      "Diploma in Applied AI & Analytics (DAAA)",
+      "Diploma in Financial Technology (DFT)",
+      "Diploma in Cybersecurity & Digital Forensics (DCDF)"
+    ],
+    "answer": "Diploma in Financial Technology (DFT)",
+    "type": "MCQ",
+    "explanation": "The Diploma in Financial Technology (DFT) focuses on fintech skills, enabling students to create innovative solutions for financial services.",
+    "imageUrl": "https://www.rp.edu.sg/images/default-source/soi-images/full-time-courses-img/dft-2026.jpg?sfvrsn=4dc5b827_1"
+  },
+  {
+    "id": "q15",
+    "text": "What type of guidance is provided to students in CIP?",
+    "options": [
+      "Mentoring from lecturers and programme chairs",
+      "Career guidance through ECG counselling",
+      "Industry immersion activities",
+      "All of the above"
+    ],
+    "answer": "All of the above",
+    "type": "MCQ",
+    "explanation": "CIP students receive comprehensive support, including mentorship, career guidance, and real-world exposure through industry-related activities.",
+    "imageUrl": "https://www.rp.edu.sg/images/default-source/admission/admission-guides/admissions-a-level.jpg?sfvrsn=8e55babf_4"
+  },
+  {
+    "id": "q16",
+    "text": "What happens after students complete the one-year Common ICT Programme?",
+    "options": [
+      "They must apply separately for a 3-year diploma programme.",
+      "They are placed into one of the five SOI diplomas based on their interests and aptitude.",
+      "They automatically graduate with an ICT diploma.",
+      "They must complete an additional year before selecting a diploma."
+    ],
+    "answer": "They are placed into one of the five SOI diplomas based on their interests and aptitude.",
+    "type": "MCQ",
+    "explanation": "After completing CIP, students progress into one of the five SOI diplomas. Their selection is guided by their individual strengths and interests in the various ICT fields.",
+    "imageUrl": "https://www.rp.edu.sg/images/default-source/freshstart/students-walking-past-rp-logo.jpg"
+  }
+]

@@ -1,0 +1,1678 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import confetti from "canvas-confetti";
+import { decodeCard } from "../code";
+import { addExplorer } from "../explorer";
+import { randomRole, roleById } from "../roles";
+import type { MyCard } from "../Collection";
+import { Battle } from "./Battle";
+import { CardPack, XpBonus } from "./Pack";
+import {
+  Daily,
+  dailyFor,
+  localDate,
+  modifierLabel,
+  shiftHp,
+  shiftMission,
+  yesterdayOf,
+} from "./daily";
+import {
+  BattleOptions,
+  BattleState,
+  earnedStars,
+  effectOf,
+  Fighter,
+  isOverqualified,
+  Level,
+  LEVEL_ORDER,
+  LEVELS,
+  makeFighter,
+  Modifier,
+  RANKS,
+  rosterFrom,
+  startBattle,
+  starsFor,
+  teamBonus,
+  teamPower,
+} from "./engine";
+import { BOSS_ID, Mission, MISSIONS } from "./missions";
+import {
+  Art,
+  btnGrey,
+  btnRed,
+  buzz,
+  CSS,
+  dayFor,
+  missionColour,
+  missionTag,
+  Overlay,
+  ProblemIcon,
+  RankBadge,
+  shortName,
+  Stars,
+  TypeChip,
+} from "./parts";
+import {
+  addXp,
+  BOSS_UNLOCK,
+  levelOpen,
+  loadProgress,
+  missionStars,
+  MissionProgress,
+  recordDaily,
+  recordResult,
+  recordShift,
+  claimPack,
+  starsOf,
+  totalStars,
+} from "./progress";
+import { TYPES } from "./types";
+
+/**
+ * Level Up: Missions. A single-player, turn-based card battle on the phone with the cards
+ * you've collected. Missions are real workplace problems, weak to certain skill types, so
+ * sending the right careers is how you win.
+ *
+ * - Three levels per mission (Intern, Pro, Expert), each with its own 3 stars. A team stronger
+ *   than a level's power limit is "overqualified": at most 1 star and no card pack there.
+ * - ★★★ on Pro or Expert, the boss and the daily challenge give card packs (random careers;
+ *   duplicates become experience). Beating the boss promotes the team.
+ * - Daily challenge (one mission a day with a twist) and an endless shift (how many problems
+ *   can one team fix in a row?). Career medals for winning each level with a career.
+ * Everything stays on this phone.
+ */
+
+export { RankBadge };
+
+const TEAM_SIZE = 3;
+const MEDALS = ["", "🥉", "🥈", "🥇"];
+const MEDAL_NAMES = ["", "Bronze", "Silver", "Gold"];
+
+type Mode =
+  | { kind: "mission"; mission: Mission }
+  | { kind: "daily"; daily: Daily }
+  | { kind: "shift" };
+
+const clearedCount = (p: MissionProgress) =>
+  MISSIONS.filter((m) => m.id !== BOSS_ID && missionStars(p, m.id) > 0).length;
+
+/**
+ * Features appear one at a time, so a first-time player only sees missions, teams and skills:
+ * levels after the first win, the daily challenge after 3 missions, the endless shift after the boss.
+ */
+const DAILY_UNLOCK = 3;
+function features(p: MissionProgress) {
+  return {
+    levels: p.wins > 0 || totalStars(p) > 0,
+    daily: clearedCount(p) >= DAILY_UNLOCK,
+    shift: missionStars(p, BOSS_ID) > 0,
+  };
+}
+type Feature = keyof ReturnType<typeof features>;
+
+const SEEN_KEY = "cipMissionsSeen";
+function seenFeatures(): Feature[] {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]");
+  } catch {
+    return [];
+  }
+}
+function markSeen(f: Feature) {
+  try {
+    const now = seenFeatures();
+    if (!now.includes(f))
+      localStorage.setItem(SEEN_KEY, JSON.stringify([...now, f]));
+  } catch {
+    /* ignore */
+  }
+}
+
+const NewBadge: React.FC = () => (
+  <span
+    className="absolute -top-2 -right-1 z-10 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white shadow-lg"
+    style={{ animation: "m-bounce 1s ease-in-out infinite" }}
+  >
+    New!
+  </span>
+);
+
+// ---------- the Missions tab ----------
+
+export const Missions: React.FC<{
+  list: MyCard[];
+  explored: number[];
+  onProgress?: () => void;
+  onUnlockMore?: () => void;
+}> = ({ list, explored, onProgress, onUnlockMore }) => {
+  const [progress, setProgress] = useState<MissionProgress>(loadProgress);
+  const [mode, setMode] = useState<Mode | null>(null);
+  const [seen, setSeen] = useState<Feature[]>(seenFeatures);
+  const on = features(progress);
+  const isNew = (f: Feature) => on[f] && !seen.includes(f);
+  const see = (f: Feature) => {
+    markSeen(f);
+    setSeen(seenFeatures());
+  };
+  const cleared = clearedCount(progress);
+  const bossOpen = cleared >= BOSS_UNLOCK;
+  const promoted = Object.values(progress.ranks).filter((r) => r > 0).length;
+  const today = localDate();
+  const daily = useMemo(() => dailyFor(today), [today]);
+  const dailyDone = progress.daily.lastWon === today;
+  const streak =
+    progress.daily.lastWon === today || progress.daily.lastWon === yesterdayOf()
+      ? progress.daily.streak
+      : 0;
+  const twist = modifierLabel(daily.modifier);
+
+  return (
+    <div className="flex flex-col gap-3" role="tabpanel">
+      <style>{CSS}</style>
+      <div className="text-center">
+        <h2 className="text-3xl font-black italic uppercase tracking-tight leading-none pr-[0.15em] pb-1 text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500">
+          Missions
+        </h2>
+        <p className="text-[13px] font-bold text-slate-300">
+          Real IT problems. Send the right careers!
+        </p>
+        <div className="mt-2 flex flex-wrap justify-center gap-1.5 text-xs font-black">
+          <span className="rounded-full bg-amber-400/15 text-amber-200 px-3 py-1">
+            ★ {totalStars(progress)}/{MISSIONS.length * 9}
+          </span>
+          <span className="rounded-full bg-white/10 text-slate-200 px-3 py-1">
+            ✓ {cleared}/{MISSIONS.length - 1}
+          </span>
+          {promoted > 0 && (
+            <span className="rounded-full bg-orange-400/15 text-orange-200 px-3 py-1 inline-flex items-center gap-1">
+              <RankBadge rank={1} size={11} /> {promoted}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {onUnlockMore &&
+        new Set([...list.map(({ c }) => decodeCard(c)?.roleId), ...explored])
+          .size < 3 && (
+          <button
+            onClick={onUnlockMore}
+            className="rounded-2xl border border-cyan-300/40 bg-cyan-400/10 px-3 py-2.5 text-left flex items-center gap-3 active:scale-[0.98] transition-transform"
+          >
+            <span className="text-2xl">🧠</span>
+            <span className="flex-1 text-[13px] font-black leading-snug text-cyan-100">
+              Need a bigger team? Unlock more careers with the quiz
+            </span>
+            <span className="text-cyan-200 font-black">▸</span>
+          </button>
+        )}
+
+      {/* What unlocks next (one line) */}
+      {!on.levels && (
+        <p className="text-center text-[12px] font-black text-slate-400">
+          🎯 Win a mission to unlock 🟢🟠🔴 levels
+        </p>
+      )}
+      {on.levels && !on.daily && (
+        <p className="text-center text-[12px] font-black text-slate-400">
+          🔒 Next: 📅 Daily challenge · clear {DAILY_UNLOCK} missions ({cleared}
+          /{DAILY_UNLOCK})
+        </p>
+      )}
+      {on.daily && !on.shift && (
+        <p className="text-center text-[12px] font-black text-slate-400">
+          🔒 Next: ♾️ Endless shift · beat the boss
+        </p>
+      )}
+      {isNew("levels") && (
+        <button
+          onClick={() => see("levels")}
+          aria-label="Levels unlocked. Tap to close."
+          className="relative rounded-2xl border-2 border-orange-400/60 bg-gradient-to-b from-orange-500/20 to-transparent px-3 pt-3 pb-2 flex flex-col items-center gap-2"
+          style={{ animation: "m-stamp 450ms ease-out both" }}
+        >
+          <NewBadge />
+          <span className="text-[17px] font-black italic uppercase tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-orange-400 to-amber-300 pr-1">
+            🔓 Levels unlocked!
+          </span>
+          <span className="grid grid-cols-3 gap-2 w-full">
+            {LEVEL_ORDER.map((l, i) => (
+              <span
+                key={l}
+                className="rounded-xl py-2 flex flex-col items-center gap-0.5"
+                style={{
+                  background: `${LEVELS[l].colour}22`,
+                  boxShadow: `inset 0 0 0 1.5px ${LEVELS[l].colour}88`,
+                  animation: `m-star 450ms ${200 + i * 150}ms cubic-bezier(.2,.9,.3,1.3) both`,
+                }}
+              >
+                <span className="text-2xl leading-none">{LEVELS[l].icon}</span>
+                <span className="text-[12px] font-black uppercase" style={{ color: LEVELS[l].colour, filter: "brightness(1.3)" }}>
+                  {LEVELS[l].name}
+                </span>
+                <span className="text-[13px] leading-none">{l === "intern" ? "⭐" : "⭐ 🎁"}</span>
+              </span>
+            ))}
+          </span>
+          <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Tap to close</span>
+        </button>
+      )}
+
+      {/* Daily challenge */}
+      {on.daily && (
+        <button
+          onClick={() => {
+            see("daily");
+            setMode({ kind: "daily", daily });
+          }}
+          className="relative text-left rounded-2xl border-2 border-cyan-300/50 bg-gradient-to-r from-cyan-500/20 via-sky-500/10 to-fuchsia-500/15 px-3 py-3 flex items-center gap-3 active:scale-[0.98] transition-transform"
+        >
+          <ProblemIcon m={daily.mission} size={52} />
+          <span className="flex-1 min-w-0">
+            <span className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-cyan-200">
+              📅 Daily challenge
+              {streak > 0 && (
+                <span className="rounded-full bg-orange-500/25 text-orange-200 px-1.5 tracking-normal">
+                  🔥 {streak}
+                </span>
+              )}
+            </span>
+            <span className="block text-[15px] font-black leading-tight truncate">
+              {shortName(daily.mission)}
+            </span>
+            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-black/30 px-2 py-0.5 text-[11px] font-black text-cyan-100">
+              {twist.icon} {twist.text}
+            </span>
+          </span>
+          <span className="shrink-0 text-center">
+            {dailyDone ? (
+              <span className="block text-[11px] font-black text-emerald-300">
+                ✓ Done
+                <br />
+                <span className="text-slate-400 font-bold">
+                  new one tomorrow
+                </span>
+              </span>
+            ) : (
+              <span className="block rounded-xl bg-cyan-300 text-slate-950 px-2.5 py-1.5 text-[11px] font-black uppercase">
+                🎁 Play
+              </span>
+            )}
+          </span>
+          {isNew("daily") && <NewBadge />}
+        </button>
+      )}
+
+      {/* Endless shift */}
+      {on.shift && (
+        <button
+          onClick={() => {
+            see("shift");
+            setMode({ kind: "shift" });
+          }}
+          className="relative text-left rounded-2xl border border-fuchsia-400/40 bg-gradient-to-r from-fuchsia-600/20 to-violet-600/10 px-3 py-2.5 flex items-center gap-3 active:scale-[0.98] transition-transform"
+        >
+          <span className="w-[52px] h-[52px] shrink-0 rounded-full bg-fuchsia-500/20 flex items-center justify-center text-3xl">
+            ♾️
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-fuchsia-200">
+              Endless shift
+            </span>
+            <span className="block text-[15px] font-black leading-tight">
+              How many problems can you fix?
+            </span>
+            <span className="text-[11px] font-bold text-slate-400">
+              {progress.shiftBest > 0
+                ? `Your best: ${progress.shiftBest} fixed`
+                : "One team, problem after problem"}
+            </span>
+          </span>
+          <span className="text-fuchsia-200 font-black">▸</span>
+          {isNew("shift") && <NewBadge />}
+        </button>
+      )}
+
+      <div className="flex flex-col gap-2">
+        {MISSIONS.map((m) => {
+          const boss = m.id === BOSS_ID;
+          const locked = boss && !bossOpen;
+          return (
+            <button
+              key={m.id}
+              disabled={locked}
+              onClick={() => setMode({ kind: "mission", mission: m })}
+              className={`relative text-left rounded-2xl border px-2.5 py-2 flex items-center gap-3 transition-transform active:scale-[0.97] ${
+                boss
+                  ? "border-red-500/60 bg-gradient-to-r from-red-600/25 to-orange-500/10 py-3"
+                  : "border-white/10 bg-white/5"
+              } ${locked ? "opacity-70" : ""}`}
+            >
+              <ProblemIcon m={m} size={boss ? 58 : 48} />
+              <span className="flex-1 min-w-0">
+                <span className="flex items-center gap-1.5">
+                  <span
+                    className="text-[9px] font-black tracking-wider rounded px-1.5 py-0.5"
+                    style={{
+                      background: `${missionColour(m)}30`,
+                      color: missionColour(m),
+                      filter: "brightness(1.3)",
+                    }}
+                  >
+                    {missionTag(m)}
+                  </span>
+                  {!locked &&
+                    !boss &&
+                    m.weak.map((t) => (
+                      <span
+                        key={t}
+                        className="text-[11px]"
+                        title={`Weak to ${TYPES[t].name}`}
+                      >
+                        {TYPES[t].icon}
+                      </span>
+                    ))}
+                </span>
+                <span
+                  className={`block font-black leading-tight truncate ${boss ? "text-[16px]" : "text-[14px]"}`}
+                >
+                  {shortName(m)}
+                </span>
+                {locked ? (
+                  <span className="mt-1 flex items-center gap-1 text-[11px] font-black text-slate-300">
+                    🔒
+                    {Array.from({ length: BOSS_UNLOCK }, (_, i) => (
+                      <i
+                        key={i}
+                        className={`block w-4 h-1.5 rounded-full ${i < cleared ? "bg-emerald-400" : "bg-white/15"}`}
+                      />
+                    ))}
+                  </span>
+                ) : !on.levels ? (
+                  <span className="mt-1 block">
+                    <Stars n={starsOf(progress, m.id, "intern")} />
+                  </span>
+                ) : (
+                  <span className="mt-1 flex gap-1.5">
+                    {LEVEL_ORDER.map((l) => {
+                      const open = levelOpen(progress, m.id, l);
+                      const st = starsOf(progress, m.id, l);
+                      return (
+                        <span
+                          key={l}
+                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${open ? "" : "opacity-40"}`}
+                          style={{
+                            background: `${LEVELS[l].colour}22`,
+                            color: LEVELS[l].colour,
+                            filter: "brightness(1.25)",
+                          }}
+                          title={`${LEVELS[l].name}: ${st} stars`}
+                        >
+                          {open ? (
+                            <>
+                              {LEVELS[l].icon}
+                              {"★".repeat(st)}
+                              <span className="opacity-30">
+                                {"★".repeat(3 - st)}
+                              </span>
+                            </>
+                          ) : (
+                            <>{LEVELS[l].icon}🔒</>
+                          )}
+                        </span>
+                      );
+                    })}
+                  </span>
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {mode && (
+        <Flow
+          mode={mode}
+          levelsOn={on.levels}
+          list={list}
+          explored={explored}
+          progress={progress}
+          onClose={() => {
+            setMode(null);
+            setProgress(loadProgress());
+            onProgress?.();
+          }}
+          onRecorded={setProgress}
+        />
+      )}
+    </div>
+  );
+};
+
+// ---------- one mission, the daily challenge or the endless shift ----------
+
+interface Outcome {
+  state: BattleState;
+  stars: number;
+  before: MissionProgress;
+  after: MissionProgress;
+  pack: boolean;
+  /** ★★★ again, but this level's pack was already earned. */
+  packAlready?: boolean;
+  overqualified: boolean;
+  dailyFirst?: boolean;
+}
+
+const Flow: React.FC<{
+  mode: Mode;
+  levelsOn: boolean;
+  list: MyCard[];
+  explored: number[];
+  progress: MissionProgress;
+  onClose: () => void;
+  onRecorded: (p: MissionProgress) => void;
+}> = ({ mode, levelsOn, list, explored, progress, onClose, onRecorded }) => {
+  const [recruited, setRecruited] = useState<number[]>([]);
+  const roster = useMemo(() => {
+    const booth = list
+      .map(({ c }) => decodeCard(c))
+      .filter((d): d is NonNullable<typeof d> => !!d)
+      .map((d) => ({ roleId: d.roleId, edition: d.edition }));
+    return [
+      makeFighter(0, "starter", progress.ranks[0] ?? 0),
+      ...rosterFrom(
+        booth,
+        [...explored, ...recruited],
+        progress.ranks,
+        progress.xp,
+      ),
+    ];
+  }, [list, explored, recruited, progress]);
+  const owned = useMemo(() => new Set(roster.map((f) => f.roleId)), [roster]);
+  const onRecruit = (id: number, isNew: boolean) => {
+    if (isNew) {
+      addExplorer([id]);
+      setRecruited((r) => [...r, id]);
+    } else onRecorded(addXp(id));
+  };
+
+  if (mode.kind === "shift")
+    return <ShiftRun roster={roster} progress={progress} onClose={onClose} />;
+
+  const mission = mode.kind === "daily" ? mode.daily.mission : mode.mission;
+  const modifier: Modifier | undefined =
+    mode.kind === "daily" ? mode.daily.modifier : undefined;
+  return (
+    <MissionRun
+      key={mission.id + (modifier ? ":daily" : "")}
+      mission={mission}
+      daily={mode.kind === "daily" ? mode.daily : undefined}
+      modifier={modifier}
+      levelsOn={levelsOn}
+      roster={roster}
+      owned={owned}
+      progress={progress}
+      onRecruit={onRecruit}
+      onRecorded={onRecorded}
+      onClose={onClose}
+    />
+  );
+};
+
+/** The first level to aim for: the lowest open level without 3 stars. */
+function defaultLevel(p: MissionProgress, id: string): Level {
+  for (const l of LEVEL_ORDER)
+    if (levelOpen(p, id, l) && starsOf(p, id, l) < 3) return l;
+  return (
+    [...LEVEL_ORDER].reverse().find((l) => levelOpen(p, id, l)) ?? "intern"
+  );
+}
+
+const MissionRun: React.FC<{
+  mission: Mission;
+  daily?: Daily;
+  modifier?: Modifier;
+  levelsOn: boolean;
+  roster: Fighter[];
+  owned: Set<number>;
+  progress: MissionProgress;
+  onRecruit: (id: number, isNew: boolean) => void;
+  onRecorded: (p: MissionProgress) => void;
+  onClose: () => void;
+}> = ({
+  mission,
+  daily,
+  modifier,
+  levelsOn,
+  roster,
+  owned,
+  progress,
+  onRecruit,
+  onRecorded,
+  onClose,
+}) => {
+  const isDaily = !!daily;
+  const teamSize = modifier?.kind === "solo" ? 1 : TEAM_SIZE;
+  const [level, setLevel] = useState<Level>(() =>
+    isDaily ? "pro" : levelsOn ? defaultLevel(progress, mission.id) : "intern",
+  );
+  // The daily challenge has no power limit (its twist is the challenge), and neither has a
+  // player's very first mission (levels aren't shown yet).
+  const capped = !isDaily && levelsOn;
+  const cap = capped ? LEVELS[level].powerCap : Infinity;
+  const [team, setTeam] = useState<string[]>(() =>
+    suggestTeam(mission, roster, teamSize, cap),
+  );
+  const [battle, setBattle] = useState<BattleState | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [promoting, setPromoting] = useState(false);
+
+  const start = () => {
+    const fighters = team
+      .map((k) => roster.find((f) => f.key === k)!)
+      .filter(Boolean)
+      .slice(0, teamSize);
+    const opts: BattleOptions = { level, modifier };
+    setOutcome(null);
+    setBattle(startBattle(mission, fighters, opts));
+  };
+
+  const finished = (s: BattleState) => {
+    const before = loadProgress();
+    const won = s.status === "won";
+    if (isDaily) {
+      const first = won && before.daily.lastWon !== daily!.date;
+      const after = won ? recordDaily(daily!.date, yesterdayOf()) : before;
+      onRecorded(after);
+      setOutcome({
+        state: s,
+        stars: starsFor(s),
+        before,
+        after,
+        pack: first,
+        overqualified: false,
+        dailyFirst: first,
+      });
+      return;
+    }
+    const over = capped && isOverqualified(level, s.team);
+    const stars = earnedStars(s);
+    const boss = mission.id === BOSS_ID;
+    const promote = boss && won && !over;
+    const after = recordResult(
+      mission.id,
+      level,
+      stars,
+      s.team.map((f) => f.roleId),
+      promote,
+    );
+    onRecorded(after);
+    // A card pack the first time each level is won with ★★★ (Pro, Expert), or the boss is beaten on it.
+    const earned = won && !over && (boss || (stars === 3 && level !== "intern"));
+    const pack = earned && claimPack(mission.id, level);
+    setOutcome({ state: s, stars, before, after, pack, packAlready: earned && !pack, overqualified: over });
+    setPromoting(promote);
+  };
+
+  if (outcome && promoting)
+    return <Promotion outcome={outcome} onDone={() => setPromoting(false)} />;
+  if (outcome)
+    return (
+      <Result
+        outcome={outcome}
+        owned={owned}
+        daily={daily}
+        onRecruit={onRecruit}
+        onAgain={start}
+        onTeam={() => {
+          setBattle(null);
+          setOutcome(null);
+        }}
+        onNextLevel={
+          !isDaily && outcome.stars > 0 && level !== "expert"
+            ? () => {
+                const next = LEVEL_ORDER[LEVEL_ORDER.indexOf(level) + 1];
+                setLevel(next);
+                setTeam(
+                  suggestTeam(mission, roster, teamSize, LEVELS[next].powerCap),
+                );
+                setBattle(null);
+                setOutcome(null);
+              }
+            : undefined
+        }
+        onClose={onClose}
+      />
+    );
+  if (battle)
+    return (
+      <Battle
+        state={battle}
+        setState={setBattle}
+        onDone={finished}
+        onLeave={onClose}
+      />
+    );
+
+  const chosen = team
+    .map((k) => roster.find((f) => f.key === k)!)
+    .filter(Boolean);
+  return (
+    <TeamPick
+      backLabel="‹ Missions"
+      onClose={onClose}
+      tint={isDaily ? "#22d3ee" : missionColour(mission)}
+      header={<MissionHeader mission={mission} daily={daily} />}
+      levelPicker={
+        !capped ? undefined : (
+          <LevelPicker
+            mission={mission}
+            progress={progress}
+            level={level}
+            onLevel={(l) => {
+              setLevel(l);
+              setTeam(
+                suggestTeam(mission, roster, teamSize, LEVELS[l].powerCap),
+              );
+            }}
+          />
+        )
+      }
+      powerNote={
+        capped ? <PowerMeter level={level} team={chosen} /> : undefined
+      }
+      mission={mission}
+      modifier={modifier}
+      roster={roster}
+      team={team}
+      setTeam={setTeam}
+      teamSize={teamSize}
+      onStart={start}
+    />
+  );
+};
+
+/** A sensible first team: the cards whose skills best match the mission, within the level's power limit if possible. */
+function suggestTeam(
+  m: Mission,
+  roster: Fighter[],
+  size = TEAM_SIZE,
+  cap = Infinity,
+): string[] {
+  const score = (f: Fighter) =>
+    f.moves.reduce((best, mv) => Math.max(best, effectOf(m, mv.type).mult), 0) *
+      f.power +
+    (m.heroes.includes(f.roleId) ? 3 : 0);
+  const sorted = [...roster].sort((a, b) => score(b) - score(a));
+  const pick: Fighter[] = [];
+  for (const f of sorted) {
+    if (pick.length >= size) break;
+    if (teamPower([...pick, f]) <= cap) pick.push(f);
+  }
+  // Nothing fits under the limit (only strong cards): just take the best.
+  const team = pick.length ? pick : sorted.slice(0, size);
+  return team.map((f) => f.key);
+}
+
+const MissionHeader: React.FC<{ mission: Mission; daily?: Daily }> = ({
+  mission,
+  daily,
+}) => {
+  const boss = mission.track === "boss";
+  return (
+    <div className="flex flex-col items-center text-center gap-1.5">
+      <ProblemIcon
+        m={mission}
+        size={96}
+        anim="m-bounce 2.4s ease-in-out infinite"
+      />
+      {daily ? (
+        <span className="text-[10px] font-black tracking-[0.2em] rounded px-2 py-0.5 bg-cyan-400/20 text-cyan-200">
+          📅 DAILY CHALLENGE · PRO
+        </span>
+      ) : (
+        <span
+          className="text-[10px] font-black tracking-[0.2em] rounded px-2 py-0.5"
+          style={{
+            background: `${missionColour(mission)}30`,
+            color: missionColour(mission),
+            filter: "brightness(1.3)",
+          }}
+        >
+          {boss ? "BOSS MISSION" : `${missionTag(mission)} MISSION`}
+        </span>
+      )}
+      <h2 className="text-[26px] font-black italic uppercase tracking-tight leading-none pr-[0.15em]">
+        {shortName(mission)}
+      </h2>
+      <p className="text-[13px] text-slate-300 leading-snug px-2">
+        {mission.story}
+      </p>
+      {daily && (
+        <span className="rounded-full bg-cyan-400/15 text-cyan-100 px-3 py-1 text-[12px] font-black">
+          {modifierLabel(daily.modifier).icon} Today's twist:{" "}
+          {modifierLabel(daily.modifier).text}
+        </span>
+      )}
+      <div className="flex flex-wrap justify-center gap-1.5 pt-1">
+        {boss ? (
+          <span className="rounded-full bg-amber-400/15 text-amber-200 px-3 py-1 text-[11px] font-black">
+            New skill type = ×2 · Mix diplomas!
+          </span>
+        ) : (
+          <>
+            {mission.weak.map((t) => (
+              <TypeChip key={t} type={t} mult="×2" />
+            ))}
+            {mission.resist.map((t) => (
+              <span key={t} className="opacity-60">
+                <TypeChip type={t} mult="×½" />
+              </span>
+            ))}
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const LevelPicker: React.FC<{
+  mission: Mission;
+  progress: MissionProgress;
+  level: Level;
+  onLevel: (l: Level) => void;
+}> = ({ mission, progress, level, onLevel }) => (
+  <div className="flex flex-col gap-1.5">
+    <div
+      className="grid grid-cols-3 gap-1.5"
+      role="radiogroup"
+      aria-label="Level"
+    >
+      {LEVEL_ORDER.map((l) => {
+        const open = levelOpen(progress, mission.id, l);
+        const st = starsOf(progress, mission.id, l);
+        const on = l === level;
+        return (
+          <button
+            key={l}
+            role="radio"
+            aria-checked={on}
+            disabled={!open}
+            onClick={() => onLevel(l)}
+            className={`rounded-2xl px-2 py-2 text-center transition-all ${on ? "scale-[1.03]" : "opacity-75"} disabled:opacity-35`}
+            style={{
+              background: on
+                ? `${LEVELS[l].colour}33`
+                : "rgba(255,255,255,.05)",
+              boxShadow: on
+                ? `inset 0 0 0 2px ${LEVELS[l].colour}`
+                : "inset 0 0 0 1px rgba(255,255,255,.1)",
+            }}
+          >
+            <span
+              className="block text-[13px] font-black uppercase"
+              style={{ color: LEVELS[l].colour, filter: "brightness(1.25)" }}
+            >
+              {LEVELS[l].icon} {LEVELS[l].name}
+            </span>
+            <span className="block text-[11px] font-black text-amber-300">
+              {open ? (
+                <>
+                  {"★".repeat(st)}
+                  <span className="text-white/20">{"★".repeat(3 - st)}</span>
+                </>
+              ) : (
+                <span className="text-slate-400">
+                  🔒 Win {LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(l) - 1]].name}
+                </span>
+              )}
+            </span>
+            <span className="block text-[9px] font-bold text-slate-400">
+              {LEVELS[l].powerCap === Infinity
+                ? "Any team"
+                : `Team ⚡${LEVELS[l].powerCap} max`}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+    <p className="text-[11px] font-bold text-slate-500 text-center">
+      {level === "intern" && "Smaller problem · 2-choice curveball"}
+      {level === "pro" &&
+        "Bigger problem, grows faster · 3-choice curveball · ★★★ = card pack"}
+      {level === "expert" &&
+        "Biggest problem · 1 round less · 2 glitches · ★★★ = card pack"}
+    </p>
+  </div>
+);
+
+/** Team power against the level's limit. */
+const PowerMeter: React.FC<{ level: Level; team: Fighter[] }> = ({
+  level,
+  team,
+}) => {
+  const cap = LEVELS[level].powerCap;
+  const power = teamPower(team);
+  if (cap === Infinity)
+    return (
+      <p className="text-center text-[12px] font-black text-slate-300">
+        Team power ⚡{power} · no limit on Expert
+      </p>
+    );
+  const over = power > cap;
+  return (
+    <div
+      className={`rounded-2xl px-3 py-2 ${over ? "bg-amber-500/15 border border-amber-400/50" : "bg-white/5"}`}
+    >
+      <div className="flex items-center justify-between text-[12px] font-black">
+        <span className={over ? "text-amber-200" : "text-slate-300"}>
+          Team power ⚡{power}
+        </span>
+        <span className="text-slate-400">limit ⚡{cap}</span>
+      </div>
+      <div className="mt-1 h-2 rounded-full bg-black/40 overflow-hidden">
+        <i
+          className={`block h-full rounded-full ${over ? "bg-amber-400" : "bg-emerald-400"}`}
+          style={{ width: `${Math.min(100, (power / cap) * 100)}%` }}
+        />
+      </div>
+      {over && (
+        <p
+          className="mt-1 text-[12px] font-black text-amber-200"
+          style={{ animation: "m-wobble 500ms ease-in-out 1" }}
+        >
+          ⚠️ Overqualified: max ★, no card pack. Swap a card, or try a harder
+          level!
+        </p>
+      )}
+    </div>
+  );
+};
+
+/** Choosing the team (shared by missions, the daily challenge and the endless shift). */
+const TeamPick: React.FC<{
+  backLabel: string;
+  onClose: () => void;
+  tint: string;
+  header: React.ReactNode;
+  levelPicker?: React.ReactNode;
+  powerNote?: React.ReactNode;
+  mission?: Mission;
+  modifier?: Modifier;
+  roster: Fighter[];
+  team: string[];
+  setTeam: (t: string[]) => void;
+  teamSize: number;
+  onStart: () => void;
+  startLabel?: string;
+  medals?: Record<number, number>;
+}> = ({
+  backLabel,
+  onClose,
+  tint,
+  header,
+  levelPicker,
+  powerNote,
+  mission,
+  modifier,
+  roster,
+  team,
+  setTeam,
+  teamSize,
+  onStart,
+  startLabel = "Go! ▸",
+}) => {
+  const chosen = team
+    .map((k) => roster.find((f) => f.key === k)!)
+    .filter(Boolean);
+  const bonus = teamBonus(chosen);
+  const boss = mission?.track === "boss";
+  const medals = loadProgress().medals;
+  const toggle = (k: string) => {
+    if (team.includes(k)) setTeam(team.filter((x) => x !== k));
+    else if (team.length < teamSize) setTeam([...team, k]);
+    else setTeam([...team.slice(1), k]);
+  };
+  const banned = modifier?.kind === "ban" ? modifier.type : null;
+  return (
+    <Overlay label="Choose your team" tint={tint}>
+      <div className="flex items-center justify-between">
+        <button
+          onClick={onClose}
+          className="text-sm font-bold text-slate-400 active:text-white"
+        >
+          {backLabel}
+        </button>
+      </div>
+      {header}
+      {levelPicker}
+
+      <div className="flex items-center justify-between px-1 pt-1">
+        <p className="text-[12px] font-black uppercase tracking-[0.2em] text-slate-300">
+          Team {team.length}/{teamSize}
+        </p>
+        {bonus > 0 && (
+          <span className="rounded-full bg-emerald-500/15 text-emerald-300 px-2.5 py-0.5 text-[11px] font-black">
+            Mix bonus +{bonus} ⚡
+          </span>
+        )}
+      </div>
+      {powerNote}
+
+      <div className="grid grid-cols-3 gap-2.5">
+        {roster.map((f) => {
+          const pos = team.indexOf(f.key);
+          const strong =
+            !!mission &&
+            !boss &&
+            f.moves.some(
+              (mv) => effectOf(mission, mv.type).mult > 1 && mv.type !== banned,
+            );
+          const medal = medals[f.roleId] ?? 0;
+          return (
+            <button
+              key={f.key}
+              onClick={() => toggle(f.key)}
+              aria-pressed={pos >= 0}
+              aria-label={f.name}
+              className={`relative min-w-0 text-left rounded-xl p-1.5 transition-all ${pos >= 0 ? "bg-red-600/25 ring-2 ring-red-500 -translate-y-0.5" : "bg-white/5 active:bg-white/10"}`}
+            >
+              <Art
+                f={f}
+                style={
+                  strong
+                    ? { boxShadow: "0 0 14px 2px rgba(52,211,153,.55)" }
+                    : undefined
+                }
+              />
+              {strong && (
+                <span className="absolute left-0.5 bottom-12 rounded-md bg-emerald-500 text-slate-950 px-1.5 py-0.5 text-[10px] font-black">
+                  ×2
+                </span>
+              )}
+              {pos >= 0 && (
+                <span className="absolute top-0.5 right-0.5 w-6 h-6 rounded-full bg-red-600 text-xs font-black flex items-center justify-center shadow-lg">
+                  {pos + 1}
+                </span>
+              )}
+              <span className="flex items-center gap-1 mt-1">
+                <span className="text-[11px] font-bold leading-tight truncate flex-1">
+                  {f.name}
+                </span>
+                {medal > 0 && (
+                  <span
+                    className="text-[11px]"
+                    title={`${MEDAL_NAMES[medal]} medal`}
+                  >
+                    {MEDALS[medal]}
+                  </span>
+                )}
+              </span>
+              <span className="flex items-center justify-between text-[10px] font-black">
+                <span className="text-amber-300">
+                  ⚡{f.power} <XpBonus xp={f.xp} />
+                </span>
+                <span className="flex gap-0.5">
+                  {f.moves.map((mv, i) => (
+                    <span
+                      key={i}
+                      className="text-[9px]"
+                      style={{
+                        opacity:
+                          mv.type === banned
+                            ? 0.15
+                            : !mission ||
+                                boss ||
+                                effectOf(mission, mv.type).mult > 1
+                              ? 1
+                              : 0.35,
+                      }}
+                      title={mv.name}
+                    >
+                      {TYPES[mv.type].icon}
+                    </span>
+                  ))}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="sticky bottom-0 -mx-4 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-slate-950/90 backdrop-blur mt-auto">
+        <button
+          onClick={onStart}
+          disabled={team.length === 0}
+          className={`w-full ${btnRed} text-base`}
+        >
+          {startLabel}
+        </button>
+      </div>
+    </Overlay>
+  );
+};
+
+// ---------- the endless shift ----------
+
+const ShiftRun: React.FC<{
+  roster: Fighter[];
+  progress: MissionProgress;
+  onClose: () => void;
+}> = ({ roster, progress, onClose }) => {
+  const [team, setTeam] = useState<string[]>(() =>
+    [...roster]
+      .sort((a, b) => b.power - a.power)
+      .slice(0, TEAM_SIZE)
+      .map((f) => f.key),
+  );
+  const [run, setRun] = useState<{ seed: number; stage: number } | null>(null);
+  const [battle, setBattle] = useState<BattleState | null>(null);
+  const [phase, setPhase] = useState<"pick" | "battle" | "break" | "over">(
+    "pick",
+  );
+  const [over, setOver] = useState<{
+    fixed: number;
+    best: boolean;
+    prevBest: number;
+    last: Mission;
+  } | null>(null);
+  const fighters = team
+    .map((k) => roster.find((f) => f.key === k)!)
+    .filter(Boolean);
+
+  const play = (seed: number, stage: number) => {
+    setRun({ seed, stage });
+    setBattle(
+      startBattle(shiftMission(seed, stage), fighters, {
+        level: "intern",
+        hpMult: shiftHp(stage),
+      }),
+    );
+    setPhase("battle");
+  };
+  const done = (s: BattleState) => {
+    if (s.status === "won") {
+      setPhase("break");
+      return;
+    }
+    const fixed = run!.stage - 1;
+    const prevBest = loadProgress().shiftBest;
+    const { best } = recordShift(fixed);
+    setOver({ fixed, best, prevBest, last: s.mission });
+    setPhase("over");
+  };
+
+  if (phase === "battle" && battle)
+    return (
+      <Battle
+        key={run!.stage}
+        state={battle}
+        setState={setBattle}
+        onDone={done}
+        onLeave={onClose}
+      />
+    );
+
+  if (phase === "break" && run) {
+    const next = shiftMission(run.seed, run.stage + 1);
+    return (
+      <Overlay label="Problem fixed" tint="#d946ef">
+        <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center min-h-[80vh]">
+          <p className="text-[12px] font-black uppercase tracking-[0.3em] text-fuchsia-200">
+            Endless shift
+          </p>
+          <p
+            className="text-6xl font-black tabular-nums"
+            style={{ animation: "m-stamp 450ms ease-out both" }}
+          >
+            {run.stage}
+          </p>
+          <p className="text-2xl font-black italic uppercase">
+            {run.stage === 1 ? "Problem fixed!" : "Problems fixed!"}
+          </p>
+          {run.stage >= progress.shiftBest && progress.shiftBest > 0 && (
+            <p className="text-sm font-black text-amber-200">
+              🔥 New personal best!
+            </p>
+          )}
+          <div className="mt-2 flex flex-col items-center gap-1">
+            <p className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">
+              Next problem
+            </p>
+            <ProblemIcon
+              m={next}
+              size={70}
+              anim="m-bounce 1.4s ease-in-out infinite"
+            />
+            <p className="text-lg font-black">{shortName(next)}</p>
+            <p className="text-[12px] font-bold text-red-300">
+              Bigger than the last one!
+            </p>
+          </div>
+          <button
+            onClick={() => play(run.seed, run.stage + 1)}
+            className={`w-full ${btnRed} text-base`}
+          >
+            Next problem ▸
+          </button>
+          <button
+            onClick={() => {
+              const { best } = recordShift(run.stage);
+              setOver({
+                fixed: run.stage,
+                best,
+                prevBest: progress.shiftBest,
+                last: next,
+              });
+              setPhase("over");
+            }}
+            className={`w-full ${btnGrey}`}
+          >
+            End my shift
+          </button>
+        </div>
+      </Overlay>
+    );
+  }
+
+  if (phase === "over" && over) {
+    return (
+      <ShiftOver
+        over={over}
+        onAgain={() => setPhase("pick")}
+        onClose={onClose}
+      />
+    );
+  }
+
+  return (
+    <TeamPick
+      backLabel="‹ Missions"
+      onClose={onClose}
+      tint="#d946ef"
+      header={
+        <div className="flex flex-col items-center text-center gap-1.5">
+          <span
+            className="w-24 h-24 rounded-full bg-fuchsia-500/20 flex items-center justify-center text-6xl"
+            style={{ animation: "m-bounce 2.4s ease-in-out infinite" }}
+          >
+            ♾️
+          </span>
+          <span className="text-[10px] font-black tracking-[0.2em] rounded px-2 py-0.5 bg-fuchsia-500/20 text-fuchsia-200">
+            ENDLESS SHIFT
+          </span>
+          <h2 className="text-[26px] font-black italic uppercase tracking-tight leading-none pr-[0.15em]">
+            How many can you fix?
+          </h2>
+          <p className="text-[13px] text-slate-300 leading-snug px-2">
+            Random problems, one after another, each a bit bigger. One team for
+            the whole shift. Your best: {progress.shiftBest}
+          </p>
+        </div>
+      }
+      roster={roster}
+      team={team}
+      setTeam={setTeam}
+      teamSize={TEAM_SIZE}
+      onStart={() => play(Math.floor(Math.random() * 1e9), 1)}
+      startLabel="Start my shift ▸"
+    />
+  );
+};
+
+const ShiftOver: React.FC<{
+  over: { fixed: number; best: boolean; prevBest: number; last: Mission };
+  onAgain: () => void;
+  onClose: () => void;
+}> = ({ over, onAgain, onClose }) => {
+  useEffect(() => {
+    if (over.best && over.fixed > 0)
+      confetti({
+        particleCount: 120,
+        spread: 90,
+        origin: { y: 0.35 },
+        colors: ["#d946ef", "#f97316", "#facc15", "#ffffff"],
+      });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Overlay label="Shift over" tint="#d946ef">
+      <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center min-h-[80vh]">
+        <p className="text-[12px] font-black uppercase tracking-[0.3em] text-fuchsia-200">
+          Shift over
+        </p>
+        <p
+          className="text-7xl font-black tabular-nums"
+          style={{ animation: "m-stamp 450ms ease-out both" }}
+        >
+          {over.fixed}
+        </p>
+        <p className="text-2xl font-black italic uppercase">
+          {over.fixed === 1 ? "problem fixed" : "problems fixed"}
+        </p>
+        {over.best && over.fixed > 0 ? (
+          <p className="rounded-full bg-amber-400/20 text-amber-200 px-4 py-1.5 text-sm font-black">
+            🏆 New personal best!
+          </p>
+        ) : (
+          <p className="text-sm font-bold text-slate-400">
+            Your best: {Math.max(over.prevBest, over.fixed)}
+          </p>
+        )}
+        <p className="text-[13px] text-slate-300 leading-snug px-4">
+          {over.last.realLife}
+        </p>
+        <div className="w-full flex flex-col gap-2 mt-3">
+          <button onClick={onAgain} className={`w-full ${btnRed}`}>
+            ↻ New shift
+          </button>
+          <button onClick={onClose} className={`w-full ${btnGrey}`}>
+            All missions
+          </button>
+        </div>
+      </div>
+    </Overlay>
+  );
+};
+
+// ---------- promotion (after beating the boss) ----------
+
+const Promotion: React.FC<{ outcome: Outcome; onDone: () => void }> = ({
+  outcome,
+  onDone,
+}) => {
+  const team = outcome.state.team;
+  const [i, setI] = useState(0);
+  const f = team[i];
+  const before = outcome.before.ranks[f.roleId] ?? 0;
+  const after = outcome.after.ranks[f.roleId] ?? 0;
+  const up = after > before;
+
+  useEffect(() => {
+    const t1 = window.setTimeout(
+      () =>
+        confetti({
+          particleCount: up ? 120 : 50,
+          spread: 90,
+          origin: { y: 0.42 },
+          colors: ["#facc15", "#fb923c", "#ffffff", "#dc2626"],
+        }),
+      900,
+    );
+    buzz([30, 60, 30, 60, 80]);
+    return () => window.clearTimeout(t1);
+  }, [i, up]);
+
+  const next = () => (i < team.length - 1 ? setI(i + 1) : onDone());
+  const fUp = { ...f, rank: after };
+  return (
+    <Overlay label="Promotion" tint="#facc15">
+      <button
+        onClick={next}
+        className="flex-1 flex flex-col items-center justify-center gap-4 text-center min-h-[85vh]"
+        aria-label="Next"
+      >
+        <p className="text-[12px] font-black uppercase tracking-[0.3em] text-amber-200">
+          Boss beaten · {i + 1}/{team.length}
+        </p>
+        <div className="relative" key={i}>
+          <div
+            className="absolute left-1/2 top-1/2 w-[420px] h-[420px] pointer-events-none opacity-60"
+            style={{
+              background:
+                "repeating-conic-gradient(from 0deg, rgba(250,204,21,.35) 0deg 10deg, transparent 10deg 24deg)",
+              maskImage: "radial-gradient(circle, black 20%, transparent 65%)",
+              WebkitMaskImage:
+                "radial-gradient(circle, black 20%, transparent 65%)",
+              animation: "m-rays 14s linear infinite",
+            }}
+          />
+          <div
+            style={{
+              animation: "m-spin-in 1100ms cubic-bezier(.2,.8,.3,1) both",
+              width: 170,
+            }}
+          >
+            <Art
+              f={fUp}
+              style={{ boxShadow: "0 0 40px 8px rgba(250,204,21,.5)" }}
+            />
+          </div>
+        </div>
+        <div
+          key={`t${i}`}
+          style={{ animation: "m-stamp 500ms 1000ms ease-out both" }}
+          className="flex flex-col items-center gap-1"
+        >
+          <p className="text-4xl font-black italic uppercase tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 pr-1">
+            {up ? "Promoted!" : "Top rank!"}
+          </p>
+          <span className="scale-150 my-1">
+            <RankBadge rank={after} size={18} />
+          </span>
+          <p className="text-lg font-black">
+            {RANKS[after]} {f.name}
+          </p>
+          {up && (
+            <p className="text-sm font-bold text-amber-200">
+              {RANKS[before]} → {RANKS[after]} · ⚡ +2
+            </p>
+          )}
+        </div>
+        <span className="mt-4 text-[11px] font-black uppercase tracking-widest text-slate-500 animate-pulse">
+          Tap to continue
+        </span>
+      </button>
+    </Overlay>
+  );
+};
+
+// ---------- the result ----------
+
+const Result: React.FC<{
+  outcome: Outcome;
+  owned: Set<number>;
+  daily?: Daily;
+  onRecruit: (roleId: number, isNew: boolean) => void;
+  onAgain: () => void;
+  onTeam: () => void;
+  onNextLevel?: () => void;
+  onClose: () => void;
+}> = ({
+  outcome,
+  owned,
+  daily,
+  onRecruit,
+  onAgain,
+  onTeam,
+  onNextLevel,
+  onClose,
+}) => {
+  const { state: s, stars, before, after, pack, overqualified } = outcome;
+  const won = s.status === "won";
+  const m = s.mission;
+  const level = LEVELS[s.level];
+  const yours = new Set(s.team.map((f) => f.roleId));
+  const mvp = [...s.team].sort(
+    (a, b) => (s.dealt[b.key] ?? 0) - (s.dealt[a.key] ?? 0),
+  )[0];
+  const mvpNow = { ...mvp, rank: after.ranks[mvp.roleId] ?? mvp.rank };
+  const clearedBefore = clearedCount(before);
+  const clearedAfter = clearedCount(after);
+  const bossJustOpened =
+    clearedBefore < BOSS_UNLOCK && clearedAfter >= BOSS_UNLOCK;
+  const nextLevelOpened =
+    !daily &&
+    won &&
+    s.level !== "expert" &&
+    !levelOpen(before, m.id, LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]);
+
+  useEffect(() => {
+    if (!won) return;
+    const t = window.setTimeout(
+      () =>
+        confetti({
+          particleCount: 50 + stars * 30,
+          spread: 75,
+          origin: { y: 0.25 },
+          colors: ["#dc2626", "#f97316", "#f59e0b", "#ffffff"],
+        }),
+      300,
+    );
+    return () => window.clearTimeout(t);
+  }, [won, stars]);
+
+  return (
+    <Overlay label="Mission result" tint={won ? "#f59e0b" : "#64748b"}>
+      <div className="text-center flex flex-col items-center gap-1 pt-2">
+        <span
+          className="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider"
+          style={{
+            background: daily ? "rgba(34,211,238,.15)" : `${level.colour}26`,
+            color: daily ? "#a5f3fc" : level.colour,
+          }}
+        >
+          {daily
+            ? `📅 Daily challenge · ${modifierLabel(daily.modifier).icon} ${modifierLabel(daily.modifier).text}`
+            : `${level.icon} ${level.name} · ${shortName(m)}`}
+        </span>
+        <h2
+          className={`text-4xl font-black italic uppercase tracking-tight leading-none pr-[0.15em] pb-1 ${won ? "text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500" : "text-slate-200"}`}
+          style={{ animation: "m-stamp 450ms ease-out both" }}
+        >
+          {won ? (daily ? "Challenge done!" : "Mission complete!") : "Time up!"}
+        </h2>
+        {won ? (
+          <Stars n={stars} size="text-5xl" animate />
+        ) : (
+          <ProblemIcon
+            m={m}
+            size={72}
+            anim="m-bounce 1.2s ease-in-out infinite"
+          />
+        )}
+        {overqualified && won && (
+          <p className="rounded-xl bg-amber-500/15 text-amber-200 px-3 py-1.5 text-[12px] font-black">
+            ⚠️ Overqualified for {level.name}: max ★. Try{" "}
+            {s.level === "intern" ? "Pro" : "Expert"} for full stars!
+          </p>
+        )}
+        {(s.perfects > 0 || s.question === "right") && (
+          <div
+            className="flex flex-wrap justify-center gap-1.5 pt-1 text-[11px] font-black"
+            style={{ animation: "m-in 400ms 1300ms ease-out both" }}
+          >
+            {s.perfects > 0 && (
+              <span className="rounded-full bg-emerald-500/15 text-emerald-200 px-2.5 py-1">
+                🎯 {s.perfects} perfect
+              </span>
+            )}
+            {s.question === "right" && (
+              <span className="rounded-full bg-cyan-400/15 text-cyan-200 px-2.5 py-1">
+                🧠 Curveball solved
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      {daily && won && (
+        <p
+          className="text-center text-[13px] font-black text-orange-200"
+          style={{ animation: "m-in 400ms 900ms ease-out both" }}
+        >
+          🔥 {after.daily.streak}-day streak
+          {outcome.dailyFirst
+            ? ""
+            : " · already done today, come back tomorrow!"}
+        </p>
+      )}
+
+      {pack && (
+        <RewardPack
+          owned={owned}
+          boss={m.track === "boss"}
+          daily={!!daily}
+          onGot={onRecruit}
+        />
+      )}
+      {won && !pack && !daily && !overqualified && (
+        <p className="text-center text-[12px] font-black text-cyan-200/80 rounded-2xl bg-cyan-400/5 border border-cyan-300/20 px-3 py-2">
+          🎁{" "}
+          {after.packs[`${m.id}:${s.level}`]
+            ? "Pack already earned here. Try another mission or level!"
+            : s.level === "intern"
+              ? "Card packs come from ★★★ on Pro and Expert"
+              : "Get ★★★ for a card pack!"}
+        </p>
+      )}
+      {nextLevelOpened && (
+        <p
+          className="text-center text-[13px] font-black"
+          style={{
+            color: LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].colour,
+            animation: "m-stamp 450ms 1400ms ease-out both",
+          }}
+        >
+          🔓 {LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].icon}{" "}
+          {LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].name} level
+          unlocked!
+        </p>
+      )}
+
+      {/* A day in the job, from the card that did the most */}
+      <div
+        className="flex items-end gap-3"
+        style={{ animation: "m-in 400ms 600ms ease-out both" }}
+      >
+        <div className="w-[84px] shrink-0">
+          <Art f={mvpNow} />
+          {won && (
+            <p className="mt-1 text-center text-[10px] font-black uppercase tracking-wider text-amber-300">
+              ★ Star player
+            </p>
+          )}
+        </div>
+        <div className="relative flex-1 rounded-2xl rounded-bl-sm bg-white text-slate-900 px-3 py-2.5 mb-5 shadow-xl">
+          <p className="text-[10px] font-black uppercase tracking-[0.15em] text-red-600">
+            A day as a {mvp.name}
+          </p>
+          <p className="text-[13px] font-semibold leading-snug">
+            “{dayFor(mvp)}”
+          </p>
+          <span className="absolute -left-1.5 bottom-0 w-3 h-3 bg-white rotate-45" />
+        </div>
+      </div>
+
+      {/* Who really fixes this */}
+      <div
+        className="rounded-2xl border border-cyan-300/30 bg-cyan-300/5 p-3 flex flex-col gap-2"
+        style={{ animation: "m-in 400ms 900ms ease-out both" }}
+      >
+        <p className="text-[11px] font-black uppercase tracking-[0.2em] text-cyan-200">
+          💼 In real life
+        </p>
+        <p className="text-[13px] leading-snug text-slate-200">{m.realLife}</p>
+        <div className="flex flex-wrap gap-1.5">
+          {m.heroes.map((id) => (
+            <span
+              key={id}
+              className={`text-[11px] font-bold rounded-full px-2 py-0.5 ${yours.has(id) ? "bg-emerald-500/20 text-emerald-200" : "bg-white/10 text-slate-300"}`}
+            >
+              {yours.has(id) ? "✓ " : ""}
+              {roleById(id).name}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {!won && (
+        <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-2xl bg-amber-500/10 px-3 py-2 text-[12px] font-black text-amber-100">
+          💡 Try
+          {m.track === "boss" ? (
+            <span>a new skill type with every move</span>
+          ) : (
+            m.weak.map((t) => <TypeChip key={t} type={t} mult="×2" />)
+          )}
+          <span>· tap in the green!</span>
+        </div>
+      )}
+      {won && !daily && m.track !== "boss" && (
+        <p className="text-center text-[12px] font-bold text-slate-400">
+          {clearedAfter < BOSS_UNLOCK ? (
+            <>
+              🔒 Boss: {clearedAfter}/{BOSS_UNLOCK} cleared · win it to get
+              promoted ▲
+            </>
+          ) : bossJustOpened ? (
+            <span className="text-red-200">
+              🔓 Boss unlocked! Win it to get promoted ▲
+            </span>
+          ) : null}
+        </p>
+      )}
+
+      <div className="flex flex-col gap-2 mt-auto pt-2">
+        {onNextLevel && (
+          <button
+            onClick={onNextLevel}
+            className={`${btnRed} text-base`}
+            style={{
+              background:
+                LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].colour,
+            }}
+          >
+            Try {LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].icon}{" "}
+            {LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].name} ▸
+          </button>
+        )}
+        <div className="flex gap-2">
+          <button
+            onClick={onAgain}
+            className={`flex-1 ${onNextLevel ? btnGrey : btnRed}`}
+          >
+            {won ? "↻ Again" : "↻ Retry"}
+          </button>
+          <button onClick={onTeam} className={`flex-1 ${btnGrey}`}>
+            Team
+          </button>
+        </div>
+        <button onClick={onClose} className={btnGrey}>
+          All missions
+        </button>
+      </div>
+    </Overlay>
+  );
+};
+
+// ---------- recruiting a new career after a 3-star win ----------
+
+/**
+ * A card pack with a random career (diploma first, then a career: every diploma equally likely,
+ * as at the booth). A career you don't have joins as an Explorer card; one you already have
+ * becomes +1 experience for that career.
+ */
+const RewardPack: React.FC<{
+  owned: Set<number>;
+  boss?: boolean;
+  daily?: boolean;
+  onGot: (roleId: number, isNew: boolean) => void;
+}> = ({ owned, boss, daily, onGot }) => {
+  const [got] = useState(() => {
+    const roleId = randomRole().id;
+    const isNew = !owned.has(roleId);
+    const xpBefore = loadProgress().xp[roleId] ?? 0;
+    return {
+      roleId,
+      result: { isNew, xpBefore, xpAfter: isNew ? xpBefore : xpBefore + 1 },
+    };
+  });
+  // The card is yours as soon as the pack appears (opening it is the show). Once only, even if
+  // React runs the effect twice (development mode).
+  const given = useRef(false);
+  useEffect(() => {
+    if (given.current) return;
+    given.current = true;
+    onGot(got.roleId, got.result.isNew);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div
+      className={`rounded-3xl border-2 p-3 flex flex-col items-center gap-2 text-center ${boss ? "border-amber-300/60 bg-gradient-to-b from-amber-400/15 to-transparent" : "border-cyan-300/50 bg-gradient-to-b from-cyan-400/15 to-transparent"}`}
+      style={{ animation: "m-in 400ms 1200ms ease-out both" }}
+    >
+      <p
+        className={`text-xl font-black italic uppercase ${boss ? "text-amber-100" : "text-cyan-100"}`}
+      >
+        {boss
+          ? "🏆 Boss reward pack!"
+          : daily
+            ? "📅 Daily reward pack!"
+            : "🎁 You earned a card pack!"}
+      </p>
+      <CardPack
+        roleId={got.roleId}
+        result={got.result}
+        label={boss ? "Boss pack" : daily ? "Daily pack" : "Career pack"}
+      />
+    </div>
+  );
+};
+
+export default Missions;

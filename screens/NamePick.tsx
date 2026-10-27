@@ -87,7 +87,7 @@ const NamePick: React.FC<Props> = ({ onNamed, autoStartSeconds = 12 }) => {
   const keyChip = (k: string) => <span className="opacity-60 text-xs font-bold not-italic">[{k}]</span>;
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-slate-950 text-white flex items-center justify-center">
+    <div className="relative w-full h-full overflow-hidden bg-slate-950 text-white flex items-center justify-center">
       <style>{'@keyframes name-in { 0% { transform: translateY(-30px) scale(.9); opacity: 0; filter: blur(6px) } 100% { transform: none; opacity: 1; filter: none } }'}</style>
       <div
         className="absolute inset-0 opacity-[0.04] pointer-events-none"

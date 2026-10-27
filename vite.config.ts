@@ -1,8 +1,10 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+// @ts-expect-error plain JS helper for the local booth server
+import staffPlugin from './scripts/staff-plugin.mjs';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), staffPlugin()],
   build: {
     rollupOptions: {
       // The booth game, the phone card page (the QR code's target) and the participant wall.

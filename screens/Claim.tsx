@@ -58,7 +58,7 @@ const Claim: React.FC<Props> = ({ card, siteUrl, seconds, onDone }) => {
   );
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-slate-950 text-white flex items-center justify-center">
+    <div className="relative w-full h-full overflow-hidden bg-slate-950 text-white flex items-center justify-center">
       <div
         className="absolute inset-0 opacity-[0.04] pointer-events-none"
         style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '30px 30px' }}

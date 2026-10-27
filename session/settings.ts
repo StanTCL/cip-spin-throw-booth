@@ -28,6 +28,14 @@ export interface BoothSettings {
   /** Background music on the booth screens (the theme song), 0 = off. Not on phones or the wall. */
   musicVolume: number;
   /**
+   * Sound at this station. 'full': music, lyrics and effects. 'effects': short sound effects
+   * only (no theme song or lyrics; best when several stations stand side by side and the big
+   * screen plays the music). 'silent': nothing.
+   */
+  sound: SoundMode;
+  /** Size of the booth screens other than the wheel (the wheel has its own sizes): 1 = 100%. */
+  screenScale: number;
+  /**
    * Seconds without a button press (or a hand in view, during Pinch and Throw) before the booth
    * asks "Still playing?" and then goes back to the start screen. 0 = never.
    */
@@ -43,6 +51,9 @@ export interface BoothSettings {
   cardSiteUrl: string;
 }
 
+export type SoundMode = 'full' | 'effects' | 'silent';
+export const SOUND_MODES: SoundMode[] = ['full', 'effects', 'silent'];
+
 export const BUTTON_ACTIONS: ButtonAction[] = ['ok', 'a', 'b', 'c', 'd'];
 /** The key each action stands for (what the wheel already listens to). */
 export const ACTION_KEYS: Record<ButtonAction, string> = { ok: 'Enter', a: 'a', b: 'b', c: 'c', d: 'd' };
@@ -54,6 +65,7 @@ export const CHOICES = {
   idleSeconds: [30, 45, 60, 90, 0],
   musicVolume: [0, 0.15, 0.3, 0.5],
   station: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+  screenScale: [0.8, 0.9, 1, 1.1, 1.25],
 };
 
 /** "cip-spin-throw.pages.dev/" → "https://cip-spin-throw.pages.dev"; '' if it isn't a web address. */
@@ -85,6 +97,8 @@ export const DEFAULT_SETTINGS: BoothSettings = {
   },
   sounds: true,
   musicVolume: 0.3,
+  sound: 'full',
+  screenScale: 1,
   // Kids may need a while to find a phone and scan; staff can shorten it on busy days.
   claimSeconds: 90,
   idleSeconds: 45,
@@ -121,6 +135,8 @@ export function normalizeSettings(raw: unknown): BoothSettings {
     buttons,
     sounds: typeof r.sounds === 'boolean' ? r.sounds : d.sounds,
     musicVolume: pick(r.musicVolume, CHOICES.musicVolume, d.musicVolume),
+    sound: pick(r.sound, SOUND_MODES, d.sound),
+    screenScale: pick(r.screenScale, CHOICES.screenScale, d.screenScale),
     claimSeconds: pick(r.claimSeconds, CHOICES.claimSeconds, d.claimSeconds),
     idleSeconds: pick(r.idleSeconds, CHOICES.idleSeconds, d.idleSeconds),
     station: pick(r.station, CHOICES.station, d.station),

@@ -8,6 +8,8 @@ import { drawBoardOverlay, drawPreview, drawRatioGraph, Flight, HistoryPoint, St
 import { accuracyAt, DartResult, land, LiveThrow, PowerVerdict, ThrowEstimator, ThrowParams, turnResult } from './throwModel';
 import { Star } from 'lucide-react';
 import Dartboard from './Dartboard';
+import { BoothHeader, panelTone, readBoothLook } from '../screens/boothLook';
+import { Arrangeable, ArrangeBar } from '../screens/arrange';
 import DartIcon from './DartIcon';
 import { sfx } from './sfx';
 import { Darts3D, webglAvailable } from './Darts3D';
@@ -90,6 +92,7 @@ const PowerMeter: React.FC<{ p: ThrowParams; last: number | null; live: number |
 };
 
 const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onContinue }) => {
+  const [boothLook] = useState(readBoothLook);
   const { params, throwParams, tuningOpen, replay, practice: labPractice } = useLab();
   // Practice: unlimited darts (staff menu). A replay follows the same turn rules as live play.
   const practice = labPractice;
@@ -331,20 +334,26 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
   const loading = !replay && !info && !modelError && !cameraError;
   const problem = !replay && (modelError || cameraError);
 
+  const look = boothLook;
+  const tone = panelTone(look.theme);
   const Stat = ({ label, value }: { label: string; value: React.ReactNode }) => (
     <div className="flex flex-col items-center rounded-2xl bg-white/5 py-2.5">
-      <span className="text-2xl font-black tabular-nums leading-none">{value}</span>
+      <span className="text-2xl font-black italic tracking-tighter tabular-nums leading-none pr-[0.1em]">{value}</span>
       <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-slate-500 mt-1">{label}</span>
     </div>
   );
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-slate-950 text-white flex flex-col">
-      <header className="flex items-center gap-3 px-8 pt-5 pb-3 min-w-0">
-        <div className="h-[2px] w-8 bg-red-600 rounded-full flex-shrink-0" />
-        <p className="text-slate-400 font-bold tracking-[0.3em] uppercase text-xs truncate">Part 2 · Pinch and Throw · {practice ? 'Practice (unlimited darts)' : 'Your darts'}</p>
-        {replay && (
-          <div className="ml-auto flex items-center gap-3 rounded-full border border-amber-400/40 bg-amber-400/10 pl-4 pr-1.5 py-1 min-w-0">
+    <div className="relative w-full h-full overflow-hidden bg-slate-950 text-white flex flex-col">
+      {/* The wheel's dot grid and a soft glow in the wheel's colours, so Part 2 looks like Part 1 */}
+      <div className="absolute inset-0 opacity-[0.04] pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '30px 30px' }} />
+      <Arrangeable id="throw.header" label="Title" origin="top left" className="relative z-10">
+      <BoothHeader
+        look={look}
+        subtitle={`Spin & Throw · Part 2 · Pinch & Throw${practice ? ' · Practice' : ''}`}
+        right={
+          replay && (
+          <div className="flex items-center gap-3 rounded-full border border-amber-400/40 bg-amber-400/10 pl-4 pr-1.5 py-1 min-w-0">
             <Play className="w-3.5 h-3.5 text-amber-300 flex-shrink-0" />
             <span className="text-[12px] font-bold text-amber-200 truncate">
               {progress?.finished ? 'Replay finished' : `Replaying ${Math.round((progress?.done ?? 0) * 100)}%`} · {replay.name}
@@ -356,10 +365,12 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
               <Square className="w-3 h-3" /> Camera
             </button>
           </div>
-        )}
-      </header>
+          )
+        }
+      />
+      </Arrangeable>
 
-      <main className="flex-1 min-h-0 flex flex-col lg:flex-row gap-5 px-8 pb-5">
+      <main className="relative flex-1 min-h-0 flex flex-col lg:flex-row gap-5 px-8 pb-5">
         {tuningOpen && (
           <TuningPanel
             ref={graphCanvas}
@@ -373,9 +384,13 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
         )}
 
         {/* The board. The aim area is 4:3, the shape of the camera's play zone. */}
-        <div className="relative flex-1 min-h-0 min-w-0 flex items-center justify-center">
-          <div className="relative aspect-[4/3]" style={{ width: 'min(100%, calc((100vh - 110px) * 4 / 3))' }}>
-            <Dartboard className="absolute inset-0 w-full h-full" />
+        <Arrangeable id="throw.board" label="Dartboard" className="flex-1 min-h-0 min-w-0 flex items-center justify-center" style={{ containerType: 'size' }}>
+          <div className="relative aspect-[4/3]" style={{ width: 'min(100cqw, 100cqh * 4 / 3)' }}>
+            <div
+              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 aspect-square h-[92%] rounded-full pointer-events-none"
+              style={{ background: `conic-gradient(${look.colours.concat(look.colours[0]).join(',')})`, filter: 'blur(60px)', opacity: 0.22 }}
+            />
+            <Dartboard className="absolute inset-0 w-full h-full drop-shadow-[0_0_40px_rgba(0,0,0,0.6)]" look={look} />
             <canvas ref={dartsCanvas} className="absolute inset-0 w-full h-full pointer-events-none" />
             <canvas ref={boardCanvas} className="absolute inset-0 w-full h-full pointer-events-none" />
             {!practice && (
@@ -385,8 +400,14 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
                     <DartIcon key={i} used={i < turn.thrown} className="h-14 w-auto" />
                   ))}
                 </div>
-                <span className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">
-                  {Math.max(0, dartsEarned - turn.thrown)} of {dartsEarned} {dartsEarned === 1 ? 'dart' : 'darts'} left
+                <span className="flex items-center gap-2">
+                  <span
+                    className={`w-11 h-11 rounded-full border-[3px] ${tone.ring} flex items-center justify-center text-xl font-black italic tabular-nums`}
+                    style={{ boxShadow: `0 0 24px ${tone.glow}` }}
+                  >
+                    {Math.max(0, dartsEarned - turn.thrown)}
+                  </span>
+                  <span className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-300">{dartsEarned === 1 ? 'dart' : 'darts'} left</span>
                 </span>
               </div>
             )}
@@ -431,11 +452,11 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
               </div>
             )}
           </div>
-        </div>
+        </Arrangeable>
 
         {/* Side panel */}
-        <aside className="w-full lg:w-[300px] flex-shrink-0 flex flex-col gap-3 min-h-0 overflow-y-auto scrollbar-hide">
-          <div className="rounded-3xl border border-white/10 bg-white/5 p-4 flex flex-col gap-3 flex-shrink-0">
+        <Arrangeable id="throw.panel" label="Side panel" origin="top right" className="w-full lg:w-[300px] flex-shrink-0 flex flex-col gap-3 min-h-0 overflow-y-auto scrollbar-hide">
+          <div className={`rounded-3xl ${tone.panel} p-4 flex flex-col gap-3 flex-shrink-0`}>
             <div className="flex items-start gap-2">
               <Hand className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" />
               <p className="text-[13px] text-slate-300 leading-snug">
@@ -474,7 +495,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
           </div>
 
           {/* Camera preview, mirrored like a mirror */}
-          <div className="relative aspect-[4/3] w-[78%] self-center rounded-2xl overflow-hidden border border-white/10 bg-black flex-shrink-0">
+          <div className="relative aspect-[4/3] w-[78%] self-center rounded-3xl overflow-hidden border-[3px] border-white/15 bg-black flex-shrink-0" style={{ boxShadow: `0 0 40px ${tone.glow}` }}>
             <video ref={videoRef} playsInline muted className={`absolute inset-0 w-full h-full object-cover -scale-x-100 ${replay ? 'hidden' : ''}`} />
             <canvas ref={previewCanvas} className="absolute inset-0 w-full h-full -scale-x-100 pointer-events-none" />
             {loading && (
@@ -493,7 +514,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
             {replay && <span className="absolute left-2 top-2 rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-900">REPLAY</span>}
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-[12px] font-semibold text-slate-400 flex flex-col gap-1">
+          <div className={`rounded-2xl ${tone.panel} px-4 py-2.5 text-[12px] font-semibold text-slate-400 flex flex-col gap-1`}>
             <div className="flex justify-between gap-3">
               <span>Tracking</span>
               <span className={stats ? fpsTone : ''}>{stats ? `${fps.toFixed(0)} fps` : '–'}</span>
@@ -539,8 +560,9 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
           </button>
           )}
           {practice && <p className="text-[11px] text-slate-600 text-center -mt-1">Practice: darts are not counted</p>}
-        </aside>
+        </Arrangeable>
       </main>
+      <ArrangeBar screen="throw screen" prefix="throw." />
     </div>
   );
 };

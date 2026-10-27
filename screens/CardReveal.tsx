@@ -118,7 +118,7 @@ const CardReveal: React.FC<Props> = ({ card, accuracy, correct, questions, nickn
   }, [step, onContinue]);
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-slate-950 text-white flex items-center justify-center">
+    <div className="relative w-full h-full overflow-hidden bg-slate-950 text-white flex items-center justify-center">
       <style>{`
         @keyframes cip-aura { 0% { transform: scale(0.6); opacity: 0 } 100% { transform: scale(1.15); opacity: 1 } }
         @keyframes cip-pulse { 0%,100% { transform: scale(1); opacity: .85 } 50% { transform: scale(1.08); opacity: 1 } }

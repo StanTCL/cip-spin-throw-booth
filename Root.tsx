@@ -15,6 +15,7 @@ import { getHandTracker } from './throw/handTracker';
 import { useSession } from './session/SessionContext';
 import { installButtonLayer } from './input/buttons';
 import { setSoundsEnabled } from './throw/sfx';
+import SoundGuard from './screens/SoundGuard';
 import { startBoothDb } from './cards/outbox';
 import { setStation } from './cards/booth';
 
@@ -34,7 +35,7 @@ const Root: React.FC = () => {
   buttonsRef.current = config.buttons;
   useEffect(() => installButtonLayer(() => buttonsRef.current), []);
 
-  useEffect(() => setSoundsEnabled(config.sounds), [config.sounds]);
+  useEffect(() => setSoundsEnabled(config.sounds && config.sound !== 'silent'), [config.sounds, config.sound]);
   useEffect(() => setStation(config.station), [config.station]);
   // The card database (word codes and the wall), when one is set up; does nothing otherwise.
   useEffect(() => startBoothDb(), []);
@@ -127,10 +128,20 @@ const Root: React.FC = () => {
       break;
   }
 
+  // Every booth screen except the wheel can be made bigger or smaller (staff menu → Screen size).
+  const z = config.screenScale;
+  const scaled =
+    session.stage === 'spin' || z === 1 ? (
+      screen
+    ) : (
+      <div style={{ width: `${100 / z}vw`, height: `${100 / z}vh`, transform: `scale(${z})`, transformOrigin: 'top left', overflow: 'hidden' }}>{screen}</div>
+    );
+
   return (
     <>
-      {screen}
-      {challenge && <BoothMusic volume={config.musicVolume} />}
+      <div className={session.stage === 'spin' ? undefined : 'w-screen h-screen overflow-hidden'}>{scaled}</div>
+      {challenge && <BoothMusic volume={config.sound === 'full' ? config.musicVolume : 0} />}
+      <SoundGuard mode={config.sound} />
       <IdleGuard active={challenge && ['spin', 'tutorial', 'throw'].includes(session.stage)} seconds={config.idleSeconds} onTimeout={idleReset} />
       <StaffMenu />
     </>

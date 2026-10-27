@@ -114,6 +114,10 @@ If you used a different booth e-mail, change it in both `content/firebase.json` 
 
 **Try it without Firebase:** open the booth at `http://localhost:3000/?testdb=1`. That switches on a test database kept in this Chrome only (any password signs in), so the booth, the card page (`/card.html`) and the wall (`/wall.html`) can be tried in tabs of the same browser. `?testdb=0` switches it off.
 
+**One game, two parts:** the throw screen borrows the wheel's look (the wheel itself is unchanged). It shows the wheel's header (SOI logo, "Common ICT Programme", a small "Spin & Throw · Part 2 · Pinch & Throw" line), the wheel's dot-grid background and a soft glow in the wheel's colours. The dartboard is a **CIP board**: every other segment in the wheel's colours, red and orange double and treble rings, and the wheel's "CIP" hub as the bull (scoring is unchanged). The side panels are glassy like the wheel's, and darts left sit in a round badge like the SPIN button. Colours, logo and the glass/dark/light theme follow whatever the wheel is set to.
+
+**Sound with several stations:** staff menu → **Sound at this station**: **Full** (theme song, lyrics and effects, as before), **Effects only** (short dart and reveal sounds; no theme song and no lyrics, even if someone presses play on the wheel's music player; videos stay muted) or **Silent**. With several stations side by side, set them to **Effects only** and let the **big screen play the music**: the wall page has a small **🔈 Play booth music** button at the bottom left; one click starts the theme song on a loop with its lyrics shown along the bottom of the wall (`wall.html?music=off` hides the button). The wheel's own player is unchanged.
+
 ## Throw practice (Part 2, Phases 2 and 3)
 
 **How to throw:** pinch your thumb and first finger to pick up a dart, aim, then **throw towards the screen and open your fingers**, as you would a real dart. Drawing your hand back first is fine. The dart (a 3D model) flies nose-first along an arc, sticks into the board at an angle with a little wobble and a soft shadow, and shows its score.
@@ -143,6 +147,16 @@ Nothing is kept after the tab is closed, and nothing is saved unless you press S
 **Replay a file** (staff menu) plays a saved file back through the same pinch logic, without the camera. **T** opens the tuning panel: sliders for the pinch, aim and throw (power band, drop, sideways push, scatter), and a live graph of the pinch. Changes apply at once (also during a replay) and are saved on this laptop. **Back to defaults** undoes them.
 
 ## The staff menu (` key)
+
+**Everything in one place.** The staff menu (` key, on any screen) now holds every setting:
+- **Screen size and layout:** **Screen size** (80–125%) makes every booth screen except the wheel bigger or smaller (the wheel keeps its own drag-and-resize). **Arrange the throw screen** opens the throw screen with dashed boxes around the title, the dartboard and the side panel: drag a box to move it, − / + to resize it, ↺ to put it back, **Reset all** or **Done**. Saved on that laptop. **Arrange the wheel screen** jumps to the wheel, where its parts are moved as before.
+- **Wheel → Wheel admin:** opens the wheel's own Game Admin (questions, wheel segments, theme, song & lyrics, background), unchanged. Saving reloads the booth so the wheel uses the new settings. **Arrange the wheel screen** jumps to the wheel, where the logo, title, wheel and music player are dragged into place as before.
+- **Game flow, Buttons, Cards and QR codes, Database and wall** as before, plus **Sound at this station**.
+- **Big screen:** choose white background, pathway-map-only and the music button; **Open the big screen** or **Copy link**.
+- **Offline media → Download all media to this station:** downloads every question picture, the theme song, background video, logo and the hand model into the project folder (including questions added in Wheel admin), showing progress; afterwards the station works with Wi-Fi off. Same as fetch-media.bat, but from the menu.
+- **The big screen** has its own **⬇ Save for offline** button (bottom left of the wall): one press with internet keeps a copy of the wall page, its code, every card picture and the booth music on that computer, so the wall still opens and plays music if the Wi-Fi drops (live cards still need internet).
+- The phone card website and Missions have nothing to set on the day.
+
 
 Press **`` ` ``** (top-left of the keyboard, under Esc) to open or close it. The button panel can't send that key, so visitors can't open it. Changes are saved at once.
 

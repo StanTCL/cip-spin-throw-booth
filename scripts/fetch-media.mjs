@@ -74,18 +74,24 @@ async function download(url) {
   return { bytes: Buffer.from(await res.arrayBuffer()), type };
 }
 
-async function main() {
-  const sources = [path.join(root, 'content', 'questions.json'), path.join(root, 'content', 'settings.json')];
-  for (const arg of process.argv.slice(2)) sources.push(path.resolve(arg));
+/**
+ * Downloads everything. `files`: extra JSON files to read media links from; `content`: extra
+ * already-parsed content (e.g. the question bank and settings edited in the wheel's Game Admin,
+ * sent by the staff menu's "Download all media" button). `log` receives progress lines.
+ * Returns a summary.
+ */
+export async function fetchMedia({ files = [], content = [], log = console.log } = {}) {
+  const sources = [path.join(root, 'content', 'questions.json'), path.join(root, 'content', 'settings.json'), ...files.map((f) => path.resolve(f))];
 
   const urls = new Set([DEFAULT_LOGO_URL]);
   for (const file of sources) {
     if (!fs.existsSync(file)) {
-      console.warn(`  ! not found, skipped: ${file}`);
+      log(`  ! not found, skipped: ${file}`);
       continue;
     }
     collectUrls(readJson(file), urls);
   }
+  for (const c of content) collectUrls(c, urls);
 
   fs.mkdirSync(mediaDir, { recursive: true });
   fs.mkdirSync(modelDir, { recursive: true });
@@ -95,7 +101,7 @@ async function main() {
   let skipped = 0;
   const failed = [];
 
-  console.log(`Downloading ${urls.size} media file(s) and the hand model...\n`);
+  log(`Downloading ${urls.size} media file(s) and the hand model...\n`);
   const onDisk = fs.readdirSync(mediaDir);
   let restored = 0;
   for (const url of urls) {
@@ -119,33 +125,39 @@ async function main() {
       fs.writeFileSync(path.join(mediaDir, name), bytes);
       map[url] = `/media/${name}`;
       ok++;
-      console.log(`  ok   ${(bytes.length / 1024).toFixed(0).padStart(6)} KB  ${url}`);
+      log(`  ok   ${(bytes.length / 1024).toFixed(0).padStart(6)} KB  ${url}`);
     } catch (err) {
       failed.push(url);
-      console.log(`  FAIL ${url}\n       ${err.message}`);
+      log(`  FAIL ${url}\n       ${err.message}`);
     }
   }
 
   const modelPath = path.join(modelDir, 'hand_landmarker.task');
   if (fs.existsSync(modelPath)) {
-    console.log('  skip hand model (already downloaded)');
+    log('  skip hand model (already downloaded)');
   } else {
     try {
       const { bytes } = await download(HAND_MODEL_URL);
       fs.writeFileSync(modelPath, bytes);
-      console.log(`  ok   ${(bytes.length / 1024).toFixed(0).padStart(6)} KB  hand model`);
+      log(`  ok   ${(bytes.length / 1024).toFixed(0).padStart(6)} KB  hand model`);
     } catch (err) {
       failed.push(HAND_MODEL_URL);
-      console.log(`  FAIL hand model\n       ${err.message}`);
+      log(`  FAIL hand model\n       ${err.message}`);
     }
   }
 
-  fs.writeFileSync(mapFile, JSON.stringify(map, null, 2) + '\n');
-  console.log(`\nDone: ${ok} downloaded, ${skipped + restored} already here${restored ? ` (${restored} re-linked)` : ''}, ${failed.length} failed.`);
-  if (failed.length) {
-    console.log('The game still works online for the failed files. See README to add them by hand.');
-    process.exitCode = 1;
-  }
+  // Only rewrite the map when it changed (the booth reloads when it does).
+  const before = fs.existsSync(mapFile) ? fs.readFileSync(mapFile, 'utf8') : '';
+  const after = JSON.stringify(map, null, 2) + '\n';
+  if (after !== before) fs.writeFileSync(mapFile, after);
+  log(`\nDone: ${ok} downloaded, ${skipped + restored} already here${restored ? ` (${restored} re-linked)` : ''}, ${failed.length} failed.`);
+  if (failed.length) log('The game still works online for the failed files. See README to add them by hand.');
+  return { total: urls.size + 1, downloaded: ok, already: skipped + restored, failed, mapChanged: after !== before };
 }
 
-main();
+// Run from the command line (npm run fetch-media / fetch-media.bat).
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  fetchMedia({ files: process.argv.slice(2) }).then((r) => {
+    if (r.failed.length) process.exitCode = 1;
+  });
+}

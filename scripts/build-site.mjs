@@ -7,6 +7,8 @@ import { join } from 'node:path';
 const OUT = 'card-site';
 await build({ configFile: 'vite.site.config.ts', logLevel: 'warn' });
 renameSync(join(OUT, 'card.html'), join(OUT, 'index.html'));
+// The wall's offline helper (a service worker) must sit next to wall.html.
+copyFileSync(join('cards', 'wall-sw.js'), join(OUT, 'wall-sw.js'));
 
 // Card art: the smaller .webp when there is one, else the .png.
 const src = join('public', 'cards');

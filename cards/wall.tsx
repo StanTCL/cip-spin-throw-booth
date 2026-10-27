@@ -1,4 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { WallMusic } from './WallMusic';
+import { WallOffline } from './WallOffline';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/inter/latin-400.css';
 import '@fontsource/inter/latin-600.css';
@@ -536,6 +538,8 @@ const Wall: React.FC = () => {
         ))}
       </footer>
       {error && cards !== null && <p className="wall-error">Reconnecting… ({error})</p>}
+      <WallMusic light={LIGHT} />
+      <WallOffline light={LIGHT} />
     </div>
   );
 };

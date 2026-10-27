@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import DatabaseSection from './DatabaseSection';
+import { BigScreenSection, OfflineMediaSection, WheelAdminButton } from './StaffExtras';
+import { arrange } from './arrange';
 import { useSession } from '../session/SessionContext';
 import { STAGES } from '../session/session';
 import { BoothSettings, BUTTON_ACTIONS, ButtonAction, CHOICES, DEFAULT_SETTINGS, tidySiteUrl } from '../session/settings';
@@ -168,6 +170,44 @@ const StaffMenu: React.FC = () => {
         </button>
       </div>
 
+      <Section title="Wheel">
+        <WheelAdminButton onGoToWheel={() => { setOpen(false); dispatch({ type: 'goto', stage: 'spin' }); }} />
+      </Section>
+
+      <Section title="Screen size and layout">
+        <Seg
+          label="Screen size"
+          hint="all booth screens except the wheel (it has its own sizes)"
+          value={s.screenScale}
+          options={CHOICES.screenScale.map((v) => ({ value: v, label: `${Math.round(v * 100)}%` }))}
+          onChange={(v) => set({ screenScale: v })}
+        />
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => {
+              setOpen(false);
+              dispatch({ type: 'goto', stage: 'throw' });
+              arrange.set(true);
+            }}
+            className={small}
+          >
+            Arrange the throw screen
+          </button>
+          <button
+            onClick={() => {
+              setOpen(false);
+              dispatch({ type: 'goto', stage: 'spin' });
+            }}
+            className={small}
+          >
+            Arrange the wheel screen
+          </button>
+        </div>
+        <p className="text-[11px] text-slate-500 leading-snug">
+          Throw screen: drag the dashed boxes (title, dartboard, side panel) and use − / + to resize; press Done. Wheel screen: drag and resize its parts on the wheel itself, as before.
+        </p>
+      </Section>
+
       <Section title="Game flow">
         <Seg
           label="Mode"
@@ -194,8 +234,19 @@ const StaffMenu: React.FC = () => {
           onChange={(v) => set({ idleSeconds: v })}
         />
         <Seg
+          label="Sound at this station"
+          hint="several stations? use Effects only and let the big screen play the music"
+          value={s.sound}
+          options={[
+            { value: 'full', label: 'Full' },
+            { value: 'effects', label: 'Effects only' },
+            { value: 'silent', label: 'Silent' },
+          ]}
+          onChange={(v) => set({ sound: v })}
+        />
+        <Seg
           label="Background music"
-          hint="the theme song, on every booth screen"
+          hint="the theme song, on every booth screen (Full sound only)"
           value={s.musicVolume}
           options={CHOICES.musicVolume.map((v) => ({ value: v, label: v === 0 ? 'Off' : v <= 0.15 ? 'Low' : v <= 0.3 ? 'Medium' : 'High' }))}
           onChange={(v) => set({ musicVolume: v })}
@@ -295,6 +346,14 @@ const StaffMenu: React.FC = () => {
 
       <Section title="Database and wall">
         <DatabaseSection siteUrl={s.cardSiteUrl} />
+      </Section>
+
+      <Section title="Big screen">
+        <BigScreenSection siteUrl={s.cardSiteUrl} testDb={(() => { try { return localStorage.getItem('cipTestDb') !== null && new URLSearchParams(window.location.search).get('testdb') !== '0'; } catch { return false; } })()} />
+      </Section>
+
+      <Section title="Offline media">
+        <OfflineMediaSection />
       </Section>
 
       <Section title="Pinch and Throw testing">

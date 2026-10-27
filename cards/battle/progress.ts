@@ -24,12 +24,14 @@ export interface MissionProgress {
   daily: DailyProgress;
   /** Endless shift: most problems fixed in one run. */
   shiftBest: number;
+  /** Card packs already earned, by "missionId:level" (each gives a pack once). */
+  packs: Record<string, boolean>;
   wins: number;
 }
 
 const KEY = 'cipMissions';
 
-const empty = (): MissionProgress => ({ stars: {}, ranks: {}, xp: {}, medals: {}, daily: { lastWon: '', streak: 0 }, shiftBest: 0, wins: 0 });
+const empty = (): MissionProgress => ({ stars: {}, ranks: {}, xp: {}, medals: {}, daily: { lastWon: '', streak: 0 }, shiftBest: 0, packs: {}, wins: 0 });
 
 export function loadProgress(): MissionProgress {
   try {
@@ -45,6 +47,7 @@ export function loadProgress(): MissionProgress {
         medals: p.medals ?? {},
         daily: { lastWon: p.daily?.lastWon ?? '', streak: Number(p.daily?.streak) || 0 },
         shiftBest: Number(p.shiftBest) || 0,
+        packs: p.packs ?? {},
         wins: Number(p.wins) || 0,
       };
     }
@@ -123,4 +126,14 @@ export function recordShift(fixed: number): { progress: MissionProgress; best: b
 export const BOSS_UNLOCK = 4;
 export function totalStars(p: MissionProgress): number {
   return Object.values(p.stars).reduce((a, b) => a + b, 0);
+}
+
+/** A card pack for this mission level, the first time only. True if it's new. */
+export function claimPack(missionId: string, level: Level): boolean {
+  const p = loadProgress();
+  const k = starKey(missionId, level);
+  if (p.packs[k]) return false;
+  p.packs[k] = true;
+  save(p);
+  return true;
 }

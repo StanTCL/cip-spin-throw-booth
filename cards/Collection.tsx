@@ -4,7 +4,7 @@ import { Compass, Gem, Lightbulb, Star, Target, Trophy } from 'lucide-react';
 import Quest from './Quest';
 import Missions, { RankBadge } from './battle/Missions';
 import { loadProgress, totalStars } from './battle/progress';
-import { addExplorer, explorerCards, EXPLORER_STYLE } from './explorer';
+import { addExplorer, explorerCards, EXPLORER_STYLE, QUIZ_PER_DAY, quizUnlocksLeft, useQuizUnlock as countQuizUnlock } from './explorer';
 import { thumbSources } from './HoloCard';
 import { decodeCard } from './code';
 import { Edition, EDITION_STYLE, EDITIONS } from './edition';
@@ -322,7 +322,7 @@ const AlbumArt: React.FC<{ role: number }> = ({ role }) => {
 };
 
 /** A career not collected yet: what it is, so the empty slot teaches something. */
-const CareerPeek: React.FC<{ roleId: number; onClose: () => void; onQuiz: () => void }> = ({ roleId, onClose, onQuiz }) => {
+const CareerPeek: React.FC<{ roleId: number; onClose: () => void; onQuiz: () => void; quizLeft: number }> = ({ roleId, onClose, onQuiz, quizLeft }) => {
   const r = roleById(roleId);
   const tr = TRACKS[r.track];
   const info = CAREER_INFO[r.id];
@@ -369,9 +369,13 @@ const CareerPeek: React.FC<{ roleId: number; onClose: () => void; onQuiz: () => 
             <b className="text-slate-300">Where you could work:</b> {info.where}
           </p>
         )}
-        <button onClick={onQuiz} className="py-3 rounded-2xl bg-red-600 active:bg-red-500 text-sm font-black uppercase tracking-wider">
-          Unlock it with a quiz · 3 questions
-        </button>
+        {quizLeft > 0 ? (
+          <button onClick={onQuiz} className="py-3 rounded-2xl bg-red-600 active:bg-red-500 text-sm font-black uppercase tracking-wider">
+            🧠 Unlock it with a quiz · {quizLeft} left today
+          </button>
+        ) : (
+          <div className="py-3 rounded-2xl bg-white/5 border border-white/10 text-center text-sm font-black text-slate-300">🔒 {QUIZ_PER_DAY} more quiz unlocks tomorrow</div>
+        )}
         <p className="text-[11px] text-slate-500 text-center -mt-1">Or win it in a rarity edition by playing Spin &amp; Throw at the CIP booth.</p>
         <button onClick={onClose} className="py-2 text-sm font-bold text-slate-400 active:text-white">
           Close
@@ -457,9 +461,12 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   const [quiz, setQuiz] = useState<number | null>(null);
   const [explored, setExplored] = useState<number[]>(explorerCards);
   const [, setMissionTick] = useState(0);
+  const [quizLeft, setQuizLeft] = useState(quizUnlocksLeft);
   const unlocked = React.useCallback((roleId: number) => {
+    if (!explorerCards().includes(roleId)) countQuizUnlock();
     addExplorer([roleId]);
     setExplored(explorerCards());
+    setQuizLeft(quizUnlocksLeft());
   }, []);
   // The set (all 25 at a glance) once a collection grows; every single card while it's small.
   const [view, setView] = useState<'set' | 'all'>(list.length >= 6 ? 'set' : 'all');
@@ -589,6 +596,11 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
               </button>
             ))}
           </div>
+          {view === 'set' && careers < ROLES.length && (
+            <p className="text-center text-[12px] font-black text-cyan-200">
+              🧠 Quiz unlocks today: {quizLeft} of {QUIZ_PER_DAY} left · tap a ? to try
+            </p>
+          )}
           {view === 'set' ? (
             <Album list={list} explored={explored} cardUrl={cardUrl} onPeek={setPeek} />
           ) : (
@@ -629,6 +641,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
       {peek !== null && (
         <CareerPeek
           roleId={peek}
+          quizLeft={quizLeft}
           onClose={() => setPeek(null)}
           onQuiz={() => {
             setQuiz(peek);

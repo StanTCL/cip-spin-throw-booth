@@ -27,3 +27,34 @@ export function addExplorer(roleIds: number[]): void {
 
 /** Explorer edition look (frame colours), next to the booth editions. */
 export const EXPLORER_STYLE = { name: 'Explorer', colour: '#a5f3fc', colour2: '#0e7490' };
+
+/**
+ * Quiz unlocks are limited to a few a day (counted on this phone, by the phone's date), so the
+ * set fills up over several visits. Only successful unlocks count; wrong tries are free.
+ */
+export const QUIZ_PER_DAY = 5;
+const QUIZ_KEY = 'cipQuizUnlocks';
+
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+export function quizUnlocksLeft(): number {
+  try {
+    const v = JSON.parse(localStorage.getItem(QUIZ_KEY) ?? 'null');
+    if (v && v.date === today()) return Math.max(0, QUIZ_PER_DAY - (Number(v.count) || 0));
+  } catch {
+    /* ignore */
+  }
+  return QUIZ_PER_DAY;
+}
+
+export function useQuizUnlock(): void {
+  try {
+    const used = QUIZ_PER_DAY - quizUnlocksLeft();
+    localStorage.setItem(QUIZ_KEY, JSON.stringify({ date: today(), count: used + 1 }));
+  } catch {
+    /* ignore */
+  }
+}

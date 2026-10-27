@@ -61,6 +61,7 @@ import {
   recordDaily,
   recordResult,
   recordShift,
+  claimPack,
   starsOf,
   totalStars,
 } from "./progress";
@@ -454,6 +455,8 @@ interface Outcome {
   before: MissionProgress;
   after: MissionProgress;
   pack: boolean;
+  /** ★★★ again, but this level's pack was already earned. */
+  packAlready?: boolean;
   overqualified: boolean;
   dailyFirst?: boolean;
 }
@@ -602,8 +605,10 @@ const MissionRun: React.FC<{
       promote,
     );
     onRecorded(after);
-    const pack = won && !over && (boss || (stars === 3 && level !== "intern"));
-    setOutcome({ state: s, stars, before, after, pack, overqualified: over });
+    // A card pack the first time each level is won with ★★★ (Pro, Expert), or the boss is beaten on it.
+    const earned = won && !over && (boss || (stars === 3 && level !== "intern"));
+    const pack = earned && claimPack(mission.id, level);
+    setOutcome({ state: s, stars, before, after, pack, packAlready: earned && !pack, overqualified: over });
     setPromoting(promote);
   };
 
@@ -1488,12 +1493,14 @@ const Result: React.FC<{
           onGot={onRecruit}
         />
       )}
-      {won && !pack && !daily && m.track !== "boss" && !overqualified && (
+      {won && !pack && !daily && !overqualified && (
         <p className="text-center text-[12px] font-black text-cyan-200/80 rounded-2xl bg-cyan-400/5 border border-cyan-300/20 px-3 py-2">
           🎁{" "}
-          {s.level === "intern"
-            ? "Card packs come from ★★★ on Pro and Expert"
-            : "Get ★★★ for a card pack!"}
+          {after.packs[`${m.id}:${s.level}`]
+            ? "Pack already earned here. Try another mission or level!"
+            : s.level === "intern"
+              ? "Card packs come from ★★★ on Pro and Expert"
+              : "Get ★★★ for a card pack!"}
         </p>
       )}
       {nextLevelOpened && (

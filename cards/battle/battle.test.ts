@@ -261,3 +261,30 @@ describe('levels, daily challenge and endless shift', () => {
     expect(loadProgress().ranks[6]).toBe(1);
   });
 });
+
+describe('limits on new cards', () => {
+  const store: Record<string, string> = {};
+  const fakeStorage = () => {
+    for (const k of Object.keys(store)) delete store[k];
+    globalThis.localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => void (store[k] = v) } as Storage;
+  };
+  it('each mission level gives its card pack once', async () => {
+    fakeStorage();
+    const { claimPack } = await import('./progress');
+    expect(claimPack('messy-sheet', 'pro')).toBe(true);
+    expect(claimPack('messy-sheet', 'pro')).toBe(false);
+    expect(claimPack('messy-sheet', 'expert')).toBe(true);
+    expect(claimPack(BOSS_ID, 'intern')).toBe(true);
+    expect(claimPack(BOSS_ID, 'intern')).toBe(false);
+  });
+  it('the quiz unlocks at most 5 careers a day', async () => {
+    fakeStorage();
+    const { quizUnlocksLeft, useQuizUnlock, QUIZ_PER_DAY } = await import('../explorer');
+    expect(quizUnlocksLeft()).toBe(QUIZ_PER_DAY);
+    for (let i = 0; i < 5; i++) useQuizUnlock();
+    expect(quizUnlocksLeft()).toBe(0);
+    // A new day: the count starts again.
+    store.cipQuizUnlocks = JSON.stringify({ date: '2000-01-01', count: 5 });
+    expect(quizUnlocksLeft()).toBe(5);
+  });
+});

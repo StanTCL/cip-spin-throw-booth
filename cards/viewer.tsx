@@ -294,6 +294,9 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
         <button onClick={savePicture} disabled={saving === 'busy'} className={`${btn} bg-red-600 active:bg-red-500 disabled:opacity-60`}>
           {saving === 'busy' ? 'Saving…' : 'Save picture'}
         </button>
+        <a href="?play=missions" className={`${btn} bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 active:opacity-80`}>
+          🎮 Play Missions
+        </a>
       </div>
       <p className="text-xs text-slate-500 -mt-2 text-center">Tap the card to turn it over · tilt your phone to make it shine</p>
       {saving === 'done' && <p className="text-xs font-semibold text-emerald-300">Saved. Look in your photos or downloads.</p>}

@@ -1,3 +1,5 @@
+import { nicknameProblem } from './nickname';
+
 /**
  * Word codes for cards: an adjective, an animal and the card number, e.g. "brave-penguin-42".
  * Easy for kids to remember and type; the card number makes every code unique (one booth
@@ -42,7 +44,14 @@ export function wordNumber(serial: number): string {
 
 /** A new word code for card number `serial`, e.g. brave-penguin-32 (station 2: brave-penguin-2-32). */
 export function makeWordCode(serial: number, rand: () => number = Math.random): string {
-  return `${pick(ADJECTIVES, rand)}-${pick(ANIMALS, rand)}-${wordNumber(serial)}`;
+  let adj = pick(ADJECTIVES, rand);
+  let animal = pick(ANIMALS, rand);
+  // A few pairs read badly squashed together (e.g. ultra + penguin): draw again.
+  for (let i = 0; i < 8 && nicknameProblem(`${adj} ${animal}`); i++) {
+    adj = pick(ADJECTIVES, rand);
+    animal = pick(ANIMALS, rand);
+  }
+  return `${adj}-${animal}-${wordNumber(serial)}`;
 }
 
 /** "brave-penguin-42" → "BRAVE-PENGUIN-42" (for showing on screens). */
@@ -145,7 +154,8 @@ export function suggestNames(count = 3, rand: () => number = Math.random): strin
   while (out.length < count && guard++ < 200) {
     const name = `${title(pick(ADJECTIVES, rand))} ${title(pick(ANIMALS, rand))}`;
     const adj = name.split(' ')[0];
-    if (name.length > 16 || out.some((n) => n === name || n.startsWith(adj + ' '))) continue;
+    // Skip the few pairs the rude-word check catches when squashed together (e.g. "Ultra Penguin").
+    if (name.length > 16 || out.some((n) => n === name || n.startsWith(adj + ' ')) || nicknameProblem(name)) continue;
     out.push(name);
   }
   return out;

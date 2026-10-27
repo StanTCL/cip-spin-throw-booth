@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { toBlob } from 'html-to-image';
 import { Compass, Gem, Lightbulb, Star, Target, Trophy } from 'lucide-react';
 import Quest from './Quest';
+import Missions, { RankBadge } from './battle/Missions';
+import { loadProgress, totalStars } from './battle/progress';
 import { addExplorer, explorerCards, EXPLORER_STYLE } from './explorer';
 import { thumbSources } from './HoloCard';
 import { decodeCard } from './code';
@@ -45,6 +47,7 @@ const Mini: React.FC<{ entry: MyCard; href?: string }> = ({ entry, href }) => {
   const ed = EDITION_STYLE[card.edition];
   const [i, setI] = useState(0);
   const srcs = thumbSources(role.art);
+  const rank = loadProgress().ranks[card.roleId] ?? 0;
   const body = (
     <>
       <div className="rounded-lg p-[3px]" style={{ background: `linear-gradient(150deg, ${ed.colour}, ${ed.colour2})` }}>
@@ -53,6 +56,11 @@ const Mini: React.FC<{ entry: MyCard; href?: string }> = ({ entry, href }) => {
             <img src={srcs[i]} alt="" draggable={false} onError={() => setI(i + 1)} className="absolute inset-0 w-full h-full object-cover" />
           ) : (
             <div className="absolute inset-0 flex items-center justify-center p-2 text-center text-[11px] font-black uppercase leading-tight">{role.name}</div>
+          )}
+          {rank > 0 && (
+            <span className="absolute left-1 top-1 rounded-md bg-black/70 px-1 py-0.5 leading-none">
+              <RankBadge rank={rank} size={12} />
+            </span>
           )}
         </div>
       </div>
@@ -373,13 +381,15 @@ const CareerPeek: React.FC<{ roleId: number; onClose: () => void; onQuiz: () => 
   );
 };
 
-type Tab = 'cards' | 'diplomas' | 'milestones';
+type Tab = 'cards' | 'diplomas' | 'milestones' | 'missions';
 const TAB_KEY = 'cipCollectionTab';
 
 function readTab(): Tab {
   try {
+    // "Play Missions" on a card page opens the collection on the Missions tab.
+    if (new URLSearchParams(window.location.search).get('play') === 'missions') return 'missions';
     const t = localStorage.getItem(TAB_KEY);
-    return t === 'diplomas' || t === 'milestones' ? t : 'cards';
+    return t === 'diplomas' || t === 'milestones' || t === 'missions' ? t : 'cards';
   } catch {
     return 'cards';
   }
@@ -446,6 +456,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   const [peek, setPeek] = useState<number | null>(null);
   const [quiz, setQuiz] = useState<number | null>(null);
   const [explored, setExplored] = useState<number[]>(explorerCards);
+  const [, setMissionTick] = useState(0);
   const unlocked = React.useCallback((roleId: number) => {
     addExplorer([roleId]);
     setExplored(explorerCards());
@@ -533,7 +544,8 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   const tabs: { id: Tab; label: string; count: string }[] = [
     { id: 'cards', label: 'Cards', count: String(list.length) },
     { id: 'diplomas', label: 'Diplomas', count: `${careers}/${ROLES.length}` },
-    { id: 'milestones', label: 'Milestones', count: `${ms.filter((m) => m.got).length}/${ms.length}` },
+    { id: 'milestones', label: 'Goals', count: `${ms.filter((m) => m.got).length}/${ms.length}` },
+    { id: 'missions', label: 'Missions', count: `★${totalStars(loadProgress())}` },
   ];
   const btn = 'flex-1 px-3 py-3 rounded-2xl text-xs font-black uppercase tracking-wider';
   return (
@@ -541,18 +553,19 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
       <Title list={list} explored={explored} />
 
       <div role="tablist" className="sticky top-0 z-10 -mx-1 px-1 py-1.5 bg-slate-950/95 backdrop-blur">
-        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-white/5 p-1">
+        <div className="grid grid-cols-4 gap-1 rounded-2xl bg-white/5 p-1">
           {tabs.map((t) => (
             <button
               key={t.id}
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={`rounded-xl px-2 py-2 text-[12px] font-black uppercase tracking-wider transition-colors ${
+              className={`rounded-xl px-1 py-1.5 text-[11px] leading-tight font-black uppercase tracking-wide transition-colors ${
                 tab === t.id ? 'bg-red-600 text-white shadow-lg shadow-red-600/30' : 'text-slate-400 active:bg-white/10'
               }`}
             >
-              {t.label} <span className={`ml-0.5 tabular-nums ${tab === t.id ? 'text-white/80' : 'text-slate-500'}`}>{t.count}</span>
+              {t.label}
+              <span className={`block text-[10px] tabular-nums ${tab === t.id ? 'text-white/80' : 'text-slate-500'}`}>{t.count}</span>
             </button>
           ))}
         </div>
@@ -602,6 +615,11 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
           </p>
         </div>
       )}
+
+      {tab === 'missions' && <Missions list={list} explored={explored} onProgress={() => {
+            setMissionTick((n) => n + 1);
+            setExplored(explorerCards());
+          }} />}
 
       {exporting && <ExportSheet ref={sheet} list={list} explored={explored} />}
       {peek !== null && (

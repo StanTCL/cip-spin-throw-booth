@@ -1,0 +1,422 @@
+import { Edition, EDITIONS } from '../edition';
+import { roleById, TrackId } from '../roles';
+import { Mission, Threat } from './missions';
+import { ABILITY_EFFECT, ABILITY_KIND, AbilityKind, SkillType, skillType, TYPES } from './types';
+
+/**
+ * Missions battle rules: a small, pure state machine (no screens, no randomness), so it's easy
+ * to test and every battle can be replayed exactly.
+ *
+ * Turn-based, in rounds. In each round every card in your team acts once, in any order: it uses
+ * one of its four skills (which then needs 2 rounds to recharge), or its signature attack. When
+ * every card has acted, the problem takes its turn (its next threat is always shown).
+ *
+ * Damage = power × type match (×2 weak, ×½ resisted) × glitch (this round's ⚡ type, ×1.5)
+ *        × combo (+20% for each different skill type already used this round)
+ *        × timing (PERFECT ×1.5, good ×1, miss ×0.6) × weak spot (+50%).
+ * Signature abilities charge up as you play and can be used whenever the meter is full.
+ * Once per mission, a curveball question ("who would you call?") gives a power-up.
+ */
+
+export interface Move {
+  name: string;
+  type: SkillType;
+}
+
+export interface Fighter {
+  key: string; // unique in a team
+  roleId: number; // 0 = CIP Student
+  name: string;
+  track: TrackId | null;
+  edition: Edition | 'explorer' | 'starter';
+  power: number;
+  rank: number; // 0 Intern … 3 Lead
+  moves: Move[];
+  ability: { name: string; kind: AbilityKind; text: string };
+}
+
+/** Base power by edition; each rank above Intern adds 2. */
+export const EDITION_POWER: Record<Fighter['edition'], number> = {
+  starter: 4,
+  explorer: 4,
+  common: 5,
+  uncommon: 6,
+  rare: 7,
+  epic: 8,
+  legendary: 10,
+};
+
+/**
+ * Career ranks, like a real career ladder. Every card starts as an Intern; beating the boss
+ * mission promotes every card in the winning team one rank.
+ */
+export const RANKS = ['Intern', 'Junior', 'Senior', 'Lead'] as const;
+export const MAX_RANK = RANKS.length - 1;
+export const RANK_POWER = 2;
+
+// Tuning (checked by simulation, see battle.test.ts).
+export const COOLDOWN = 2; // rounds before a used skill can be used again
+export const GLITCH_MULT = 1.5;
+export const COMBO_STEP = 0.2;
+export const TIMING_MULT = { perfect: 1.5, good: 1, miss: 0.6 } as const;
+export type Timing = keyof typeof TIMING_MULT;
+export const CHARGE_FULL = 100;
+export const CHARGE_START = 40;
+export const CHARGE_HIT = 25;
+export const CHARGE_PERFECT = 15;
+export const CHARGE_GREAT = 10;
+export const CHARGE_ANSWER = 50;
+export const ANSWER_POWER = 2; // +power for the rest of the round after a right answer
+export const CURVEBALL_ROUND = 2;
+/** The problem bar by team size (1, 2, 3 cards): fewer cards, a smaller problem. */
+export const TEAM_HP = [0.4, 0.68, 1];
+export const HP_SCALE = 2.8;
+export const GROW_SCALE = 2;
+export const BOSS_HP_PER_RANK = 10;
+
+export function makeFighter(roleId: number, edition: Fighter['edition'], rank = 0): Fighter {
+  rank = Math.max(0, Math.min(MAX_RANK, rank));
+  if (roleId === 0) return { ...STARTER, rank, power: EDITION_POWER.starter + rank * RANK_POWER };
+  const role = roleById(roleId);
+  const [abilityName, abilityText] = role.ability.split(':').map((s) => s.trim());
+  const kind = ABILITY_KIND[roleId] ?? 'strike';
+  return {
+    key: `r${roleId}`,
+    roleId,
+    name: role.name,
+    track: role.track,
+    edition,
+    power: EDITION_POWER[edition] + rank * RANK_POWER,
+    rank,
+    moves: role.skills.map((s) => ({ name: s, type: skillType(s) })),
+    ability: { name: abilityName, kind, text: abilityText ?? ABILITY_EFFECT[kind] },
+  };
+}
+
+/** The starter card everyone has: a CIP student tries a bit of everything. */
+export const STARTER: Fighter = {
+  key: 'cip',
+  roleId: 0,
+  name: 'CIP Student',
+  track: null,
+  edition: 'starter',
+  power: 4,
+  rank: 0,
+  moves: [
+    { name: 'Coding', type: 'build' },
+    { name: 'Data Review', type: 'data' },
+    { name: 'Networking', type: 'connect' },
+    { name: 'Teamwork', type: 'plan' },
+  ],
+  ability: { name: 'Try Everything', kind: 'time', text: 'buys time to learn' },
+};
+
+/** Your best version of each career: booth cards beat explorer cards, rarer beats commoner. */
+export function rosterFrom(booth: { roleId: number; edition: Edition }[], explored: number[], ranks: Record<number, number> = {}): Fighter[] {
+  const best = new Map<number, Fighter['edition']>();
+  for (const { roleId, edition } of booth) {
+    const had = best.get(roleId);
+    if (!had || had === 'explorer' || EDITIONS.indexOf(edition) > EDITIONS.indexOf(had as Edition)) best.set(roleId, edition);
+  }
+  for (const id of explored) if (!best.has(id)) best.set(id, 'explorer');
+  return [...best.entries()].sort((a, b) => a[0] - b[0]).map(([id, ed]) => makeFighter(id, ed, ranks[id] ?? 0));
+}
+
+/** Team bonus: +1 power to everyone for each extra diploma in the team (CIP mixes it up). */
+export function teamBonus(team: Fighter[]): number {
+  const tracks = new Set(team.map((f) => f.track).filter(Boolean));
+  return Math.max(0, tracks.size - 1);
+}
+
+/** The problem bar at the start: scaled for team size; the boss also grows with your ranks. */
+export function problemFor(mission: Mission, team: Fighter[]): number {
+  const size = Math.max(1, Math.min(3, team.length));
+  const ranks = mission.track === 'boss' ? BOSS_HP_PER_RANK * team.reduce((n, f) => n + f.rank, 0) : 0;
+  return Math.round((mission.hp * HP_SCALE + ranks) * TEAM_HP[size - 1]);
+}
+
+const ALL_TYPES = Object.keys(TYPES) as SkillType[];
+
+/** This round's ⚡ glitch: one skill type that hits extra hard (it changes every round). */
+export function glitchFor(mission: Mission, round: number): SkillType {
+  const pool = ALL_TYPES.filter((t) => !mission.resist.includes(t));
+  let h = 7;
+  for (const ch of mission.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  // Round 1's glitch is a type the mission isn't already weak to (so it's a new idea).
+  const start = h % pool.length;
+  const idx = (start + (round - 1) * 7) % pool.length; // 7 is coprime with 5 and 6: every type comes round
+  return pool[idx];
+}
+
+export type Effect = 'super' | 'weak' | 'normal' | 'fresh';
+
+export function effectOf(mission: Mission, type: SkillType, usedTypes: SkillType[] = []): { mult: number; effect: Effect } {
+  if (mission.track === 'boss') return usedTypes.includes(type) ? { mult: 1, effect: 'normal' } : { mult: 2, effect: 'fresh' };
+  if (mission.weak.includes(type)) return { mult: 2, effect: 'super' };
+  if (mission.resist.includes(type)) return { mult: 0.5, effect: 'weak' };
+  return { mult: 1, effect: 'normal' };
+}
+
+export interface LogLine {
+  text: string;
+  tone: 'good' | 'great' | 'meh' | 'bad' | 'info';
+  damage?: number;
+}
+
+export interface BattleState {
+  mission: Mission;
+  team: Fighter[];
+  bonus: number;
+  problem: number;
+  maxProblem: number;
+  round: number; // 1-based
+  deadline: number; // last round you can play
+  acted: string[]; // cards that have acted this round
+  stunned: string | null; // busy this round
+  cooldown: Record<string, number>; // "key:move" → rounds left
+  charge: Record<string, number>; // 0..100
+  roundTypes: SkillType[]; // skill types used this round (combo)
+  usedTypes: SkillType[]; // all types used this mission (boss)
+  glitch: SkillType;
+  weaken: number; // hits left with +50%
+  boostUntil: number; // +3 power up to and including this round
+  answerBoost: number; // round with +ANSWER_POWER (0 = none)
+  block: boolean;
+  question: 'waiting' | 'ask' | 'right' | 'wrong';
+  dealt: Record<string, number>;
+  perfects: number;
+  combos: number; // full team combos (3 different types in one round)
+  lastActed: string | null;
+  log: LogLine[];
+  status: 'play' | 'won' | 'lost';
+  /** Every card has acted: the problem's turn is due (the screen plays it a moment later). */
+  threatDue: boolean;
+}
+
+export type Action =
+  | { type: 'skill'; key: string; move: number; timing?: Timing }
+  | { type: 'ability'; key: string }
+  | { type: 'answer'; correct: boolean };
+
+export function startBattle(mission: Mission, team: Fighter[]): BattleState {
+  const hp = problemFor(mission, team);
+  return {
+    mission,
+    team,
+    bonus: teamBonus(team),
+    problem: hp,
+    maxProblem: hp,
+    round: 1,
+    deadline: mission.deadline,
+    acted: [],
+    stunned: null,
+    cooldown: {},
+    charge: Object.fromEntries(team.map((f) => [f.key, CHARGE_START])),
+    roundTypes: [],
+    usedTypes: [],
+    glitch: glitchFor(mission, 1),
+    weaken: 0,
+    boostUntil: 0,
+    answerBoost: 0,
+    block: false,
+    question: 'waiting',
+    dealt: {},
+    perfects: 0,
+    combos: 0,
+    lastActed: null,
+    log: [{ text: mission.story, tone: 'info' }],
+    status: 'play',
+    threatDue: false,
+  };
+}
+
+/** Rounds left, counting this one. */
+export const roundsLeft = (s: BattleState) => Math.max(0, s.deadline - s.round + 1);
+export const nextThreat = (s: BattleState): Threat => s.mission.threats[(s.round - 1) % s.mission.threats.length];
+export const cooldownOf = (s: BattleState, key: string, move: number) => s.cooldown[`${key}:${move}`] ?? 0;
+export const isFull = (s: BattleState, key: string) => (s.charge[key] ?? 0) >= CHARGE_FULL;
+export const questionOpen = (s: BattleState) => s.question === 'ask';
+
+/** Can this card act right now? */
+export function canAct(s: BattleState, key: string): boolean {
+  return s.status === 'play' && !s.threatDue && !questionOpen(s) && s.stunned !== key && !s.acted.includes(key);
+}
+
+/** Cards still to act this round. */
+export const waitingCards = (s: BattleState) => s.team.filter((f) => canAct(s, f.key));
+
+function powerOf(s: BattleState, f: Fighter): number {
+  return f.power + s.bonus + (s.boostUntil >= s.round ? 3 : 0) + (s.answerBoost === s.round ? ANSWER_POWER : 0);
+}
+
+/** The combo for using `type` now: +20% per different type already used this round. */
+export function comboFor(s: BattleState, type: SkillType): number {
+  return s.roundTypes.filter((t) => t !== type).length;
+}
+
+/** What a skill would do right now with a "good" tap (shown on the button before you tap it). */
+export function preview(s: BattleState, f: Fighter, move: Move, timing: Timing = 'good'): { damage: number; effect: Effect; glitch: boolean; combo: number } {
+  const { mult, effect } = effectOf(s.mission, move.type, s.usedTypes);
+  const glitch = move.type === s.glitch;
+  const combo = comboFor(s, move.type);
+  const m = mult * (glitch ? GLITCH_MULT : 1) * (1 + COMBO_STEP * combo) * TIMING_MULT[timing] * (s.weaken > 0 ? 1.5 : 1);
+  return { damage: Math.max(1, Math.round(powerOf(s, f) * m)), effect, glitch, combo };
+}
+
+/** Stars for a win: 3 with 2+ rounds to spare, 2 with 1, 1 in the last round. */
+export function starsFor(s: BattleState): number {
+  if (s.status !== 'won') return 0;
+  const spare = s.deadline - s.round;
+  return spare >= 2 ? 3 : spare >= 1 ? 2 : 1;
+}
+
+function hit(s: BattleState, dmg: number, key: string): BattleState {
+  const problem = Math.max(0, s.problem - dmg);
+  return { ...s, problem, dealt: { ...s.dealt, [key]: (s.dealt[key] ?? 0) + dmg }, status: problem <= 0 ? 'won' : s.status };
+}
+
+/** After a card acts: if nobody is left to act, the problem's turn is due. */
+function afterAct(s: BattleState): BattleState {
+  if (s.status !== 'play') return s;
+  return waitingCards({ ...s, threatDue: false }).length === 0 ? { ...s, threatDue: true } : s;
+}
+
+/** How much a "grow" threat adds: bigger for bigger teams (they hit more often). */
+export function growAmount(s: BattleState, base: number): number {
+  return Math.round(base * GROW_SCALE * TEAM_HP[Math.max(1, Math.min(3, s.team.length)) - 1]);
+}
+
+/** The problem's turn: its threat (unless blocked), then a new round (or out of time). */
+export function resolveThreat(s: BattleState): BattleState {
+  if (!s.threatDue || s.status !== 'play') return s;
+  const threat = nextThreat(s);
+  const log = [...s.log];
+  const n: BattleState = { ...s, threatDue: false };
+  let stunned: string | null = null;
+  if (n.block) {
+    n.block = false;
+    log.push({ text: `Blocked: ${threat.text}`, tone: 'good' });
+  } else if (threat.kind === 'grow') {
+    const amount = growAmount(n, threat.amount);
+    n.problem = n.problem + amount;
+    n.maxProblem = Math.max(n.maxProblem, n.problem);
+    log.push({ text: `${threat.text}: problem +${amount}`, tone: 'bad' });
+  } else if (threat.kind === 'clock') {
+    n.deadline -= 1;
+    log.push({ text: `${threat.text}: 1 round less`, tone: 'bad' });
+  } else if (n.team.length > 1) {
+    // The card that did the most this round gets swamped next round.
+    stunned = n.lastActed;
+    const who = n.team.find((f) => f.key === stunned)?.name ?? 'A card';
+    log.push({ text: `${threat.text}: ${who} is busy next round`, tone: 'bad' });
+  } else {
+    const amount = growAmount(n, 6);
+    n.problem += amount;
+    n.maxProblem = Math.max(n.maxProblem, n.problem);
+    log.push({ text: `${threat.text}: problem +${amount}`, tone: 'bad' });
+  }
+  // Next round: skills recharge a step, a new glitch, everyone ready again.
+  const cooldown: Record<string, number> = {};
+  for (const [k, v] of Object.entries(n.cooldown)) if (v > 1) cooldown[k] = v - 1;
+  const round = n.round + 1;
+  let next: BattleState = {
+    ...n,
+    round,
+    acted: [],
+    stunned,
+    cooldown,
+    roundTypes: [],
+    glitch: glitchFor(n.mission, round),
+    question: n.question === 'waiting' && round >= CURVEBALL_ROUND ? 'ask' : n.question,
+    log,
+  };
+  if (round > next.deadline) next = { ...next, status: 'lost', question: next.question === 'ask' ? 'waiting' : next.question, log: [...log, { text: 'Out of time!', tone: 'bad' }] };
+  return next;
+}
+
+/** Your move and, if the round is over, the problem's turn: in one go (tests, simulation). */
+export function act(s: BattleState, a: Action): BattleState {
+  return resolveThreat(playerMove(s, a));
+}
+
+/** Just your move. If the round is over, `threatDue` is set: call resolveThreat next. */
+export function playerMove(s: BattleState, a: Action): BattleState {
+  if (s.status !== 'play' || s.threatDue) return s;
+
+  if (a.type === 'answer') {
+    if (!questionOpen(s)) return s;
+    const cb = s.mission.curveball;
+    if (!a.correct) return { ...s, question: 'wrong', log: [...s.log, { text: `Not quite: ${roleById(cb.right).name}. ${cb.why}`, tone: 'meh' }] };
+    const charge = Object.fromEntries(s.team.map((f) => [f.key, Math.min(CHARGE_FULL, (s.charge[f.key] ?? 0) + CHARGE_ANSWER)]));
+    return { ...s, question: 'right', charge, answerBoost: s.round, log: [...s.log, { text: `Expert help! ${cb.why}`, tone: 'great' }] };
+  }
+
+  const f = s.team.find((x) => x.key === a.key);
+  if (!f) return s;
+
+  if (a.type === 'skill') {
+    if (!canAct(s, f.key)) return s;
+    const move = f.moves[a.move];
+    if (!move || cooldownOf(s, f.key, a.move) > 0) return s;
+    const timing = a.timing ?? 'good';
+    const p = preview(s, f, move, timing);
+    const great = p.effect === 'super' || p.effect === 'fresh';
+    const roundTypes = s.roundTypes.includes(move.type) ? s.roundTypes : [...s.roundTypes, move.type];
+    const teamCombo = roundTypes.length >= 3 && s.roundTypes.length < 3;
+    const bits = [
+      timing === 'perfect' ? 'PERFECT' : timing === 'miss' ? 'Oops' : '',
+      p.effect === 'super' ? 'super effective' : p.effect === 'fresh' ? 'new type ×2' : p.effect === 'weak' ? 'not very effective' : '',
+      p.glitch ? 'glitch ⚡' : '',
+      p.combo ? `combo +${p.combo * 20}%` : '',
+    ].filter(Boolean);
+    let n: BattleState = {
+      ...s,
+      acted: [...s.acted, f.key],
+      lastActed: f.key,
+      cooldown: { ...s.cooldown, [`${f.key}:${a.move}`]: COOLDOWN },
+      charge: {
+        ...s.charge,
+        [f.key]: Math.min(CHARGE_FULL, (s.charge[f.key] ?? 0) + CHARGE_HIT + (timing === 'perfect' ? CHARGE_PERFECT : 0) + (great ? CHARGE_GREAT : 0)),
+      },
+      weaken: Math.max(0, s.weaken - 1),
+      roundTypes,
+      usedTypes: s.usedTypes.includes(move.type) ? s.usedTypes : [...s.usedTypes, move.type],
+      perfects: s.perfects + (timing === 'perfect' ? 1 : 0),
+      combos: s.combos + (teamCombo ? 1 : 0),
+      log: [
+        ...s.log,
+        {
+          text: `${f.name} used ${move.name}: −${p.damage}${bits.length ? ` (${bits.join(', ')})` : ''}${teamCombo ? '. TEAM COMBO!' : ''}`,
+          tone: great || timing === 'perfect' ? 'great' : p.effect === 'weak' || timing === 'miss' ? 'meh' : 'good',
+          damage: p.damage,
+        },
+      ],
+    };
+    n = hit(n, p.damage, f.key);
+    return afterAct(n);
+  }
+
+  // Signature ability: when its meter is full.
+  if (!isFull(s, f.key) || s.status !== 'play' || questionOpen(s) || s.stunned === f.key) return s;
+  const charge = { ...s.charge, [f.key]: 0 };
+  const say = (text: string, damage?: number): LogLine => ({ text: `${f.name}: ${f.ability.name}! ${text}`, tone: 'great', damage });
+  switch (f.ability.kind) {
+    case 'strike': {
+      // An attack: 3× power whatever the mission. It's this card's action for the round.
+      if (s.acted.includes(f.key)) return s;
+      const dmg = Math.round(powerOf(s, f) * 3 * (s.weaken > 0 ? 1.5 : 1));
+      let n: BattleState = { ...s, charge, acted: [...s.acted, f.key], lastActed: f.key, weaken: Math.max(0, s.weaken - 1), log: [...s.log, say(`−${dmg}`, dmg)] };
+      n = hit(n, dmg, f.key);
+      return afterAct(n);
+    }
+    // The others are free: any time, even after the card has acted.
+    case 'block':
+      return { ...s, charge, block: true, log: [...s.log, say('The next threat is blocked.')] };
+    case 'weaken':
+      return { ...s, charge, weaken: 3, log: [...s.log, say('Weak spot found: next 3 hits +50%.')] };
+    case 'boost':
+      return { ...s, charge, boostUntil: s.round + 1, log: [...s.log, say('Team boost: +3 power this round and next.')] };
+    case 'time':
+      return { ...s, charge, deadline: s.deadline + 1, log: [...s.log, say('+1 round before the deadline.')] };
+  }
+}

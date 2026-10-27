@@ -48,6 +48,8 @@ export interface CardStore {
   watchWall(onCards: (cards: WallCard[]) => void, onError: (e: unknown) => void): () => void;
   /** Cards handed out today, and how many were Legendary. */
   countDay(day: string): Promise<{ players: number; legendaries: number }>;
+  /** Every card ever handed out (all days). */
+  countAll(): Promise<number>;
   /** The highest card number saved between lo and hi (one station's block). */
   highestSerial(lo: number, hi: number): Promise<number>;
   signIn(password: string): Promise<void>;
@@ -222,6 +224,10 @@ class TestStore implements CardStore {
   async countDay(day: string) {
     const list = Object.values(this.read()).filter((r) => r.day === day);
     return { players: list.length, legendaries: list.filter((r) => r.edition === 'legendary').length };
+  }
+
+  async countAll() {
+    return Object.keys(this.read()).length;
   }
 
   async highestSerial(lo: number, hi: number) {

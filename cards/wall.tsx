@@ -345,6 +345,9 @@ const Wall: React.FC = () => {
   const [cards, setCards] = useState<WallCard[] | null>(null);
   const [error, setError] = useState('');
   const [counts, setCounts] = useState<{ players: number; legendaries: number } | null>(null);
+  // Players on earlier days (all cards minus today's), so "Players so far" = earlier + today
+  // and stays up to date with today's count without counting every card again.
+  const [earlier, setEarlier] = useState<number | null>(null);
   const seen = useRef<Set<string> | null>(null);
   const [spot, setSpot] = useState<{ word: string; isNew: boolean; until: number } | null>(null);
   // Players who joined at the same time (several game stations) wait their turn in the spotlight.
@@ -378,18 +381,32 @@ const Wall: React.FC = () => {
         },
         (e) => setError(errorText(e)),
       );
+      let countedDay = today();
       function count() {
+        // A new day (wall left open past midnight): recount the earlier days too.
+        if (today() !== countedDay) return countAll();
         return store!
           .countDay(today())
           .then(setCounts)
           .catch(() => {});
       }
-      count();
+      function countAll() {
+        countedDay = today();
+        return Promise.all([store!.countAll(), store!.countDay(today())])
+          .then(([all, day]) => {
+            setEarlier(Math.max(0, all - day.players));
+            setCounts(day);
+          })
+          .catch(() => {});
+      }
+      countAll();
       const id = window.setInterval(count, 60_000);
+      const allId = window.setInterval(countAll, 30 * 60_000);
       const prev = stop;
       stop = () => {
         prev?.();
         window.clearInterval(id);
+        window.clearInterval(allId);
       };
     });
     return () => {
@@ -484,7 +501,7 @@ const Wall: React.FC = () => {
           {(
             [
               ['Players today', counts?.players],
-              ['On the wall', cards?.length ?? 0],
+              ['Players so far', counts && earlier !== null ? earlier + counts.players : undefined],
               ['Legendary today', counts?.legendaries],
             ] as const
           ).map(([label, n]) => (

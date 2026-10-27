@@ -102,6 +102,11 @@ export function createFirestoreStore(config: Config): CardStore {
       return { players: all.data().count, legendaries: leg.data().count };
     },
 
+    async countAll() {
+      // Costs 1 read per 1,000 cards; the wall asks once at start and every 30 minutes.
+      return (await getCountFromServer(cards)).data().count;
+    },
+
     async highestSerial(lo: number, hi: number) {
       // One field only (range + order on serial): no extra index needed.
       const snap = await getDocs(query(cards, where('serial', '>=', lo), where('serial', '<=', hi), orderBy('serial', 'desc'), limit(1)));

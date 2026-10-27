@@ -197,12 +197,78 @@ const Milestones: React.FC<{ list: MyCard[] }> = ({ list }) => {
   );
 };
 
-export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: string) => string }> = ({ list, cardUrl }) => {
-  const sheet = useRef<HTMLDivElement>(null);
-  const [saving, setSaving] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
-  const [linkMsg, setLinkMsg] = useState('');
+type Tab = 'cards' | 'diplomas' | 'milestones';
+const TAB_KEY = 'cipCollectionTab';
+
+function readTab(): Tab {
+  try {
+    const t = localStorage.getItem(TAB_KEY);
+    return t === 'diplomas' || t === 'milestones' ? t : 'cards';
+  } catch {
+    return 'cards';
+  }
+}
+
+const Title: React.FC<{ list: MyCard[] }> = ({ list }) => {
   const careers = new Set(list.map(({ c }) => decodeCard(c)!.roleId)).size;
   const best = list.reduce((b, { c }) => Math.max(b, EDITIONS.indexOf(decodeCard(c)!.edition)), 0);
+  return (
+    <div className="text-center">
+      <p className="text-[11px] font-bold tracking-[0.3em] uppercase text-slate-400">CIP Spin &amp; Throw</p>
+      <h1 className="text-[1.65rem] font-black italic uppercase tracking-tight leading-none pr-[0.15em] pb-1 text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500">
+        My RP SOI Collection
+      </h1>
+      <p className="mt-1 text-xs font-semibold text-slate-400">
+        <b className="text-white">{list.length}</b> {list.length === 1 ? 'card' : 'cards'} · <b className="text-white">{careers}</b> of {ROLES.length} careers · best{' '}
+        <b style={{ color: EDITION_STYLE[EDITIONS[best]].colour }}>{EDITION_STYLE[EDITIONS[best]].name}</b>
+      </p>
+    </div>
+  );
+};
+
+/** The saved picture: everything on one sheet (title, cards, diplomas, milestones). Drawn off-screen. */
+const ExportSheet = React.forwardRef<HTMLDivElement, { list: MyCard[] }>(({ list }, ref) => {
+  const ms = milestones(list);
+  return (
+    // The wrapper sits off-screen; the sheet inside is ordinary, so the picture copies cleanly.
+    <div style={{ position: 'fixed', left: -10000, top: 0, width: 420 }} aria-hidden="true">
+    <div ref={ref} className="flex flex-col gap-4 bg-slate-950 p-4 text-white" style={{ width: 420 }}>
+      <Title list={list} />
+      <div className="grid grid-cols-3 gap-3">
+        {list.map((e) => (
+          <Mini key={e.c} entry={e} />
+        ))}
+      </div>
+      <DiplomaMap list={list} />
+      <div className="flex flex-wrap justify-center gap-x-3 gap-y-1">
+        {ms.map((m) => (
+          <span key={m.name} className={`flex items-center gap-1 text-[11px] font-bold ${m.got ? 'text-amber-300' : 'text-slate-600'}`}>
+            <m.icon className="w-3.5 h-3.5" /> {m.name}
+          </span>
+        ))}
+      </div>
+      <p className="text-[10px] font-bold tracking-[0.25em] uppercase text-slate-600 text-center">./level_upIT · School of Infocomm · Republic Polytechnic</p>
+    </div>
+    </div>
+  );
+});
+
+export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: string) => string; addCard?: React.ReactNode }> = ({ list, cardUrl, addCard }) => {
+  const sheet = useRef<HTMLDivElement>(null);
+  const [saving, setSaving] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
+  const [exporting, setExporting] = useState(false);
+  const [linkMsg, setLinkMsg] = useState('');
+  const [tab, setTabState] = useState<Tab>(readTab);
+  const setTab = (t: Tab) => {
+    setTabState(t);
+    try {
+      localStorage.setItem(TAB_KEY, t);
+    } catch {
+      /* ignore */
+    }
+  };
+  const careers = new Set(list.map(({ c }) => decodeCard(c)!.roleId)).size;
+  const ms = milestones(list);
 
   const share = async (file: File | null, url: string, title: string) => {
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
@@ -218,13 +284,20 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   };
 
   const savePicture = async () => {
-    if (!sheet.current) return;
     setSaving('busy');
+    setExporting(true);
     try {
-      const blob = await toBlob(sheet.current, { pixelRatio: 2, backgroundColor: '#020617' });
+      // Let the off-screen sheet draw and its pictures load.
+      await new Promise((r) => setTimeout(r, 80));
+      const el = sheet.current;
+      if (!el) throw new Error('no sheet');
+      await Promise.all(
+        [...el.querySelectorAll('img')].map((img) => (img.complete ? null : new Promise((r) => ((img.onload = r), (img.onerror = r))))),
+      );
+      const blob = await toBlob(el, { pixelRatio: 2, backgroundColor: '#020617' });
       if (!blob) throw new Error('no image');
       const file = new File([blob], `my-RP-SOI-collection-${list.length}.png`, { type: 'image/png' });
-      if ((await share(file, '', 'My IT career cards')) === 'none') {
+      if ((await share(file, '', 'My RP SOI Collection')) === 'none') {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -238,12 +311,13 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
     } catch (err) {
       setSaving(err instanceof DOMException && err.name === 'AbortError' ? 'idle' : 'failed');
     }
+    setExporting(false);
   };
 
   const saveLink = async () => {
     const url = collectionLink(list);
     try {
-      if ((await share(null, url, 'My IT career cards')) === 'none') {
+      if ((await share(null, url, 'My RP SOI Collection')) === 'none') {
         await navigator.clipboard.writeText(url);
         setLinkMsg('Link copied. Paste it somewhere safe, like a note or a message to yourself.');
       } else setLinkMsg('');
@@ -254,40 +328,60 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
     }
   };
 
+  const tabs: { id: Tab; label: string; count: string }[] = [
+    { id: 'cards', label: 'Cards', count: String(list.length) },
+    { id: 'diplomas', label: 'Diplomas', count: `${careers}/${ROLES.length}` },
+    { id: 'milestones', label: 'Milestones', count: `${ms.filter((m) => m.got).length}/${ms.length}` },
+  ];
   const btn = 'flex-1 px-3 py-3 rounded-2xl text-xs font-black uppercase tracking-wider';
-  const section = 'text-[11px] font-black uppercase tracking-[0.25em] text-slate-400';
   return (
-    <div className="w-full flex flex-col gap-5 pb-24">
-      {/* What gets saved as a picture: the title, the cards first, then progress. */}
-      <div ref={sheet} className="w-full flex flex-col gap-4 rounded-3xl bg-slate-950 p-3">
-        <div className="text-center">
-          <p className="text-[11px] font-bold tracking-[0.3em] uppercase text-slate-400">CIP Spin &amp; Throw</p>
-          <h1 className="text-[1.65rem] font-black italic uppercase tracking-tight leading-none pr-[0.15em] pb-1 text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500">
-            My RP SOI Collection
-          </h1>
-          <p className="mt-1 text-xs font-semibold text-slate-400">
-            <b className="text-white">{list.length}</b> {list.length === 1 ? 'card' : 'cards'} · <b className="text-white">{careers}</b> of {ROLES.length} careers · best{' '}
-            <b style={{ color: EDITION_STYLE[EDITIONS[best]].colour }}>{EDITION_STYLE[EDITIONS[best]].name}</b>
-          </p>
-        </div>
-        <div className="grid grid-cols-3 gap-3">
-          {list.map((e) => (
-            <Mini key={e.c} entry={e} href={cardUrl(e.c, e.w)} />
+    <div className="w-full flex flex-col gap-4 pb-24">
+      <Title list={list} />
+
+      <div role="tablist" className="sticky top-0 z-10 -mx-1 px-1 py-1.5 bg-slate-950/95 backdrop-blur">
+        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-white/5 p-1">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={`rounded-xl px-2 py-2 text-[12px] font-black uppercase tracking-wider transition-colors ${
+                tab === t.id ? 'bg-red-600 text-white shadow-lg shadow-red-600/30' : 'text-slate-400 active:bg-white/10'
+              }`}
+            >
+              {t.label} <span className={`ml-0.5 tabular-nums ${tab === t.id ? 'text-white/80' : 'text-slate-500'}`}>{t.count}</span>
+            </button>
           ))}
         </div>
-        <div className="flex flex-col gap-1.5 pt-1">
-          <p className={section}>Careers by diploma <span className="normal-case tracking-normal font-semibold text-slate-500">· tap to explore</span></p>
-          <DiplomaMap list={list} />
-        </div>
-        <p className="text-[10px] font-bold tracking-[0.25em] uppercase text-slate-600 text-center">./level_upIT · School of Infocomm · Republic Polytechnic</p>
       </div>
 
-      <div className="px-3">
-        <Milestones list={list} />
-      </div>
-      <p className="text-[11px] text-slate-500 text-center leading-snug px-3">
-        Your cards are kept on this phone. The collection link brings them all back on any phone, even if this browser is cleared.
-      </p>
+      {tab === 'cards' && (
+        <div className="flex flex-col gap-5" role="tabpanel">
+          <div className="grid grid-cols-3 gap-3">
+            {list.map((e) => (
+              <Mini key={e.c} entry={e} href={cardUrl(e.c, e.w)} />
+            ))}
+          </div>
+          {addCard}
+        </div>
+      )}
+      {tab === 'diplomas' && (
+        <div className="flex flex-col gap-2" role="tabpanel">
+          <p className="text-xs font-semibold text-slate-400 px-2">Tap a diploma to see its five careers and what each one does.</p>
+          <DiplomaMap list={list} />
+        </div>
+      )}
+      {tab === 'milestones' && (
+        <div className="flex flex-col gap-3" role="tabpanel">
+          <Milestones list={list} />
+          <p className="text-[11px] text-slate-500 text-center leading-snug px-3">
+            Your cards are kept on this phone. <b className="text-slate-400">Save my link</b> brings them all back on any phone, even if this browser is cleared.
+          </p>
+        </div>
+      )}
+
+      {exporting && <ExportSheet ref={sheet} list={list} />}
 
       {/* Always at hand: saving, at the bottom of the screen. */}
       <div className="fixed left-0 right-0 bottom-0 z-20 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-slate-950/90 backdrop-blur border-t border-white/10">

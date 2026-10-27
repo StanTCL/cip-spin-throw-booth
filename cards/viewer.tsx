@@ -384,6 +384,33 @@ const Home: React.FC<{ badCode: boolean }> = ({ badCode }) => {
     window.location.search = `?c=${normaliseCode(typed)}`;
   };
 
+  const form = (
+        <form onSubmit={open} className="w-full flex flex-col gap-2">
+          <label htmlFor="code" className="text-sm font-bold text-slate-300">
+            {saved.length ? 'Add another card' : 'Card code from the booth'}
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="code"
+              value={typed}
+              onChange={(e) => {
+                setTyped(e.target.value.toUpperCase());
+                setError('');
+              }}
+              placeholder={words ? 'BRAVE-PENGUIN-42' : 'K7Q-29X-MAP'}
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              className={`flex-1 min-w-0 bg-slate-900 border border-white/15 rounded-xl px-3 py-3 ${words ? 'text-base tracking-[0.04em]' : 'text-lg tracking-[0.12em]'} font-black text-white placeholder:text-slate-600`}
+            />
+            <button type="submit" disabled={busy} className="px-4 rounded-xl bg-red-600 active:bg-red-500 disabled:opacity-60 text-sm font-black uppercase">
+              {busy ? '…' : 'Open'}
+            </button>
+          </div>
+          {error && <p className="text-sm font-semibold text-amber-300">{error}</p>}
+        </form>
+  );
+
   return (
     <div className="flex flex-col items-center gap-6 w-full max-w-md">
       {saved.length === 0 && <Header title="My RP SOI Collection" />}
@@ -392,31 +419,7 @@ const Home: React.FC<{ badCode: boolean }> = ({ badCode }) => {
           Collection loaded: {IMPORTED} {IMPORTED === 1 ? 'card' : 'cards'} added to this phone.
         </p>
       )}
-      {saved.length > 0 && <Collection list={saved} cardUrl={cardUrl} />}
-      <form onSubmit={open} className="w-full flex flex-col gap-2">
-        <label htmlFor="code" className="text-sm font-bold text-slate-300">
-          {saved.length ? 'Add another card' : 'Card code from the booth'}
-        </label>
-        <div className="flex gap-2">
-          <input
-            id="code"
-            value={typed}
-            onChange={(e) => {
-              setTyped(e.target.value.toUpperCase());
-              setError('');
-            }}
-            placeholder={words ? 'BRAVE-PENGUIN-42' : 'K7Q-29X-MAP'}
-            autoCapitalize="characters"
-            autoComplete="off"
-            spellCheck={false}
-            className={`flex-1 min-w-0 bg-slate-900 border border-white/15 rounded-xl px-3 py-3 ${words ? 'text-base tracking-[0.04em]' : 'text-lg tracking-[0.12em]'} font-black text-white placeholder:text-slate-600`}
-          />
-          <button type="submit" disabled={busy} className="px-4 rounded-xl bg-red-600 active:bg-red-500 disabled:opacity-60 text-sm font-black uppercase">
-            {busy ? '…' : 'Open'}
-          </button>
-        </div>
-        {error && <p className="text-sm font-semibold text-amber-300">{error}</p>}
-      </form>
+      {saved.length > 0 ? <Collection list={saved} cardUrl={cardUrl} addCard={form} /> : form}
 
       <p className="text-xs text-slate-500 text-center">Played Spin &amp; Throw at the Common ICT Programme booth? Your code was on the screen with the QR code.</p>
     </div>

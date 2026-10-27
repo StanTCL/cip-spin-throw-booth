@@ -71,7 +71,9 @@ After the darts, each player gets a collectible ./level_upIT career card: one of
 
 **Several game stations, one big screen:** run the game on each laptop, sign each one in (staff menu → Database and wall) and give each a different **Station number** (staff menu → Cards and QR codes). Card numbers then never clash (station 2's cards are #2-0001, #2-0002, …). When several players' cards arrive together, the wall gives each a turn in the spotlight ("Next up: …").
 
-**The participant wall:** The wall page (`wall.html` on the card website) shows those cards live on any screen, newest first: track colours, a gold glow for Legendary cards, new cards slide in, and counters for players today, cards on the wall and Legendary cards today. Nicknames are 2–16 letters, numbers, spaces, dots or dashes, with a rude-word check; one nickname per card, and it can't be changed afterwards. If something slips through, staff menu → **Take a card off the wall** with the code shown under that card. Nothing else personal is collected.
+**The participant wall:** The wall page (`wall.html` on the card website) shows those cards live on any screen, newest first: track colours, a gold glow for Legendary cards, new cards slide in, and counters for players today, players so far (all days) and Legendary cards today. Nicknames are 2–16 letters, numbers, spaces, dots or dashes, with a rude-word check; one nickname per card, and it can't be changed afterwards. If something slips through, staff menu → **Take a card off the wall** with the code shown under that card. Nothing else personal is collected.
+
+**Wall hours:** a player who skipped the name at the booth can add one later from their card page on the phone, but only **8am–8pm Singapore time**. Outside those hours the phone says the wall is closed for the night. Staff menu → Database and wall → **Last event day**: after 8pm that day no phone can join the wall again (leave it empty until the date is confirmed; Clear removes it). Firebase enforces both (`firestore.rules`), so a phone's clock can't get around them. The booth's own cards and names save at any time.
 
 **The Pathway of Light** (CIP → diploma → career) shows what each card means:
 - **Phone card page:** under the card, three glowing steps: *Start* (Common ICT Programme: what Year 1 covers), *Choose* (the card's diploma: what you learn), *Become* (the career: a day in the job, its four skills, where people work), with links to RP's pages.
@@ -171,7 +173,7 @@ Press **`` ` ``** (top-left of the keyboard, under Esc) to open or close it. The
 | Dart sounds (Part 2) | On · Off | On |
 | Claim screen time | 45 s · 60 s · 90 s · 2 min · Until Enter | 90 s |
 | Card website | The address of the card website | not set |
-| Database and wall | Status (connected, signed in, cards waiting), booth sign-in, take a card off the wall, open the wall | (needs Firebase) |
+| Database and wall | Status (connected, signed in, cards waiting), booth sign-in, last event day for joining the wall, take a card off the wall, open the wall | (needs Firebase) |
 | Play zone (camera, Part 2) | Off · 80% · 65% · 50% of the picture tracked | 50% |
 
 **Buttons:** Enter and the A–D keys always work, exactly as your wheel already uses them. For a button panel, press **Learn all** and press each button when asked (OK, then A, B, C, D). Panels that act as a keyboard and panels that act as a game controller both work. Held-down buttons and switch bounce (two presses within 150 ms) count once. "Last press" shows what the game just received, which helps when wiring.

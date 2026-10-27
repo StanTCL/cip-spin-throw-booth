@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BoothDbStatus, boothHide, boothSignIn, boothSignOut, startBoothDb, watchBoothDb } from '../cards/outbox';
-import { BOOTH_EMAIL, errorText } from '../cards/store';
+import { BOOTH_EMAIL, errorText, loadStore } from '../cards/store';
+import { prettyDay, sgt, wallOpen } from '../cards/wallHours';
 import { displayWordCode, parseWordCode } from '../cards/words';
 
 /**
@@ -10,6 +11,78 @@ import { displayWordCode, parseWordCode } from '../cards/words';
 
 const small = 'px-3 py-2 rounded-lg text-[12px] font-bold bg-white/5 text-slate-200 hover:bg-white/10 transition-colors disabled:opacity-40';
 const field = 'bg-slate-950 border border-white/10 rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-200 min-w-0 flex-1';
+
+/**
+ * Phones may add a nickname to the wall from 8am to 8pm Singapore time. Staff can set the last
+ * event day: after 8pm that day no phone can join the wall again (Firebase enforces both).
+ */
+const WallClosing: React.FC<{ signedIn: boolean }> = ({ signedIn }) => {
+  const [day, setDay] = useState<string | null | undefined>(undefined);
+  const [draft, setDraft] = useState('');
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    let alive = true;
+    loadStore()
+      .then((s) => s?.wallLastDay() ?? null)
+      .then((d) => {
+        if (!alive) return;
+        setDay(d);
+        setDraft(d ?? '');
+      })
+      .catch((e) => alive && setMsg(errorText(e)));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const save = async (next: string | null) => {
+    setMsg('…');
+    try {
+      const s = await loadStore();
+      if (!s) throw new Error('Database not set up');
+      await s.setWallLastDay(next);
+      setDay(next);
+      setDraft(next ?? '');
+      setMsg(next ? 'Saved.' : 'Cleared: no closing day.');
+    } catch (e) {
+      setMsg(errorText(e));
+    }
+  };
+  const now = day === undefined ? null : wallOpen(day);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">Joining the wall from phones</span>
+      <p className="text-[12px] text-slate-300 leading-snug">
+        {now === null ? '…' : now === 'open' ? '🟢 Open now' : now === 'night' ? '🌙 Closed for the night' : '🔒 Closed for good'} · phones can add a name 8am–8pm (Singapore)
+        {day ? `, until 8pm on ${prettyDay(day)}` : ', no last day set yet'}. Booth cards save at any time.
+      </p>
+      <div className="flex gap-2 items-center">
+        <span className="text-[11px] text-slate-400 whitespace-nowrap">Last event day</span>
+        <input
+          type="date"
+          value={draft}
+          min={sgt().day}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setMsg('');
+          }}
+          onKeyDown={(e) => e.stopPropagation()}
+          className={field}
+          style={{ colorScheme: 'dark' }}
+        />
+        <button onClick={() => save(draft || null)} disabled={!signedIn || !draft || draft === day} className={small}>
+          Save
+        </button>
+        {day && (
+          <button onClick={() => save(null)} disabled={!signedIn} className={small} title="No closing day">
+            Clear
+          </button>
+        )}
+      </div>
+      <span className="text-[11px] text-slate-500">After 8pm on this day, no phone can put a card on the wall again. Leave it empty until the date is confirmed; you can change it any time.</span>
+      {msg && <span className="text-[12px] font-semibold text-slate-300">{msg}</span>}
+    </div>
+  );
+};
 
 const DatabaseSection: React.FC<{ siteUrl: string }> = ({ siteUrl }) => {
   const [st, setSt] = useState<BoothDbStatus | null>(null);
@@ -112,6 +185,8 @@ const DatabaseSection: React.FC<{ siteUrl: string }> = ({ siteUrl }) => {
           {msg && <span className="text-[12px] font-semibold text-amber-300">{msg}</span>}
         </form>
       )}
+
+      {st.loaded && <WallClosing signedIn={st.signedIn} />}
 
       <div className="flex flex-col gap-1.5">
         <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">Take a card off the wall</span>

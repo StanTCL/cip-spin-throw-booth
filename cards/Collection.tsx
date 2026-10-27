@@ -255,9 +255,10 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   };
 
   const btn = 'flex-1 px-3 py-3 rounded-2xl text-xs font-black uppercase tracking-wider';
+  const section = 'text-[11px] font-black uppercase tracking-[0.25em] text-slate-400';
   return (
-    <div className="w-full flex flex-col gap-4">
-      {/* What gets saved as a picture */}
+    <div className="w-full flex flex-col gap-5 pb-24">
+      {/* What gets saved as a picture: the title, the cards first, then progress. */}
       <div ref={sheet} className="w-full flex flex-col gap-4 rounded-3xl bg-slate-950 p-3">
         <div className="text-center">
           <p className="text-[11px] font-bold tracking-[0.3em] uppercase text-slate-400">CIP Spin &amp; Throw</p>
@@ -269,30 +270,41 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
             <b style={{ color: EDITION_STYLE[EDITIONS[best]].colour }}>{EDITION_STYLE[EDITIONS[best]].name}</b>
           </p>
         </div>
-        <DiplomaMap list={list} />
         <div className="grid grid-cols-3 gap-3">
           {list.map((e) => (
             <Mini key={e.c} entry={e} href={cardUrl(e.c, e.w)} />
           ))}
         </div>
-        <Milestones list={list} />
+        <div className="flex flex-col gap-1.5 pt-1">
+          <p className={section}>Careers by diploma <span className="normal-case tracking-normal font-semibold text-slate-500">· tap to explore</span></p>
+          <DiplomaMap list={list} />
+        </div>
         <p className="text-[10px] font-bold tracking-[0.25em] uppercase text-slate-600 text-center">./level_upIT · School of Infocomm · Republic Polytechnic</p>
       </div>
 
-      <div className="flex gap-2">
-        <button onClick={savePicture} disabled={saving === 'busy'} className={`${btn} bg-red-600 active:bg-red-500 disabled:opacity-60`}>
-          {saving === 'busy' ? 'Saving…' : 'Save as a picture'}
-        </button>
-        <button onClick={saveLink} className={`${btn} bg-white/10 active:bg-white/20`}>
-          Save my collection link
-        </button>
+      <div className="px-3">
+        <Milestones list={list} />
       </div>
-      {saving === 'done' && <p className="text-xs font-semibold text-emerald-300 text-center">Saved. Look in your photos or downloads.</p>}
-      {saving === 'failed' && <p className="text-xs font-semibold text-amber-300 text-center">Couldn't save the picture here. Take a screenshot instead.</p>}
-      {linkMsg && <p className="text-xs font-semibold text-emerald-300 text-center">{linkMsg}</p>}
-      <p className="text-[11px] text-slate-500 text-center leading-snug">
+      <p className="text-[11px] text-slate-500 text-center leading-snug px-3">
         Your cards are kept on this phone. The collection link brings them all back on any phone, even if this browser is cleared.
       </p>
+
+      {/* Always at hand: saving, at the bottom of the screen. */}
+      <div className="fixed left-0 right-0 bottom-0 z-20 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-slate-950/90 backdrop-blur border-t border-white/10">
+        <div className="max-w-md mx-auto flex flex-col gap-1.5">
+          <div className="flex gap-2">
+            <button onClick={savePicture} disabled={saving === 'busy'} className={`${btn} bg-red-600 active:bg-red-500 disabled:opacity-60`}>
+              {saving === 'busy' ? 'Saving…' : 'Save as a picture'}
+            </button>
+            <button onClick={saveLink} className={`${btn} bg-white/10 active:bg-white/20`}>
+              Save my link
+            </button>
+          </div>
+          {saving === 'done' && <p className="text-xs font-semibold text-emerald-300 text-center">Saved. Look in your photos or downloads.</p>}
+          {saving === 'failed' && <p className="text-xs font-semibold text-amber-300 text-center">Couldn't save the picture here. Take a screenshot instead.</p>}
+          {linkMsg && <p className="text-xs font-semibold text-emerald-300 text-center">{linkMsg}</p>}
+        </div>
+      </div>
     </div>
   );
 };

@@ -28,7 +28,7 @@ import { TrackId } from './roles';
  */
 
 /** The wall's name (change here): the title and its tag. */
-export const WALL_TITLE = 'Future Me';
+export const WALL_TITLE = 'Level Up';
 export const WALL_TAG = '#RP';
 const WALL_SUBTITLE = 'Who will you be? Play Spin & Throw and watch your career card land here.';
 const WALL_SUBTITLE_EMPTY = `Who will you be? ${ROLES.length} careers to discover. Play Spin & Throw to get yours.`;

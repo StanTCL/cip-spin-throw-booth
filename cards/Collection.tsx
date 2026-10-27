@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { toBlob } from 'html-to-image';
-import { Compass, Gem, Star, Target, Trophy } from 'lucide-react';
+import { Compass, Gem, Lightbulb, Star, Target, Trophy } from 'lucide-react';
+import Quest from './Quest';
+import { addExplorer, explorerCards, EXPLORER_STYLE } from './explorer';
 import { thumbSources } from './HoloCard';
 import { decodeCard } from './code';
 import { Edition, EDITION_STYLE, EDITIONS } from './edition';
@@ -20,9 +22,10 @@ export interface MyCard {
 }
 
 /** ?m=CODE~word.CODE~word… : a whole collection in one link. */
-export function collectionLink(list: MyCard[]): string {
+export function collectionLink(list: MyCard[], explored: number[] = []): string {
   const m = list.map(({ c, w }) => (w ? `${c}~${w}` : c)).join('.');
-  return `${window.location.origin}${window.location.pathname}?m=${m}`;
+  const e = explored.length ? `&e=${explored.join('.')}` : '';
+  return `${window.location.origin}${window.location.pathname}?m=${m}${e}`;
 }
 
 export function parseCollection(m: string): MyCard[] {
@@ -70,7 +73,7 @@ const Mini: React.FC<{ entry: MyCard; href?: string }> = ({ entry, href }) => {
 
 /** Each diploma: its abbreviation, five dots (careers collected) and a count, all lined up.
  *  Tap a row to see its careers: the ones you have, and what the others do. */
-const DiplomaMap: React.FC<{ list: MyCard[] }> = ({ list }) => {
+const DiplomaMap: React.FC<{ list: MyCard[]; explored?: number[] }> = ({ list, explored = [] }) => {
   const best = new Map<number, Edition>();
   for (const { c } of list) {
     const d = decodeCard(c)!;
@@ -83,7 +86,7 @@ const DiplomaMap: React.FC<{ list: MyCard[] }> = ({ list }) => {
       {(Object.keys(TRACKS) as TrackId[]).map((t) => {
         const tr = TRACKS[t];
         const careers = ROLES.filter((r) => r.track === t);
-        const n = careers.filter((r) => best.has(r.id)).length;
+        const n = careers.filter((r) => best.has(r.id) || explored.includes(r.id)).length;
         const isOpen = open === t;
         return (
           <div key={t} className="rounded-xl" style={isOpen ? { background: 'rgba(255,255,255,0.04)' } : undefined}>
@@ -101,7 +104,13 @@ const DiplomaMap: React.FC<{ list: MyCard[] }> = ({ list }) => {
                   <i
                     key={r.id}
                     className="block w-3.5 h-3.5 rounded-full"
-                    style={best.has(r.id) ? { background: tr.colour, boxShadow: `0 0 8px ${tr.colour}` } : { background: 'rgba(255,255,255,0.12)' }}
+                    style={
+                      best.has(r.id)
+                        ? { background: tr.colour, boxShadow: `0 0 8px ${tr.colour}` }
+                        : explored.includes(r.id)
+                          ? { border: `2px solid ${tr.colour}` }
+                          : { background: 'rgba(255,255,255,0.12)' }
+                    }
                   />
                 ))}
               </span>
@@ -116,17 +125,22 @@ const DiplomaMap: React.FC<{ list: MyCard[] }> = ({ list }) => {
                 <p className="text-[11px] font-bold text-slate-400">{tr.diploma}</p>
                 {careers.map((r) => {
                   const ed = best.get(r.id);
+                  const exp = !ed && explored.includes(r.id);
                   return (
                     <div key={r.id} className="flex items-start gap-2">
                       <span
                         className="mt-0.5 flex-shrink-0 w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black"
-                        style={ed ? { background: tr.colour, color: '#0f172a' } : { border: '1px dashed rgba(255,255,255,0.3)', color: '#64748b' }}
+                        style={ed ? { background: tr.colour, color: '#0f172a' } : exp ? { border: `2px solid ${tr.colour}`, color: tr.colour } : { border: '1px dashed rgba(255,255,255,0.3)', color: '#64748b' }}
                       >
-                        {ed ? '✓' : '?'}
+                        {ed || exp ? '✓' : '?'}
                       </span>
                       <span className="min-w-0 text-[12px] leading-snug">
-                        <b className={ed ? 'text-white' : 'text-slate-400'}>{r.name}</b>
-                        {ed ? (
+                        <b className={ed || exp ? 'text-white' : 'text-slate-400'}>{r.name}</b>
+                        {exp ? (
+                          <span className="ml-1.5 text-[10px] font-black uppercase tracking-wider" style={{ color: EXPLORER_STYLE.colour }}>
+                            Explorer
+                          </span>
+                        ) : ed ? (
                           <span className="ml-1.5 text-[10px] font-black uppercase tracking-wider" style={{ color: EDITION_STYLE[ed].colour }}>
                             {EDITION_STYLE[ed].name}
                           </span>
@@ -155,10 +169,11 @@ const DiplomaMap: React.FC<{ list: MyCard[] }> = ({ list }) => {
 };
 
 /** Small goals that point at the real message: try every path, like CIP's first year. */
-function milestones(list: MyCard[]) {
+function milestones(list: MyCard[], explored: number[] = []) {
   const cards = list.map(({ c }) => decodeCard(c)!);
-  const roles = new Set(cards.map((d) => d.roleId));
-  const tracks = new Set(cards.map((d) => roleById(d.roleId).track));
+  const roles = new Set([...cards.map((d) => d.roleId), ...explored]);
+  const quizOnly = explored.filter((r) => !cards.some((d) => d.roleId === r)).length;
+  const tracks = new Set([...roles].map((r) => roleById(r).track));
   const fullSet = (Object.keys(TRACKS) as TrackId[]).some((t) => ROLES.filter((r) => r.track === t).every((r) => roles.has(r.id)));
   const rank = Math.max(0, ...cards.map((d) => EDITIONS.indexOf(d.edition)));
   return [
@@ -167,11 +182,12 @@ function milestones(list: MyCard[]) {
     { icon: Star, name: 'Full set', how: 'All 5 careers of one diploma', got: fullSet },
     { icon: Gem, name: 'Epic find', how: 'An Epic or Legendary card', got: rank >= EDITIONS.indexOf('epic') },
     { icon: Trophy, name: 'Collector', how: '10 different careers', got: roles.size >= 10 },
+    { icon: Lightbulb, name: 'Quiz whiz', how: 'Unlock 3 careers with the quiz on this page', got: quizOnly >= 3 },
   ];
 }
 
-const Milestones: React.FC<{ list: MyCard[] }> = ({ list }) => {
-  const ms = milestones(list);
+const Milestones: React.FC<{ list: MyCard[]; explored?: number[] }> = ({ list, explored = [] }) => {
+  const ms = milestones(list, explored);
   const got = ms.filter((m) => m.got).length;
   return (
     <div className="w-full flex flex-col gap-2">
@@ -202,7 +218,7 @@ const Milestones: React.FC<{ list: MyCard[] }> = ({ list }) => {
  * careers show the card (its best edition, ×2 for doubles); the rest are empty "?" slots,
  * so all 25 fit on one phone screen, like a sticker album.
  */
-const Album: React.FC<{ list: MyCard[]; cardUrl?: (c: string, w?: string) => string; onPeek?: (roleId: number) => void }> = ({ list, cardUrl, onPeek }) => {
+const Album: React.FC<{ list: MyCard[]; explored?: number[]; cardUrl?: (c: string, w?: string) => string; onPeek?: (roleId: number) => void }> = ({ list, explored = [], cardUrl, onPeek }) => {
   const byRole = new Map<number, { entry: MyCard; edition: Edition; n: number }>();
   for (const e of list) {
     const d = decodeCard(e.c)!;
@@ -225,6 +241,21 @@ const Album: React.FC<{ list: MyCard[]; cardUrl?: (c: string, w?: string) => str
             </b>
             {careers.map((r) => {
               const got = byRole.get(r.id);
+              if (!got && explored.includes(r.id)) {
+                const inner = (
+                  <div className="relative rounded-md p-[2px]" style={{ background: `linear-gradient(150deg, ${EXPLORER_STYLE.colour}, ${EXPLORER_STYLE.colour2})` }}>
+                    <AlbumArt role={r.id} />
+                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1 rounded bg-cyan-200 text-slate-900 text-[7px] font-black uppercase leading-[11px]">Explorer</span>
+                  </div>
+                );
+                return cardUrl ? (
+                  <a key={r.id} href={`?x=${r.id}`} className="block active:scale-95 transition-transform" title={`${r.name} (Explorer)`}>
+                    {inner}
+                  </a>
+                ) : (
+                  <div key={r.id}>{inner}</div>
+                );
+              }
               if (!got) {
                 const slot = (
                   <>
@@ -283,7 +314,7 @@ const AlbumArt: React.FC<{ role: number }> = ({ role }) => {
 };
 
 /** A career not collected yet: what it is, so the empty slot teaches something. */
-const CareerPeek: React.FC<{ roleId: number; onClose: () => void }> = ({ roleId, onClose }) => {
+const CareerPeek: React.FC<{ roleId: number; onClose: () => void; onQuiz: () => void }> = ({ roleId, onClose, onQuiz }) => {
   const r = roleById(roleId);
   const tr = TRACKS[r.track];
   const info = CAREER_INFO[r.id];
@@ -330,9 +361,10 @@ const CareerPeek: React.FC<{ roleId: number; onClose: () => void }> = ({ roleId,
             <b className="text-slate-300">Where you could work:</b> {info.where}
           </p>
         )}
-        <p className="rounded-xl bg-red-600/15 border border-red-500/30 px-3 py-2 text-sm font-bold text-red-200 text-center">
-          Play Spin &amp; Throw at the CIP booth to unlock it!
-        </p>
+        <button onClick={onQuiz} className="py-3 rounded-2xl bg-red-600 active:bg-red-500 text-sm font-black uppercase tracking-wider">
+          Unlock it with a quiz · 3 questions
+        </button>
+        <p className="text-[11px] text-slate-500 text-center -mt-1">Or win it in a rarity edition by playing Spin &amp; Throw at the CIP booth.</p>
         <button onClick={onClose} className="py-2 text-sm font-bold text-slate-400 active:text-white">
           Close
         </button>
@@ -353,8 +385,8 @@ function readTab(): Tab {
   }
 }
 
-const Title: React.FC<{ list: MyCard[] }> = ({ list }) => {
-  const careers = new Set(list.map(({ c }) => decodeCard(c)!.roleId)).size;
+const Title: React.FC<{ list: MyCard[]; explored?: number[] }> = ({ list, explored = [] }) => {
+  const careers = new Set([...list.map(({ c }) => decodeCard(c)!.roleId), ...explored]).size;
   const best = list.reduce((b, { c }) => Math.max(b, EDITIONS.indexOf(decodeCard(c)!.edition)), 0);
   return (
     <div className="text-center">
@@ -363,22 +395,27 @@ const Title: React.FC<{ list: MyCard[] }> = ({ list }) => {
         My RP SOI Collection
       </h1>
       <p className="mt-1 text-xs font-semibold text-slate-400">
-        <b className="text-white">{list.length}</b> {list.length === 1 ? 'card' : 'cards'} · <b className="text-white">{careers}</b> of {ROLES.length} careers · best{' '}
-        <b style={{ color: EDITION_STYLE[EDITIONS[best]].colour }}>{EDITION_STYLE[EDITIONS[best]].name}</b>
+        <b className="text-white">{list.length}</b> {list.length === 1 ? 'card' : 'cards'} · <b className="text-white">{careers}</b> of {ROLES.length} careers
+        {list.length > 0 && (
+          <>
+            {' '}
+            · best <b style={{ color: EDITION_STYLE[EDITIONS[best]].colour }}>{EDITION_STYLE[EDITIONS[best]].name}</b>
+          </>
+        )}
       </p>
     </div>
   );
 };
 
 /** The saved picture: everything on one sheet (title, cards, diplomas, milestones). Drawn off-screen. */
-const ExportSheet = React.forwardRef<HTMLDivElement, { list: MyCard[] }>(({ list }, ref) => {
-  const ms = milestones(list);
+const ExportSheet = React.forwardRef<HTMLDivElement, { list: MyCard[]; explored: number[] }>(({ list, explored }, ref) => {
+  const ms = milestones(list, explored);
   return (
     // The wrapper sits off-screen; the sheet inside is ordinary, so the picture copies cleanly.
     <div style={{ position: 'fixed', left: -10000, top: 0, width: 420 }} aria-hidden="true">
     <div ref={ref} className="flex flex-col gap-4 bg-slate-950 p-4 text-white" style={{ width: 420 }}>
-      <Title list={list} />
-      <Album list={list} />
+      <Title list={list} explored={explored} />
+      <Album list={list} explored={explored} />
       <p className="text-[10px] leading-relaxed text-slate-500 text-center">
         {(Object.keys(TRACKS) as TrackId[]).map((t, i) => (
           <React.Fragment key={t}>
@@ -407,6 +444,12 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   const [linkMsg, setLinkMsg] = useState('');
   const [tab, setTabState] = useState<Tab>(readTab);
   const [peek, setPeek] = useState<number | null>(null);
+  const [quiz, setQuiz] = useState<number | null>(null);
+  const [explored, setExplored] = useState<number[]>(explorerCards);
+  const unlocked = React.useCallback((roleId: number) => {
+    addExplorer([roleId]);
+    setExplored(explorerCards());
+  }, []);
   // The set (all 25 at a glance) once a collection grows; every single card while it's small.
   const [view, setView] = useState<'set' | 'all'>(list.length >= 6 ? 'set' : 'all');
   const setTab = (t: Tab) => {
@@ -417,8 +460,8 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
       /* ignore */
     }
   };
-  const careers = new Set(list.map(({ c }) => decodeCard(c)!.roleId)).size;
-  const ms = milestones(list);
+  const careers = new Set([...list.map(({ c }) => decodeCard(c)!.roleId), ...explored]).size;
+  const ms = milestones(list, explored);
 
   const share = async (file: File | null, url: string, title: string) => {
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
@@ -474,7 +517,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   };
 
   const saveLink = async () => {
-    const url = collectionLink(list);
+    const url = collectionLink(list, explored);
     try {
       if ((await share(null, url, 'My RP SOI Collection')) === 'none') {
         await navigator.clipboard.writeText(url);
@@ -495,7 +538,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   const btn = 'flex-1 px-3 py-3 rounded-2xl text-xs font-black uppercase tracking-wider';
   return (
     <div className="w-full flex flex-col gap-4 pb-24">
-      <Title list={list} />
+      <Title list={list} explored={explored} />
 
       <div role="tablist" className="sticky top-0 z-10 -mx-1 px-1 py-1.5 bg-slate-950/95 backdrop-blur">
         <div className="grid grid-cols-3 gap-1 rounded-2xl bg-white/5 p-1">
@@ -534,7 +577,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
             ))}
           </div>
           {view === 'set' ? (
-            <Album list={list} cardUrl={cardUrl} onPeek={setPeek} />
+            <Album list={list} explored={explored} cardUrl={cardUrl} onPeek={setPeek} />
           ) : (
             <div className="grid grid-cols-3 gap-3">
               {list.map((e) => (
@@ -548,20 +591,30 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
       {tab === 'diplomas' && (
         <div className="flex flex-col gap-2" role="tabpanel">
           <p className="text-xs font-semibold text-slate-400 px-2">Tap a diploma to see its five careers and what each one does.</p>
-          <DiplomaMap list={list} />
+          <DiplomaMap list={list} explored={explored} />
         </div>
       )}
       {tab === 'milestones' && (
         <div className="flex flex-col gap-3" role="tabpanel">
-          <Milestones list={list} />
+          <Milestones list={list} explored={explored} />
           <p className="text-[11px] text-slate-500 text-center leading-snug px-3">
             Your cards are kept on this phone. <b className="text-slate-400">Save my link</b> brings them all back on any phone, even if this browser is cleared.
           </p>
         </div>
       )}
 
-      {exporting && <ExportSheet ref={sheet} list={list} />}
-      {peek !== null && <CareerPeek roleId={peek} onClose={() => setPeek(null)} />}
+      {exporting && <ExportSheet ref={sheet} list={list} explored={explored} />}
+      {peek !== null && (
+        <CareerPeek
+          roleId={peek}
+          onClose={() => setPeek(null)}
+          onQuiz={() => {
+            setQuiz(peek);
+            setPeek(null);
+          }}
+        />
+      )}
+      {quiz !== null && <Quest roleId={quiz} onClose={() => setQuiz(null)} onUnlocked={unlocked} />}
 
       {/* Always at hand: saving, at the bottom of the screen. */}
       <div className="fixed left-0 right-0 bottom-0 z-20 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-slate-950/90 backdrop-blur border-t border-white/10">

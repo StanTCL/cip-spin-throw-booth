@@ -17,6 +17,8 @@ import { displayWordCode, looksLikeWordCode, parseWordCode, wordCodeFor } from '
 import { nicknameProblem, tidyNickname } from './nickname';
 import { PathwayPanel } from './Pathway';
 import { Collection, MyCard as CollectionCard, parseCollection } from './Collection';
+import { addExplorer, explorerCards } from './explorer';
+import { ROLES } from './roles';
 
 /**
  * The card website (the QR code's target). A static page: the card itself comes from the
@@ -70,10 +72,14 @@ function useWidth(): number {
 
 /** A collection link (?m=…): add its cards to this phone, then show the collection. */
 function importCollection(): number {
-  const m = new URLSearchParams(window.location.search).get('m');
+  const q = new URLSearchParams(window.location.search);
+  const m = q.get('m');
   if (!m) return 0;
   const list = parseCollection(m);
   for (const e of [...list].reverse()) keepCard(e.c, e.w);
+  // Careers unlocked with the home quiz travel in the same link.
+  const explored = (q.get('e') || '').split('.').map(Number).filter((n) => ROLES.some((r) => r.id === n));
+  if (explored.length) addExplorer(explored);
   window.history.replaceState(null, '', window.location.pathname);
   return list.length;
 }
@@ -324,6 +330,7 @@ const Home: React.FC<{ badCode: boolean }> = ({ badCode }) => {
   const [typed, setTyped] = useState('');
   const [error, setError] = useState(badCode ? "That link's card code doesn't work. Type the code from the booth below." : '');
   const saved = myCards();
+  const hasExplored = explorerCards().length > 0;
 
   const words = storeKind() !== 'none';
   const [busy, setBusy] = useState(false);
@@ -392,15 +399,85 @@ const Home: React.FC<{ badCode: boolean }> = ({ badCode }) => {
 
   return (
     <div className="flex flex-col items-center gap-6 w-full max-w-md">
-      {saved.length === 0 && <Header title="My RP SOI Collection" />}
+      {saved.length === 0 && !hasExplored && <Header title="My RP SOI Collection" />}
       {IMPORTED > 0 && (
         <p className="w-full rounded-xl bg-emerald-500/15 text-emerald-200 text-sm font-semibold px-4 py-3 text-center">
           Collection loaded: {IMPORTED} {IMPORTED === 1 ? 'card' : 'cards'} added to this phone.
         </p>
       )}
-      {saved.length > 0 ? <Collection list={saved} cardUrl={cardUrl} addCard={form} /> : form}
+      {saved.length > 0 || hasExplored ? <Collection list={saved} cardUrl={cardUrl} addCard={form} /> : form}
 
       <p className="text-xs text-slate-500 text-center">Played Spin &amp; Throw at the Common ICT Programme booth? Your code was on the screen with the QR code.</p>
+    </div>
+  );
+};
+
+/** An Explorer card (unlocked with the home quiz): ?x=16. */
+const ExplorerView: React.FC<{ roleId: number }> = ({ roleId }) => {
+  const role = roleById(roleId);
+  const width = useWidth();
+  const wrap = useRef<HTMLDivElement>(null);
+  const [saving, setSaving] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
+  const owned = explorerCards().includes(roleId);
+  useEffect(() => {
+    document.title = `${role.name} · Explorer card · My RP SOI Collection`;
+  }, [role.name]);
+  if (!owned)
+    return (
+      <div className="flex flex-col items-center gap-4 text-center">
+        <Header title="Not unlocked yet" />
+        <p className="text-sm text-slate-300">Unlock the {role.name} card with its quiz in your collection.</p>
+        <a href="?" className="text-sm font-bold text-sky-400 underline underline-offset-4">
+          My RP SOI Collection
+        </a>
+      </div>
+    );
+  const savePicture = async () => {
+    const face = wrap.current?.querySelector<HTMLElement>('.holo__front');
+    if (!face) return;
+    setSaving('busy');
+    try {
+      const blob = await toBlob(face, { pixelRatio: 3, style: { transform: 'none' } });
+      if (!blob) throw new Error('no image');
+      const name = `IT-card-${role.name.replace(/[^A-Za-z0-9]+/g, '-')}-explorer.png`;
+      const file = new File([blob], name, { type: 'image/png' });
+      const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+      if (nav.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: 'My IT career card' });
+      else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      }
+      setSaving('done');
+    } catch (err) {
+      setSaving(err instanceof DOMException && err.name === 'AbortError' ? 'idle' : 'failed');
+    }
+  };
+  return (
+    <div className="flex flex-col items-center gap-5 w-full max-w-md">
+      <a href="?" className="self-start -mb-2 flex items-center gap-1 text-sm font-bold text-sky-400 active:text-sky-300">
+        <span className="text-lg leading-none">‹</span> My RP SOI Collection
+      </a>
+      <Header title="Explorer card" />
+      <div ref={wrap} className="relative flex items-center justify-center">
+        <div className="absolute rounded-full pointer-events-none" style={{ width: width * 1.3, height: width * 1.3, background: 'radial-gradient(circle, #22d3ee55 0%, transparent 65%)', filter: 'blur(8px)' }} />
+        <HoloCard card={{ roleId, edition: 'common', serial: 0, accuracy: 0, correct: 0, questions: 0 }} width={width} explorer autoMotion idle />
+      </div>
+      <button onClick={savePicture} disabled={saving === 'busy'} className="px-4 py-3 rounded-2xl text-sm font-black uppercase tracking-wider bg-red-600 active:bg-red-500 disabled:opacity-60">
+        {saving === 'busy' ? 'Saving…' : 'Save picture'}
+      </button>
+      <p className="text-xs text-slate-500 text-center -mt-2">Tap the card to turn it over · tilt your phone to make it shine</p>
+      {saving === 'done' && <p className="text-xs font-semibold text-emerald-300">Saved. Look in your photos or downloads.</p>}
+      {saving === 'failed' && <p className="text-xs font-semibold text-amber-300">Couldn't save the picture here. Take a screenshot instead.</p>}
+      <p className="w-full rounded-2xl border border-cyan-300/20 bg-cyan-300/5 px-4 py-3 text-sm text-cyan-100 text-center">
+        You unlocked this card with the quiz. Play Spin &amp; Throw at the CIP booth to win it in a rarity edition!
+      </p>
+      <PathwayPanel role={role} />
     </div>
   );
 };
@@ -433,6 +510,13 @@ const WordLookup: React.FC<{ word: string }> = ({ word }) => {
 };
 
 const App: React.FC = () => {
+  const x = Number(new URLSearchParams(window.location.search).get('x'));
+  if (ROLES.some((r) => r.id === x))
+    return (
+      <div className="min-h-[100dvh] w-full overflow-x-hidden bg-slate-950 text-white flex flex-col items-center justify-center px-4 py-6">
+        <ExplorerView roleId={x} />
+      </div>
+    );
   const { card, word, badCode } = readAddress();
   return (
     <div className="min-h-[100dvh] w-full overflow-x-hidden bg-slate-950 text-white flex flex-col items-center justify-center px-4 py-6">

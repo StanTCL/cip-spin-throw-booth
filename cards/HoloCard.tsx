@@ -3,6 +3,7 @@ import './holo.css';
 import { CardData, formatSerial } from './params';
 import { BACK_ART, Role, roleById, Track, TRACKS } from './roles';
 import { EDITION_STYLE } from './edition';
+import { EXPLORER_STYLE } from './explorer';
 
 /**
  * A collectible career card with a 3D holographic effect.
@@ -43,6 +44,8 @@ interface Props {
    * asks once, on the first tap anywhere on the page. Without a sensor (computers), `idle` drift.
    */
   autoMotion?: boolean;
+  /** An Explorer card (unlocked by the home quiz): its own frame, no rarity, no booth result. */
+  explorer?: boolean;
   className?: string;
   style?: React.CSSProperties;
 }
@@ -133,10 +136,10 @@ const CardBack: React.FC = () => {
   );
 };
 
-const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped = false, idle = false, tapToFlip = true, autoMotion = false, className, style }, ref) => {
+const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped = false, idle = false, tapToFlip = true, autoMotion = false, explorer = false, className, style }, ref) => {
   const role = roleById(card.roleId);
   const track = TRACKS[role.track];
-  const ed = EDITION_STYLE[card.edition];
+  const ed = explorer ? EXPLORER_STYLE : EDITION_STYLE[card.edition];
   const [artTry, setArtTry] = useState(0);
   const artSrcs = artSources(role.art);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -320,7 +323,7 @@ const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped 
     <div
       ref={rootRef}
       className={`holo ${className ?? ''}`}
-      data-edition={card.edition}
+      data-edition={explorer ? 'uncommon' : card.edition}
       style={{ width, fontSize: width / 20, ['--ed' as string]: ed.colour, ['--ed2' as string]: ed.colour2, ['--track' as string]: track.colour, ...style }}
       onPointerMove={(e) => (e.pointerType === 'mouse' || m.current.down) && aim(e)}
       onPointerDown={(e) => {
@@ -357,7 +360,7 @@ const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped 
             </div>
             <div className="holo__strip">
               <b>{ed.name}</b>
-              <span>{formatSerial(card.serial)}</span>
+              <span>{explorer ? 'Unlocked by quiz' : formatSerial(card.serial)}</span>
             </div>
           </div>
           {card.edition !== 'common' && <div className="holo__shine" />}
@@ -371,10 +374,19 @@ const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped 
               <CardBack />
             </div>
             <div className="holo__strip">
-              <span>
-                Accuracy <b>{card.accuracy}%</b> · Quiz <b>{card.correct}/{card.questions}</b>
-              </span>
-              <span>{formatSerial(card.serial)}</span>
+              {explorer ? (
+                <>
+                  <span>Explorer card</span>
+                  <span>Win it at the booth</span>
+                </>
+              ) : (
+                <>
+                  <span>
+                    Accuracy <b>{card.accuracy}%</b> · Quiz <b>{card.correct}/{card.questions}</b>
+                  </span>
+                  <span>{formatSerial(card.serial)}</span>
+                </>
+              )}
             </div>
           </div>
           <div className="holo__glare" />

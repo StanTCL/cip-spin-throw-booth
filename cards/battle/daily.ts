@@ -25,7 +25,7 @@ export interface Daily {
   modifier: Modifier;
 }
 
-const SIMPLE: Modifier[] = [{ kind: 'mega-glitch' }, { kind: 'solo' }, { kind: 'rush' }, { kind: 'no-special' }, { kind: 'combo' }];
+const SIMPLE: Modifier[] = [{ kind: 'mega-glitch' }, { kind: 'solo' }, { kind: 'rush' }, { kind: 'no-special' }];
 
 export function dailyFor(date: string): Daily {
   const h = hash(date);
@@ -53,8 +53,6 @@ export function modifierLabel(m: Modifier): { icon: string; text: string } {
       return { icon: '⏩', text: 'Rush job: 1 round less' };
     case 'no-special':
       return { icon: '🔕', text: 'No special moves' };
-    case 'combo':
-      return { icon: '🌈', text: 'Combo day: combos ×2' };
   }
 }
 

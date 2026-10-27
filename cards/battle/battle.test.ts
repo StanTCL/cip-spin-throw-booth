@@ -105,15 +105,12 @@ describe('turn-based rules', () => {
     expect(cooldownOf(s, analyst.key, 0)).toBe(0); // ready again
     expect(cooldownOf(s, analyst.key, 2)).toBe(1);
   });
-  it('timing, glitch and combo change the damage', () => {
+  it('timing and glitch change the damage', () => {
     const s = startBattle(m, [analyst, engineer]);
     const mv = analyst.moves[0];
     const good = preview(s, analyst, mv, 'good').damage;
     expect(preview(s, analyst, mv, 'perfect').damage).toBeGreaterThan(good);
     expect(preview(s, analyst, mv, 'miss').damage).toBeLessThan(good);
-    const s2 = playerMove(s, { type: 'skill', key: engineer.key, move: engineer.moves.findIndex((x) => x.type !== 'data') });
-    expect(preview(s2, analyst, mv).combo).toBe(1);
-    expect(preview(s2, analyst, mv).damage).toBeGreaterThan(good);
     // The glitch changes every round and is never a type the mission resists.
     const glitches = [1, 2, 3, 4, 5].map((r) => glitchFor(m, r));
     expect(new Set(glitches).size).toBeGreaterThan(2);
@@ -146,9 +143,9 @@ describe('turn-based rules', () => {
     expect(s.status).toBe('lost');
     expect(starsFor(s)).toBe(0);
   });
-  it('mixed diplomas give a team bonus; smaller teams face a smaller problem', () => {
+  it('no mix bonus any more; smaller teams face a smaller problem', () => {
     expect(teamBonus([makeFighter(1, 'common'), makeFighter(2, 'common')])).toBe(0);
-    expect(teamBonus([makeFighter(1, 'common'), makeFighter(6, 'common'), makeFighter(11, 'common')])).toBe(1);
+    expect(teamBonus([makeFighter(1, 'common'), makeFighter(6, 'common'), makeFighter(11, 'common')])).toBe(0); // mix bonus removed
     expect(problemFor(m, [analyst])).toBeLessThan(problemFor(m, [analyst, engineer]));
   });
   it('the boss grows with your ranks', () => {
@@ -164,10 +161,10 @@ describe('turn-based rules', () => {
 });
 
 describe('experience from duplicate cards', () => {
-  it('every 2 XP adds +1 power, up to +3', async () => {
+  it('each duplicate adds +1 power, up to +3', async () => {
     const { xpPower } = await import('./engine');
-    expect([0, 1, 2, 3, 4, 6, 9].map(xpPower)).toEqual([0, 0, 1, 1, 2, 3, 3]);
-    expect(makeFighter(6, 'common', 0, 4).power - makeFighter(6, 'common', 0, 0).power).toBe(2);
+    expect([0, 1, 2, 3, 4, 6, 9].map(xpPower)).toEqual([0, 1, 2, 3, 3, 3, 3]);
+    expect(makeFighter(6, 'common', 0, 2).power - makeFighter(6, 'common', 0, 0).power).toBe(2);
   });
   it('a duplicate adds 1 XP to that career', async () => {
     const store: Record<string, string> = {};

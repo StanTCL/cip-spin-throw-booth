@@ -12,7 +12,6 @@ import { ABILITY_EFFECT, ABILITY_KIND, AbilityKind, SIGNATURE, SkillType, skillT
  * every card has acted, the problem takes its turn (its next threat is always shown).
  *
  * Damage = power × type match (×2 weak, ×½ resisted) × glitch (this round's ⚡ type, ×1.5)
- *        × combo (+20% for each different skill type already used this round)
  *        × timing (PERFECT ×1.5, good ×1, miss ×0.6) × weak spot (+50%).
  * Signature abilities charge up as you play and can be used whenever the meter is full.
  * Once per mission, a curveball question ("who would you call?") gives a power-up.
@@ -60,8 +59,8 @@ export const RANKS = ['Intern', 'Junior', 'Senior', 'Lead'] as const;
 export const MAX_RANK = RANKS.length - 1;
 export const RANK_POWER = 2;
 
-/** Experience from duplicate cards: every 2 XP is +1 power, up to +3 (6 XP). */
-export const XP_PER_POWER = 2;
+/** Duplicate cards: each one is +1 power for that career, up to +3. */
+export const XP_PER_POWER = 1;
 export const MAX_XP_POWER = 3;
 export const MAX_XP = XP_PER_POWER * MAX_XP_POWER;
 export const xpPower = (xp: number) => Math.min(MAX_XP_POWER, Math.floor(Math.max(0, xp) / XP_PER_POWER));
@@ -73,7 +72,6 @@ export const SIGNATURE_MULT = 1.3;
 /** Specialists (skills of only 1–2 types) hit harder than all-rounders: +power by number of types. */
 export const SPECIALIST_POWER: Record<number, number> = { 1: 2, 2: 1, 3: 0, 4: 0 };
 export const GLITCH_MULT = 1.5;
-export const COMBO_STEP = 0.15;
 export const TIMING_MULT = { perfect: 1.5, good: 1, miss: 0.6 } as const;
 export type Timing = keyof typeof TIMING_MULT;
 export const CHARGE_FULL = 100;
@@ -124,8 +122,7 @@ export type Modifier =
   | { kind: 'mega-glitch' } // the glitch does ×2.25 instead of ×1.5
   | { kind: 'solo' } // one card only
   | { kind: 'rush' } // 1 round less, problem 20% smaller
-  | { kind: 'no-special' } // no signature abilities
-  | { kind: 'combo' }; // combos count double
+  | { kind: 'no-special' }; // no signature abilities
 
 export interface BattleOptions {
   level?: Level;
@@ -208,10 +205,9 @@ export function rosterFrom(
   return [...best.entries()].sort((a, b) => a[0] - b[0]).map(([id, ed]) => makeFighter(id, ed, ranks[id] ?? 0, xp[id] ?? 0));
 }
 
-/** Mix bonus: +1 power to everyone when the team has careers from 3 different diplomas. */
-export function teamBonus(team: Fighter[]): number {
-  const tracks = new Set(team.map((f) => f.track).filter(Boolean));
-  return tracks.size >= 3 ? 1 : 0;
+/** (The mix bonus was removed to keep the game simple: the boss already rewards mixed teams.) */
+export function teamBonus(_team: Fighter[]): number {
+  return 0;
 }
 
 /** The problem bar at the start: scaled for team size and level; the boss also grows with your ranks. */
@@ -275,7 +271,7 @@ export interface BattleState {
   stunned: string | null; // busy this round
   cooldown: Record<string, number>; // "key:move" → rounds left
   charge: Record<string, number>; // 0..100
-  roundTypes: SkillType[]; // skill types used this round (combo)
+  roundTypes: SkillType[]; // skill types used this round
   usedTypes: SkillType[]; // all types used this mission (boss)
   glitch: SkillType;
   /** Expert only: a second glitch type this round. */
@@ -289,7 +285,6 @@ export interface BattleState {
   question: 'waiting' | 'ask' | 'right' | 'wrong';
   dealt: Record<string, number>;
   perfects: number;
-  combos: number; // full team combos (3 different types in one round)
   lastActed: string | null;
   log: LogLine[];
   status: 'play' | 'won' | 'lost';
@@ -330,7 +325,6 @@ export function startBattle(mission: Mission, team: Fighter[], opts: BattleOptio
     question: 'waiting',
     dealt: {},
     perfects: 0,
-    combos: 0,
     lastActed: null,
     log: [{ text: mission.story, tone: 'info' }],
     status: 'play',
@@ -367,20 +361,13 @@ function powerOf(s: BattleState, f: Fighter): number {
   return f.power + s.bonus + (s.boostUntil >= s.round ? 3 : 0) + (s.answerBoost === s.round ? ANSWER_POWER : 0);
 }
 
-/** The combo for using `type` now: +20% per different type already used this round. */
-export function comboFor(s: BattleState, type: SkillType): number {
-  return s.roundTypes.filter((t) => t !== type).length;
-}
-
 /** What a skill would do right now with a "good" tap (shown on the button before you tap it). */
-export function preview(s: BattleState, f: Fighter, move: Move, timing: Timing = 'good'): { damage: number; effect: Effect; glitch: boolean; combo: number } {
+export function preview(s: BattleState, f: Fighter, move: Move, timing: Timing = 'good'): { damage: number; effect: Effect; glitch: boolean } {
   const { mult, effect } = effectOf(s.mission, move.type, s.usedTypes, move.signature);
   const glitch = move.type === s.glitch || move.type === s.glitch2;
-  const combo = comboFor(s, move.type);
   const glitchMult = s.modifier?.kind === 'mega-glitch' ? 2.25 : GLITCH_MULT;
-  const comboStep = s.modifier?.kind === 'combo' ? COMBO_STEP * 2 : COMBO_STEP;
-  const m = mult * (move.signature ? SIGNATURE_MULT : 1) * (glitch ? glitchMult : 1) * (1 + comboStep * combo) * TIMING_MULT[timing] * (s.weaken > 0 ? 1.5 : 1);
-  return { damage: Math.max(1, Math.round(powerOf(s, f) * m)), effect, glitch, combo };
+  const m = mult * (move.signature ? SIGNATURE_MULT : 1) * (glitch ? glitchMult : 1)  * TIMING_MULT[timing] * (s.weaken > 0 ? 1.5 : 1);
+  return { damage: Math.max(1, Math.round(powerOf(s, f) * m)), effect, glitch };
 }
 
 /** Stars for a win: 3 with 2+ rounds to spare, 2 with 1, 1 in the last round. */
@@ -488,13 +475,11 @@ export function playerMove(s: BattleState, a: Action): BattleState {
     const p = preview(s, f, move, timing);
     const great = p.effect === 'super' || p.effect === 'fresh';
     const roundTypes = s.roundTypes.includes(move.type) ? s.roundTypes : [...s.roundTypes, move.type];
-    const teamCombo = roundTypes.length >= 3 && s.roundTypes.length < 3;
     const bits = [
       timing === 'perfect' ? 'PERFECT' : timing === 'miss' ? 'Oops' : '',
       move.signature ? 'signature' : '',
       p.effect === 'super' ? 'super effective' : p.effect === 'fresh' ? 'new type ×2' : p.effect === 'weak' ? 'not very effective' : '',
       p.glitch ? 'glitch ⚡' : '',
-      p.combo ? `combo +${p.combo * 20}%` : '',
     ].filter(Boolean);
     let n: BattleState = {
       ...s,
@@ -509,11 +494,10 @@ export function playerMove(s: BattleState, a: Action): BattleState {
       roundTypes,
       usedTypes: s.usedTypes.includes(move.type) ? s.usedTypes : [...s.usedTypes, move.type],
       perfects: s.perfects + (timing === 'perfect' ? 1 : 0),
-      combos: s.combos + (teamCombo ? 1 : 0),
       log: [
         ...s.log,
         {
-          text: `${f.name} used ${move.name}: −${p.damage}${bits.length ? ` (${bits.join(', ')})` : ''}${teamCombo ? '. TEAM COMBO!' : ''}`,
+          text: `${f.name} used ${move.name}: −${p.damage}${bits.length ? ` (${bits.join(', ')})` : ''}`,
           tone: great || timing === 'perfect' ? 'great' : p.effect === 'weak' || timing === 'miss' ? 'meh' : 'good',
           damage: p.damage,
         },

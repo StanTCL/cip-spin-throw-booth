@@ -10,6 +10,27 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email == 'toematoe@gmail.com';
     }
 
+    // Phones may join the wall only from 8am to 8pm Singapore time (UTC+8): 00:00–11:59 UTC.
+    function wallHours() {
+      return request.time.hours() < 12;
+    }
+
+    // ...and not after 8pm on the last event day, once staff have set it (config/wall).
+    function wallNotEnded() {
+      return !exists(/databases/$(database)/documents/config/wall)
+        || request.time < get(/databases/$(database)/documents/config/wall).data.closesAt;
+    }
+
+    // The last event day, set from the booth's staff menu. Anyone can read it (phones show it).
+    match /config/wall {
+      allow get: if true;
+      allow create, update: if isBooth()
+        && request.resource.data.keys().hasOnly(['lastDay', 'closesAt'])
+        && request.resource.data.lastDay is string
+        && request.resource.data.closesAt is timestamp;
+      allow delete: if isBooth();
+    }
+
     match /cards/{word} {
       // Anyone can look a card up and see the wall.
       allow get, list: if true;
@@ -34,8 +55,9 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden'])
         && request.resource.data.hidden is bool;
 
-      // A player may add a nickname once and put the card on the wall.
-      allow update: if !('claimedAt' in resource.data)
+      // A player may add a nickname once and put the card on the wall, during wall hours.
+      allow update: if wallHours() && wallNotEnded()
+        && !('claimedAt' in resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'showOnWall', 'claimedAt'])
         && request.resource.data.showOnWall == true
         && request.resource.data.nickname is string

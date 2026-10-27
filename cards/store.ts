@@ -1,4 +1,5 @@
 import firebaseConfig from '../content/firebase.json';
+import { isDay, wallOpen } from './wallHours';
 import { CardData } from './params';
 import { encodeCard, decodeCard } from './code';
 import { Edition, isEdition } from './edition';
@@ -48,6 +49,12 @@ export interface CardStore {
   watchWall(onCards: (cards: WallCard[]) => void, onError: (e: unknown) => void): () => void;
   /** Cards handed out today, and how many were Legendary. */
   countDay(day: string): Promise<{ players: number; legendaries: number }>;
+  /** Every card ever handed out (all days). */
+  countAll(): Promise<number>;
+  /** The last event day (YYYY-MM-DD): after 8pm Singapore that day, phones can't join the wall. null = not set. */
+  wallLastDay(): Promise<string | null>;
+  /** Booth: set or clear the last event day. */
+  setWallLastDay(day: string | null): Promise<void>;
   /** The highest card number saved between lo and hi (one station's block). */
   highestSerial(lo: number, hi: number): Promise<number>;
   signIn(password: string): Promise<void>;
@@ -133,6 +140,7 @@ export function toWallCard(raw: Record<string, unknown>, ms: (v: unknown) => num
 
 const TEST_DB = 'cipTestDb';
 const TEST_AUTH = 'cipTestDbSignedIn';
+const TEST_WALL = 'cipTestDbWallLastDay';
 
 class TestStore implements CardStore {
   kind = 'test' as const;
@@ -190,6 +198,8 @@ class TestStore implements CardStore {
     const raw = db[word];
     if (!raw) throw Object.assign(new Error('No such card'), { code: 'not-found' });
     if ('claimedAt' in raw || !NICKNAME_RE.test(nickname)) throw Object.assign(new Error('Not allowed'), { code: 'permission-denied' });
+    // Same as firestore.rules: 8am–8pm Singapore, and not after the last event day.
+    if (wallOpen(await this.wallLastDay()) !== 'open') throw Object.assign(new Error('The wall is closed'), { code: 'permission-denied' });
     db[word] = { ...raw, nickname, showOnWall: true, claimedAt: Date.now() };
     this.write(db);
   }
@@ -222,6 +232,22 @@ class TestStore implements CardStore {
   async countDay(day: string) {
     const list = Object.values(this.read()).filter((r) => r.day === day);
     return { players: list.length, legendaries: list.filter((r) => r.edition === 'legendary').length };
+  }
+
+  async countAll() {
+    return Object.keys(this.read()).length;
+  }
+
+  async wallLastDay() {
+    const v = localStorage.getItem(TEST_WALL);
+    return isDay(v) ? v : null;
+  }
+
+  async setWallLastDay(day: string | null) {
+    await this.wait();
+    if (!this.signedIn()) throw Object.assign(new Error('Booth not signed in'), { code: 'permission-denied' });
+    if (day) localStorage.setItem(TEST_WALL, day);
+    else localStorage.removeItem(TEST_WALL);
   }
 
   async highestSerial(lo: number, hi: number) {

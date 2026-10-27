@@ -61,7 +61,7 @@ export const WallOffline: React.FC<{ light?: boolean }> = ({ light }) => {
   return (
     <button onClick={save} disabled={!ready || (!!state && !state.finished)} className={`wall-offline ${light ? 'wall-music--light' : ''}`} title="Keep a copy of the wall, card pictures and music on this computer">
       {label}
-      <style>{'.wall-offline { position: absolute; left: 190px; bottom: 12px; z-index: 5; border-radius: 999px; padding: 6px 14px; font: 800 12px/1 Inter, system-ui, sans-serif; color: #cbd5e1; background: rgba(15,23,42,.75); border: 1px solid rgba(255,255,255,.12); cursor: pointer; opacity: .45; } .wall-offline:hover { opacity: 1 }'}</style>
+      <style>{'.wall-offline { position: absolute; left: 190px; bottom: 46px; z-index: 5; border-radius: 999px; padding: 6px 14px; font: 800 12px/1 Inter, system-ui, sans-serif; color: #cbd5e1; background: rgba(15,23,42,.75); border: 1px solid rgba(255,255,255,.12); cursor: pointer; opacity: .45; } .wall-offline:hover { opacity: 1 }'}</style>
     </button>
   );
 };

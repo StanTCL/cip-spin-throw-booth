@@ -19,6 +19,7 @@ import { PathwayPanel } from './Pathway';
 import { Collection, MyCard as CollectionCard, parseCollection } from './Collection';
 import { addExplorer, explorerCards } from './explorer';
 import { ROLES } from './roles';
+import { prettyDay, wallOpen } from './wallHours';
 
 /**
  * The card website (the QR code's target). A static page: the card itself comes from the
@@ -106,7 +107,13 @@ const Header: React.FC<{ title: string }> = ({ title }) => (
 );
 
 const WallPanel: React.FC<{ word: string; card: CardData }> = ({ word, card }) => {
-  type State = { kind: 'loading' } | { kind: 'missing' } | { kind: 'offline'; why: string } | { kind: 'open' } | { kind: 'on'; card: WallCard };
+  type State =
+    | { kind: 'loading' }
+    | { kind: 'missing' }
+    | { kind: 'offline'; why: string }
+    | { kind: 'open' }
+    | { kind: 'closed'; why: 'night' | 'ended'; lastDay: string | null }
+    | { kind: 'on'; card: WallCard };
   const [st, setSt] = useState<State>({ kind: 'loading' });
   const [tries, setTries] = useState(0);
   const [name, setName] = useState('');
@@ -124,7 +131,13 @@ const WallPanel: React.FC<{ word: string; card: CardData }> = ({ word, card }) =
         if (!alive) return;
         if (!found || found.data !== encodeCard(card)) setSt({ kind: 'missing' });
         else if (found.claimedAt !== undefined) setSt({ kind: 'on', card: found });
-        else setSt({ kind: 'open' });
+        else {
+          // Not on the wall yet: is the wall taking names right now? (Firebase checks this too.)
+          const lastDay = await store.wallLastDay().catch(() => null);
+          if (!alive) return;
+          const open = wallOpen(lastDay);
+          setSt(open === 'open' ? { kind: 'open' } : { kind: 'closed', why: open, lastDay });
+        }
       } catch (e) {
         if (alive) setSt({ kind: 'offline', why: errorText(e) });
       }
@@ -157,7 +170,8 @@ const WallPanel: React.FC<{ word: string; card: CardData }> = ({ word, card }) =
       setTries((t) => t + 1);
     } catch (err) {
       const code = (err as { code?: string })?.code ?? '';
-      setProblem(code.includes('permission-denied') ? 'This card is already on the wall.' : errorText(err));
+      // Refused: already on the wall, or the wall just closed. Looking again shows which.
+      setProblem(code.includes('permission-denied') ? 'The wall didn\'t take that just now.' : errorText(err));
       if (code.includes('permission-denied')) setTries((t) => t + 1);
     }
     setSending(false);
@@ -187,6 +201,22 @@ const WallPanel: React.FC<{ word: string; card: CardData }> = ({ word, card }) =
         </button>
       </div>
     );
+  if (st.kind === 'closed')
+    return (
+      <div className={box}>
+        {title}
+        {st.why === 'ended' ? (
+          <p className="text-sm text-slate-300">
+            🌙 The wall has closed for this open house. Thanks for playing! Your card, Missions and quiz all still work here.
+          </p>
+        ) : (
+          <p className="text-sm text-slate-300">
+            🌙 The wall is closed for the night. You can add your nickname from <b className="text-white">8am to 8pm</b>
+            {st.lastDay ? <> until {prettyDay(st.lastDay)}</> : null}. Your card, Missions and quiz still work now.
+          </p>
+        )}
+      </div>
+    );
   if (st.kind === 'on')
     return (
       <div className={box}>
@@ -203,7 +233,7 @@ const WallPanel: React.FC<{ word: string; card: CardData }> = ({ word, card }) =
   return (
     <form onSubmit={join} className={box}>
       {title}
-      <p className="text-sm text-slate-300">Put your card on the big screen at the booth with a nickname.</p>
+      <p className="text-sm text-slate-300">Put your card on the big screen at the booth with a nickname (8am to 8pm).</p>
       <input
         id="nickname"
         value={name}

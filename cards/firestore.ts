@@ -3,6 +3,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from
 import {
   and,
   collection,
+  deleteDoc,
   doc,
   getCountFromServer,
   getDoc,
@@ -19,6 +20,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { CardData } from './params';
+import { closesAtMs, isDay } from './wallHours';
 import { BOOTH_EMAIL, CardStore, cardFields, toWallCard, WALL_LIMIT, WallCard } from './store';
 
 /**
@@ -100,6 +102,24 @@ export function createFirestoreStore(config: Config): CardStore {
         getCountFromServer(query(cards, and(where('day', '==', day), where('edition', '==', 'legendary')))),
       ]);
       return { players: all.data().count, legendaries: leg.data().count };
+    },
+
+    async countAll() {
+      // Costs 1 read per 1,000 cards; the wall asks once at start and every 30 minutes.
+      return (await getCountFromServer(cards)).data().count;
+    },
+
+    async wallLastDay() {
+      const snap = await getDoc(doc(db, 'config', 'wall'));
+      const v = snap.exists() ? snap.get('lastDay') : null;
+      return isDay(v) ? v : null;
+    },
+
+    async setWallLastDay(day: string | null) {
+      const ref = doc(db, 'config', 'wall');
+      if (!day) await deleteDoc(ref);
+      // closesAt (8pm Singapore that day) is what firestore.rules checks; lastDay is for display.
+      else await setDoc(ref, { lastDay: day, closesAt: Timestamp.fromMillis(closesAtMs(day)) });
     },
 
     async highestSerial(lo: number, hi: number) {

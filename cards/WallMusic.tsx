@@ -67,7 +67,7 @@ export const WallMusic: React.FC<{ light?: boolean }> = ({ light }) => {
 };
 
 const css = `
-.wall-music { position: absolute; left: 18px; bottom: 12px; z-index: 5; border-radius: 999px; padding: 6px 14px; font: 800 12px/1 Inter, system-ui, sans-serif; color: #cbd5e1; background: rgba(15,23,42,.75); border: 1px solid rgba(255,255,255,.12); cursor: pointer; opacity: .55; transition: opacity .2s; }
+.wall-music { position: absolute; left: 18px; bottom: 46px; z-index: 5; border-radius: 999px; padding: 6px 14px; font: 800 12px/1 Inter, system-ui, sans-serif; color: #cbd5e1; background: rgba(15,23,42,.75); border: 1px solid rgba(255,255,255,.12); cursor: pointer; opacity: .55; transition: opacity .2s; }
 .wall-music:hover, .wall-music--on { opacity: 1; }
 .wall-music--on { opacity: .35; }
 .wall-music--light { color: #334155; background: rgba(255,255,255,.8); border-color: rgba(15,23,42,.12); }

@@ -27,3 +27,8 @@ dist-ssr
 public/mediapipe/
 card-site/
 station-data/
+# Downloaded on each station by "Download all media" (staff menu); re-downloadable
+public/media/*
+public/models/*
+# Portable Node.js copied next to run.bat on the booth laptops
+nodejs/

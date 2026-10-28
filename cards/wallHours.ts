@@ -1,10 +1,16 @@
 /**
  * When a phone may put a card on the wall (add a nickname after leaving the booth):
  *  - every day from 8am to 8pm Singapore time (UTC+8, no daylight saving), and
- *  - only until 8pm on the last event day, once staff set it (staff menu → Database and wall).
+ *  - only until 8pm on the last event day (9 Jan 2027, or as changed in the staff menu).
  * Firebase enforces the same in firestore.rules, so changing a phone's clock doesn't help;
  * this file only decides what the phone shows. The booth itself can always save cards.
  */
+
+/**
+ * The last event day built in (also in firestore.rules). Staff can still change it from the
+ * staff menu; that saved date then wins. Clearing it there goes back to this one.
+ */
+export const DEFAULT_WALL_LAST_DAY = '2027-01-09';
 
 export const WALL_OPENS_HOUR = 8; // 8am Singapore
 export const WALL_CLOSES_HOUR = 20; // 8pm Singapore

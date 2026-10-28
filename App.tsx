@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Settings, RotateCw, ChevronRight, Move, Maximize, Minimize, Moon, Sun, Ghost, Eye, EyeOff, Plus, Minus } from 'lucide-react';
+import { RotateCw, ChevronRight, Move, Plus, Minus } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { GameContent, GameState } from './types';
 import { INITIAL_CONTENT, STORAGE_KEY, DEFAULT_LOGO_URL } from './constants';
@@ -8,7 +8,6 @@ import { checkAnswer } from './lib/answers';
 import Wheel from './components/Wheel';
 import QuestionModal from './components/QuestionModal';
 import ResultOverlay from './components/ResultOverlay';
-import AdminPanel from './components/AdminPanel';
 import MediaPlayer from './components/MediaPlayer';
 import Background from './components/Background';
 
@@ -60,7 +59,6 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
     }
   });
 
-  const [isUiVisible, setIsUiVisible] = useState(true);
 
   useEffect(() => {
     try {
@@ -152,11 +150,6 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
     }));
   };
 
-  const toggleTheme = () => {
-    const themes: ('dark' | 'light' | 'transparent')[] = ['dark', 'light', 'transparent'];
-    const nextIndex = (themes.indexOf(content.theme || 'dark') + 1) % themes.length;
-    setContent(prev => ({ ...prev, theme: themes[nextIndex] }));
-  };
 
   const initAudio = () => {
     if (!audioContextRef.current) {
@@ -424,45 +417,8 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
         </div>
       </div>
 
-      {/* 4. Draggable Settings Cluster */}
-      <div 
-        onMouseDown={(e) => startDragging(e, 'settings')}
-        onTouchStart={(e) => startDragging(e, 'settings')}
-        className="fixed z-40 flex items-center gap-2 md:gap-4 cursor-grab active:cursor-grabbing group p-4 rounded-3xl hover:bg-white/5 transition-all"
-        style={{ 
-          right: content.settingsPosition?.x !== undefined ? Math.abs(content.settingsPosition.x) : 20, 
-          top: content.settingsPosition?.y || 20,
-          transform: `scale(${content.settingsScale || 1})`,
-          transformOrigin: 'top right'
-        }}
-      >
-        <ControlOverlay id="settings" isLeft />
-        
-        <div className={`flex items-center gap-2 md:gap-4 transition-all duration-500 ${!isUiVisible ? 'opacity-0 scale-90 -translate-x-10 pointer-events-none' : 'opacity-100 scale-100 translate-x-0'}`}>
-          <button 
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={toggleTheme}
-            className={`p-3 md:p-4 ${isLight ? 'bg-black/5 hover:bg-black/10 border-black/10 text-slate-700' : 'bg-white/5 hover:bg-white/10 border-white/10 text-white'} backdrop-blur-xl rounded-2xl border transition-all active:scale-90`}
-          >
-            {isLight ? <Sun className="w-6 h-6" /> : isTransparent ? <Ghost className="w-6 h-6 text-emerald-400" /> : <Moon className="w-6 h-6 text-amber-400" />}
-          </button>
-          
-          <button 
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={() => { initAudio(); setGameState(prev => ({ ...prev, isAdminOpen: true })); }} 
-            className={`p-3 md:p-4 ${isLight ? 'bg-black/5 hover:bg-black/10 border-black/10 text-slate-700' : 'bg-white/5 hover:bg-white/10 border-white/10 text-white'} backdrop-blur-xl rounded-2xl border transition-all active:scale-90 group/btn`}
-          >
-            <Settings className="w-6 h-6 group-hover/btn:rotate-90 transition-transform duration-500" />
-          </button>
-        </div>
-        <button 
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={() => setIsUiVisible(!isUiVisible)}
-          className={`p-3 md:p-4 ${isUiVisible ? 'bg-white/10 hover:bg-white/20' : 'bg-red-600 hover:bg-red-500 shadow-xl shadow-red-600/40'} backdrop-blur-xl rounded-2xl border border-white/10 text-white transition-all active:scale-90 flex items-center justify-center`}
-        >
-          {isUiVisible ? <EyeOff className="w-6 h-6" /> : <Eye className="w-6 h-6" />}
-        </button>
-      </div>
+      {/* 4. The wheel's old settings buttons (theme, Game Admin, hide) were here. They now live in
+          the booth's staff menu (the ` key): Wheel → Wheel admin, which also sets the theme. */}
 
       {/* Main Gameplay Content */}
       <main className="relative flex-1 w-full flex flex-col lg:flex-row items-center justify-center p-4 md:p-12 z-10 gap-8 lg:gap-24 overflow-hidden">
@@ -529,7 +485,6 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
         />
       )}
       {gameState.lastResult && <ResultOverlay result={gameState.lastResult} onContinue={closeResult} theme={content.theme} />}
-      {gameState.isAdminOpen && <AdminPanel content={content} onUpdate={setContent} onClose={() => setGameState(prev => ({ ...prev, isAdminOpen: false }))} />}
       
       {/* Draggable Media Components */}
       <MediaPlayer 

@@ -15,10 +15,12 @@ service cloud.firestore {
       return request.time.hours() < 12;
     }
 
-    // ...and not after 8pm on the last event day, once staff have set it (config/wall).
+    // ...and not after 8pm Singapore on the last event day: 9 Jan 2027 (12:00 UTC), unless staff
+    // have set another day from the booth's staff menu (config/wall).
     function wallNotEnded() {
-      return !exists(/databases/$(database)/documents/config/wall)
-        || request.time < get(/databases/$(database)/documents/config/wall).data.closesAt;
+      return exists(/databases/$(database)/documents/config/wall)
+        ? request.time < get(/databases/$(database)/documents/config/wall).data.closesAt
+        : request.time < timestamp.date(2027, 1, 9) + duration.value(12, 'h');
     }
 
     // The last event day, set from the booth's staff menu. Anyone can read it (phones show it).

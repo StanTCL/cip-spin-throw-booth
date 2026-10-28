@@ -1,5 +1,5 @@
 import firebaseConfig from '../content/firebase.json';
-import { isDay, wallOpen } from './wallHours';
+import { DEFAULT_WALL_LAST_DAY, isDay, wallOpen } from './wallHours';
 import { CardData } from './params';
 import { encodeCard, decodeCard } from './code';
 import { Edition, isEdition } from './edition';
@@ -240,7 +240,7 @@ class TestStore implements CardStore {
 
   async wallLastDay() {
     const v = localStorage.getItem(TEST_WALL);
-    return isDay(v) ? v : null;
+    return isDay(v) ? v : DEFAULT_WALL_LAST_DAY;
   }
 
   async setWallLastDay(day: string | null) {

@@ -459,7 +459,7 @@ const StaffMenu: React.FC = () => {
             Practice (unlimited darts): {practice ? 'on' : 'off'}
           </button>
           <button onClick={() => lab.toggleTuning()} className={small}>
-            {tuningOpen ? 'Hide' : 'Show'} tuning panel (T)
+            {tuningOpen ? 'Hide' : 'Show'} tuning panel
           </button>
         </div>
         <input

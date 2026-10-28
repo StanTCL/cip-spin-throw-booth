@@ -203,6 +203,15 @@ Already offline with no extra steps: the styling (Tailwind), the Inter font, ico
 2. Add a line to `content/media-map.json`, mapping the original URL to it:
    `"https://od.lk/s/MjBfMzEwNjY4Mjdf/CIP_song.mp3": "/media/cip-song.mp3"`
 
+## If npm install fails
+
+`run.bat` installs the booth's libraries the first time (and after an update that adds one). If it stops with **EPERM**, **"Cannot find module node-gyp"** or **"npm install failed"**:
+
+1. **Move the booth folder out of OneDrive**, e.g. to `C:\cip-spin-throw`. OneDrive keeps syncing and locking the thousands of small files in `node_modules`, which breaks the install (that's the EPERM / "Failed to remove some directories" message).
+2. **Keep Node in its own `nodejs` folder** inside the booth folder: `cip-spin-throw\nodejs\node.exe`, `nodejs\npm.cmd`, `nodejs\node_modules\npm\…`. If `node.exe` and `npm` sit loose next to `run.bat`, npm deletes itself during the install ("Cannot find module 'node-gyp/bin/node-gyp.js'"). Alternatively install Node.js LTS from nodejs.org and delete the `nodejs` folder.
+3. **Delete the booth folder's `node_modules` folder** (it's half-installed), keep `station-data`, then run `run.bat` again with internet on.
+
+
 ## Make your bank the project default
 
 The game starts from `content/questions.json` and `content/settings.json` when Chrome has nothing saved (e.g. on a new laptop). To make your edits the default, save **Export Bank** as `content/questions.json` and **Export Config** as `content/settings.json`. The bank in this folder has all 16 questions as A–D multiple choice.

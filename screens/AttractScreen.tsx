@@ -23,7 +23,11 @@ const CSS = `
   0%, 100% { transform: translateX(-4%) scaleX(1); opacity: .8; }
   50%      { transform: translateX(5%) scaleX(1.06); opacity: .65; }
 }
-@media (prefers-reduced-motion: reduce) { .attract-tilt, .attract-shadow { animation: none !important; } }
+@keyframes attract-blob-a { 0%,100% { transform: translate(0,0) scale(1); } 33% { transform: translate(12vw,8vh) scale(1.15); } 66% { transform: translate(-6vw,14vh) scale(.9); } }
+@keyframes attract-blob-b { 0%,100% { transform: translate(0,0) scale(1); } 40% { transform: translate(-14vw,-6vh) scale(1.2); } 70% { transform: translate(6vw,-12vh) scale(.95); } }
+@keyframes attract-blob-c { 0%,100% { transform: translate(0,0) scale(1.05); } 50% { transform: translate(10vw,-10vh) scale(.85); } }
+@keyframes attract-blob-d { 0%,100% { transform: translate(0,0) scale(.9); } 50% { transform: translate(-10vw,10vh) scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .attract-tilt, .attract-shadow, .attract-blob { animation: none !important; } }
 `;
 
 function wheelLook(): Pick<GameContent, 'segments' | 'theme'> {
@@ -70,6 +74,21 @@ const AttractScreen: React.FC<{
   return (
     <div className="relative w-full h-full overflow-hidden bg-slate-950 text-white flex items-center justify-center">
       <style>{CSS}</style>
+      {/* Fluid background: big soft colour clouds in the CIP colours (and a hint of the diploma
+          colours) drifting slowly, like a lava lamp. Plain gradients moved with transforms, so cheap. */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden">
+        {[
+          { c: 'rgba(239,68,68,.22)', pos: 'left-[-15%] top-[-20%]', size: 'w-[55vw] h-[55vw]', anim: 'attract-blob-a 34s' },
+          { c: 'rgba(249,115,22,.2)', pos: 'right-[-20%] bottom-[-30%]', size: 'w-[60vw] h-[60vw]', anim: 'attract-blob-b 40s' },
+          { c: 'rgba(168,85,247,.12)', pos: 'left-[20%] bottom-[-35%]', size: 'w-[45vw] h-[45vw]', anim: 'attract-blob-c 46s' },
+        ].map((b, i) => (
+          <div
+            key={i}
+            className={`attract-blob absolute rounded-full ${b.pos} ${b.size}`}
+            style={{ background: `radial-gradient(closest-side, ${b.c}, transparent 70%)`, animation: `${b.anim} ease-in-out infinite`, willChange: 'transform' }}
+          />
+        ))}
+      </div>
       <div
         className="absolute inset-0 opacity-[0.04] pointer-events-none"
         style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '30px 30px' }}
@@ -87,20 +106,18 @@ const AttractScreen: React.FC<{
           <h1 className="text-6xl md:text-8xl font-black italic uppercase tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 leading-none pb-2 pl-[0.05em] pr-[0.18em]">
             {title}
           </h1>
-          {tagline && <p className="-mt-3 text-2xl md:text-4xl font-black tracking-tight text-white">{tagline}</p>}
-          {body && <div className="text-lg md:text-xl font-semibold text-slate-400 tracking-tight max-w-xl">{body}</div>}
+          {tagline && <p className="-mt-3 text-lg md:text-2xl font-bold tracking-tight text-slate-200">{tagline}</p>}
+          {body && <div className="text-base md:text-lg font-medium text-slate-400 tracking-tight max-w-lg">{body}</div>}
           {/* The three parts at a glance: spin → throw → career card */}
           {steps && (
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-3 gap-y-1 text-[13px] md:text-sm">
               {steps.map((st, i) => (
                 <React.Fragment key={st.word}>
-                  {i > 0 && <span className="text-orange-400/80 text-2xl font-black leading-none">›</span>}
-                  <span className="flex items-center gap-2.5 rounded-2xl border border-orange-400/30 bg-orange-500/10 pl-3 pr-4 py-2">
-                    <span className="text-2xl leading-none">{STEP_ICONS[i] ?? '•'}</span>
-                    <span className="flex flex-col leading-tight text-left">
-                      <span className="text-base md:text-lg font-black uppercase italic tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-amber-300 pr-1">{st.word}</span>
-                      <span className="text-[11px] md:text-xs font-bold text-slate-400">{st.what}</span>
-                    </span>
+                  {i > 0 && <span className="text-slate-600 font-bold">›</span>}
+                  <span className="flex items-center gap-1.5">
+                    <span className="text-base leading-none opacity-80">{STEP_ICONS[i] ?? '•'}</span>
+                    <span className="font-black uppercase tracking-wide text-orange-300/90">{st.word}</span>
+                    <span className="font-medium text-slate-500">{st.what}</span>
                   </span>
                 </React.Fragment>
               ))}

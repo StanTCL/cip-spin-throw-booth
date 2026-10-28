@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import App from './App';
 import StagePlaceholder from './screens/StagePlaceholder';
+import AttractScreen from './screens/AttractScreen';
 import DartsEarned from './screens/DartsEarned';
 import CardReveal from './screens/CardReveal';
 import Claim from './screens/Claim';
@@ -76,12 +77,11 @@ const Root: React.FC = () => {
     case 'attract':
       screen = (
         <>
-        <StagePlaceholder
+        <AttractScreen
           eyebrow="Common ICT Programme"
           title="Spin & Throw"
           body={`Answer ${plural(config.questionsPerPlayer, 'question')} to earn darts, then throw them with your hand.`}
           hint="Press to start"
-          builtIn="Phase 9"
           onContinue={start}
         />
         <RecentCards siteUrl={config.cardSiteUrl} />

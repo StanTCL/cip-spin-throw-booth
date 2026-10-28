@@ -111,6 +111,14 @@ export const Arrangeable: React.FC<{ id: string; label: string; className?: stri
   const p = arrange.place(id);
   const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
   const [dragging, setDragging] = useState(false);
+  // The − / + label sits just above the box, so it doesn't cover small parts (inside if there's no room).
+  const box = useRef<HTMLDivElement>(null);
+  const [pillAbove, setPillAbove] = useState(true);
+  useEffect(() => {
+    if (!on) return;
+    const r = box.current?.getBoundingClientRect();
+    setPillAbove(!r || r.top > 34);
+  }, [on, p.x, p.y, p.s]);
 
   useEffect(() => {
     if (!dragging) return;
@@ -136,6 +144,7 @@ export const Arrangeable: React.FC<{ id: string; label: string; className?: stri
   const moved = p.x !== 0 || p.y !== 0 || p.s !== 1;
   return (
     <div
+      ref={box}
       className={`relative ${className}`}
       style={{ ...style, transform: moved ? `translate(${p.x}px, ${p.y}px) scale(${p.s})` : style?.transform, transformOrigin: origin }}
     >
@@ -149,7 +158,7 @@ export const Arrangeable: React.FC<{ id: string; label: string; className?: stri
             setDragging(true);
           }}
         >
-          <div className="absolute left-1 top-1 flex items-center gap-1 rounded-lg bg-amber-400 px-1.5 py-1 text-slate-950 text-[11px] font-black shadow-lg" onPointerDown={(e) => e.stopPropagation()}>
+          <div className={`absolute left-1 ${pillAbove ? '-top-8' : 'top-1'} whitespace-nowrap flex items-center gap-1 rounded-lg bg-amber-400 px-1.5 py-1 text-slate-950 text-[11px] font-black shadow-lg`} onPointerDown={(e) => e.stopPropagation()}>
             <span className="px-1">✥ {label}</span>
             <button className="w-6 h-6 rounded bg-slate-950/15 hover:bg-slate-950/25" onClick={() => arrange.update(id, { s: Math.max(0.4, +(p.s - STEP).toFixed(2)) })} aria-label={`Smaller ${label}`}>
               −

@@ -102,30 +102,39 @@ const AttractScreen: React.FC<{
         className="relative w-full h-full flex items-center justify-center"
         style={{ ['--u' as string]: 'min(1vw, 1.78vh)', gap: 'calc(var(--u) * 5)', padding: '0 calc(var(--u) * 4)' } as React.CSSProperties}
       >
-        <Arrangeable id="start.text" label="Title and text" className="z-10" origin="left center">
-          <div className="relative flex flex-col items-center md:items-start text-center md:text-left" style={{ gap: 'calc(var(--u) * 1.6)', maxWidth: 'calc(var(--u) * 46)' }}>
+        {/* Each line is its own part: staff can move and resize them one by one
+            (staff menu → Arrange the start screen). */}
+        <div className="relative z-10 flex flex-col items-center md:items-start text-center md:text-left" style={{ gap: 'calc(var(--u) * 1.6)', maxWidth: 'calc(var(--u) * 46)' }}>
+          <Arrangeable id="start.eyebrow" label="Programme name" origin="left center">
             <div className="flex items-center gap-3">
               <div className="h-[2px] rounded-full bg-red-600" style={{ width: 'calc(var(--u) * 2.4)' }} />
               <p className="text-slate-400 font-bold uppercase" style={{ fontSize: 'calc(var(--u) * 0.85)', letterSpacing: '0.3em' }}>{eyebrow}</p>
             </div>
+          </Arrangeable>
+          <Arrangeable id="start.title" label="Title" origin="left center">
             <h1
               className="font-black italic uppercase tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 leading-none pb-2 pl-[0.05em] pr-[0.18em]"
               style={{ fontSize: 'calc(var(--u) * 7.4)' }}
             >
               {title}
             </h1>
-            {tagline && (
+          </Arrangeable>
+          {tagline && (
+            <Arrangeable id="start.tagline" label="Tagline" origin="left center">
               <p className="font-bold tracking-tight text-slate-200" style={{ fontSize: 'calc(var(--u) * 1.9)', marginTop: 'calc(var(--u) * -0.8)' }}>
                 {tagline}
               </p>
-            )}
-            {body && (
+            </Arrangeable>
+          )}
+          {body && (
+            <Arrangeable id="start.body" label="Description" origin="left center">
               <div className="font-medium text-slate-400 tracking-tight" style={{ fontSize: 'calc(var(--u) * 1.25)', maxWidth: 'calc(var(--u) * 38)' }}>
                 {body}
               </div>
-            )}
-            {/* The three parts at a glance */}
-            {steps && (
+            </Arrangeable>
+          )}
+          {steps && (
+            <Arrangeable id="start.steps" label="Steps" origin="left center">
               <div className="flex flex-col items-center md:items-start" style={{ gap: 'calc(var(--u) * 0.35)', fontSize: 'calc(var(--u) * 1.0)' }}>
                 {steps.map((st, i) => (
                   <span key={st.word} className="flex items-center" style={{ gap: '0.45em' }}>
@@ -135,7 +144,9 @@ const AttractScreen: React.FC<{
                   </span>
                 ))}
               </div>
-            )}
+            </Arrangeable>
+          )}
+          <Arrangeable id="start.button" label="Start button" origin="left center">
             <div style={{ fontSize: 'calc(var(--u) * 1.45)', marginTop: 'calc(var(--u) * 0.8)' }}>
               <ArcadePill onClick={onContinue} className="!gap-[0.6em]">
                 <span className="flex items-center gap-[0.6em]" style={{ padding: '0.9em 1.8em' }}>
@@ -144,8 +155,8 @@ const AttractScreen: React.FC<{
                 </span>
               </ArcadePill>
             </div>
-          </div>
-        </Arrangeable>
+          </Arrangeable>
+        </div>
 
         {/* The wheel, slowly turning and gently tilting */}
         <Arrangeable id="start.wheel" label="Wheel" className="hidden md:block shrink-0">

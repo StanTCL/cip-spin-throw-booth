@@ -244,7 +244,8 @@ const LyricLineView: React.FC<{ line: LyricLine; next?: LyricLine; isLight: bool
           <span
             key={`${line.startTime}-${i}`}
             data-w
-            className={`inline-block pr-[0.12em] mr-[0.18em] last:mr-0 text-transparent bg-clip-text bg-gradient-to-r ${isLight ? 'from-red-600 to-orange-600' : 'from-amber-300 via-orange-400 to-red-400'}`}
+            className={`inline-block mr-[0.3em] last:mr-0 ${isLight ? 'text-slate-900' : 'text-white'}`}
+            style={isLight ? undefined : { textShadow: '0 2px 10px rgba(0,0,0,.45)' }}
           >
             {w}
           </span>
@@ -434,8 +435,6 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
           className={`fixed bottom-24 right-4 md:bottom-32 md:right-8 z-40 w-[calc(100%-2rem)] md:w-full max-w-[420px] border backdrop-blur-xl px-4 py-3 md:px-6 md:py-4 rounded-2xl md:rounded-3xl cursor-grab active:cursor-grabbing group overflow-visible ${glass}`}
         >
           <ControlOverlay scale={lyricsScale} onScale={(s) => onUpdateScale('lyrics', s)} />
-          {/* A warm glow on the left edge */}
-          <span className="absolute left-0 top-3 bottom-3 w-1 rounded-full bg-gradient-to-b from-amber-400 via-orange-500 to-red-500" style={{ boxShadow: '0 0 12px rgba(249,115,22,.6)' }} />
           <LyricLineView line={currentLyric} next={nextLyric} isLight={isLight} />
         </div>
       )}

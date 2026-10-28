@@ -81,7 +81,7 @@ const Root: React.FC = () => {
           eyebrow="Common ICT Programme"
           title="Spin & Throw"
           tagline="Explore. Aim. Discover your future in IT."
-          body={`Answer ${plural(config.questionsPerPlayer, 'question')} to earn darts, aim and throw with your hand, and discover your IT career card.`}
+          body={`Answer ${plural(config.questionsPerPlayer, 'question')} to earn darts, aim and throw with your hand, and discover your future in IT.`}
           steps={[
             { word: 'Explore', what: 'Spin & answer' },
             { word: 'Aim', what: 'Throw darts' },

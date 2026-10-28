@@ -1,17 +1,87 @@
 [
   {
-    "id": "q1",
-    "text": "3, 9, 27, __. What is the next number in this pattern?",
+    "id": "q11",
+    "text": "How many diplomas can you choose after completing Common ICT Programme (R58)?",
     "options": [
-      "36",
-      "54",
-      "81",
-      "243"
+      "Three",
+      "Four",
+      "Six",
+      "Five"
     ],
-    "answer": "81",
+    "answer": "Five",
     "type": "MCQ",
-    "explanation": "Each number is 3 times the one before, so the next is 27 × 3 = 81. This is a question on pattern recognition. This enables the developers to identify trends within data or processes, leading to more efficient and effective code.",
-    "imageUrl": "https://images.unsplash.com/photo-1509228468518-180dd4864904?w=800&q=80"
+    "explanation": "Upon completion of the Common ICT Programme(R58), you will have a better understanding of all the diploma programmes available at SOI. Students can opt for one of the following diplomas: Applied AI & Analytics (R13), Cybersecurity & Digital Forensics (R55), Enterprise Cloud Computing & Management (R12), Financial Technology (R18), Information Technology (R47)",
+    "imageUrl": "https://www.rp.edu.sg/images/default-source/soi-images/soi-masthead-min.jpg"
+  },
+  {
+    "id": "q3",
+    "text": "n = 1, then the computer repeats this 4 times: n = n × 2. What is n at the end?",
+    "options": [
+      "8",
+      "16",
+      "32",
+      "10"
+    ],
+    "answer": "16",
+    "type": "MCQ",
+    "explanation": "1 → 2 → 4 → 8 → 16. Loops repeat steps exactly, so counting carefully matters.",
+    "imageUrl": "https://images.unsplash.com/photo-1484417894907-623942c8ee29?w=800&q=80"
+  },
+  {
+    "id": "n1",
+    "text": "An AI learns to tell cats from dogs using 10,000 photos. Most of the cat photos were taken at night. What problem is it most likely to have?",
+    "options": [
+      "None. 10,000 photos is plenty for it to learn properly.",
+      "It will mostly get night photos of cats wrong.",
+      "It may call a dog in a dark photo a cat.",
+      "It can't learn at all, because the lighting keeps changing."
+    ],
+    "answer": "It may call a dog in a dark photo a cat.",
+    "type": "MCQ",
+    "explanation": "The AI may learn \"dark photo = cat\" instead of what a cat looks like. More data doesn't fix this kind of bias, so AI engineers check what's really in their data.",
+    "imageUrl": "https://images.pexels.com/photos/119974/pexels-photo-119974.jpeg?auto=compress&cs=tinysrgb&w=800"
+  },
+  {
+    "id": "q4",
+    "text": "In a secret code, every letter moves one step forward (A→B, B→C). The coded word is IBDL. What was the original word?",
+    "options": [
+      "HACK",
+      "JCEM",
+      "HBCK",
+      "GZBJ"
+    ],
+    "answer": "HACK",
+    "type": "MCQ",
+    "explanation": "Move each letter one step back: I→H, B→A, D→C, L→K. This is how the simplest encryption works.",
+    "imageUrl": "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=800&q=80"
+  },
+  {
+    "id": "n5",
+    "text": "A ticket website runs on 4 servers, and each server can handle 500 buyers at once. 3,000 buyers arrive at 10am. How many more servers does the cloud engineer need to add?",
+    "options": [
+      "1",
+      "2",
+      "4",
+      "6"
+    ],
+    "answer": "2",
+    "type": "MCQ",
+    "explanation": "3,000 ÷ 500 = 6 servers needed, and 4 are already running, so add 2. The cloud lets you add them in minutes.",
+    "imageUrl": "https://images.pexels.com/photos/4508751/pexels-photo-4508751.jpeg?auto=compress&cs=tinysrgb&w=800"
+  },
+  {
+    "id": "q14",
+    "text": "A start-up is building a \"buy now, pay later\" app. Which diploma teaches students to build this?",
+    "options": [
+      "DECM",
+      "DAAA",
+      "DFT",
+      "DCDF"
+    ],
+    "answer": "DFT",
+    "type": "MCQ",
+    "explanation": "Financial Technology (DFT) is about building apps and systems for money and payments.",
+    "imageUrl": "https://www.rp.edu.sg/images/default-source/soi-images/full-time-courses-img/dft-2026.jpg?sfvrsn=4dc5b827_1"
   },
   {
     "id": "q2",
@@ -28,32 +98,60 @@
     "imageUrl": "https://images.unsplash.com/photo-1760931657899-c4b4cf664bc9?q=80&w=688&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
   },
   {
-    "id": "q3",
-    "text": "If a computer program repeatedly executes an instruction as long as a condition is true, this is known as a:",
+    "id": "q1",
+    "text": "2, 6, 12, 20, 30, __. What comes next?",
     "options": [
-      "Loop",
-      "End",
-      "Cycle",
-      "Flow"
+      "40",
+      "42",
+      "44",
+      "36"
     ],
-    "answer": "Loop",
+    "answer": "42",
     "type": "MCQ",
-    "explanation": "Loops are fundamental to computational thinking, representing iteration and repetition in algorithms. Understanding loops is crucial for process automation and efficient problem-solving in programming.",
-    "imageUrl": "https://images.unsplash.com/photo-1484417894907-623942c8ee29?w=800&q=80"
+    "explanation": "The gaps grow by 2 each time (+4, +6, +8, +10, so +12 next). Finding hidden patterns is what data analysts do.",
+    "imageUrl": "https://images.unsplash.com/photo-1509228468518-180dd4864904?w=800&q=80"
   },
   {
-    "id": "q4",
-    "text": "You're a secret agent. To decode a message, you need to reverse each word but keep their order. The original message is 'mission start'",
+    "id": "n3",
+    "text": "Only one of these links is fake. Which one?",
     "options": [
-      "trats noissim",
-      "start mission",
-      "noissim start",
-      "noissim trats"
+      "https://www.rp.edu.sg/soi/courses",
+      "https://rp.edu.sg/sol/courses",
+      "https://www.rp.edu.sq/soi/courses",
+      "https://www.rp.edu.sg/soi/"
     ],
-    "answer": "noissim trats",
+    "answer": "https://www.rp.edu.sq/soi/courses",
     "type": "MCQ",
-    "explanation": "Reversing the letters of each word is a simple cipher: a rule that scrambles a message so that someone who knows the rule can unscramble it. Real encryption uses far stronger rules, but the idea of transforming data step by step to protect it is the same.",
-    "imageUrl": "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=800&q=80"
+    "explanation": "Look closely: it ends in .sq, not .sg, so it is a different website. The part before the first single \"/\" decides the website. A different page (/sol/), no \"www\" or a shorter path is still RP's site. Scammers rely on tiny changes like this.",
+    "imageUrl": "https://images.pexels.com/photos/5935788/pexels-photo-5935788.jpeg?auto=compress&cs=tinysrgb&w=800"
+  },
+  {
+    "id": "n6",
+    "text": "A company keeps copies of its app in data centres in two different countries. Why?",
+    "options": [
+      "Users load it faster from the nearer one, and it keeps running if one fails",
+      "The law says every app must do this",
+      "One data centre can only hold one type of file",
+      "To save electricity"
+    ],
+    "answer": "Users load it faster from the nearer one, and it keeps running if one fails",
+    "type": "MCQ",
+    "explanation": "Spreading copies out keeps apps fast and running. Cloud engineers plan for things going wrong.",
+    "imageUrl": "https://images.pexels.com/photos/7236026/pexels-photo-7236026.jpeg?auto=compress&cs=tinysrgb&w=800"
+  },
+  {
+    "id": "n7",
+    "text": "When you tap your phone to pay, it sends a one-time code instead of your real card number. Why?",
+    "options": [
+      "So the shop can save your card for next time",
+      "So your real card details stay safe even if the code is stolen",
+      "So it works without internet",
+      "So the bank can charge a fee"
+    ],
+    "answer": "So your real card details stay safe even if the code is stolen",
+    "type": "MCQ",
+    "explanation": "This is called tokenisation. It keeps digital payments secure.",
+    "imageUrl": "https://images.pexels.com/photos/5332468/pexels-photo-5332468.jpeg?auto=compress&cs=tinysrgb&w=800"
   },
   {
     "id": "q5",
@@ -70,32 +168,74 @@
     "imageUrl": "https://plus.unsplash.com/premium_photo-1711036292383-dd2c17c6fcd6?q=80&w=1316&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
   },
   {
-    "id": "q6",
-    "text": "In a game where the player should jump when pressing the space bar, which line of code is missing before the following:\n\nif (key == 'space') {\n  player.jump();\n}",
+    "id": "q9",
+    "text": "To send a photo on a chat app: 1) Press send 2) Choose the photo 3) Open the chat 4) Add a caption. What is the right order?",
     "options": [
-      "Wait for enter input",
-      "Listen for key press",
-      "Check if down is activated",
-      "Read keyboard input"
+      "3, 2, 4, 1",
+      "2, 3, 1, 4",
+      "1, 3, 2, 4",
+      "3, 1, 2, 4"
     ],
-    "answer": "Listen for key press",
+    "answer": "3, 2, 4, 1",
     "type": "MCQ",
-    "explanation": "Debugging is a crucial computational thinking skill. This question tests logical reasoning and the ability to identify missing components in a system, demonstrating the importance of precise instructions in programming.",
-    "imageUrl": "https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=800&q=80"
+    "explanation": "Programs follow steps in order, and a step in the wrong place breaks the result.",
+    "imageUrl": "https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?q=80&w=1374&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
   },
   {
-    "id": "q7",
-    "text": "An online support system is available only from 9 AM - 5 PM for basic users. During high-demand periods, support is available 24/7 for premium users, but still limited to regular hours for basic users. \n\nWhen is support available for basic and premium users?",
+    "id": "n2",
+    "text": "The school canteen notices that on days when more ice cream is sold, more students also visit the sick bay. What is the most likely explanation?",
     "options": [
-      "Both only during high-demand periods",
-      "Premium only in high-demand; otherwise, both 9 AM - 5 PM",
-      "Basic 9 AM - 5 PM; premium 24/7 in high-demand",
-      "Basic 9 AM - 5 PM; premium 24/7 always"
+      "Ice cream is making students sick.",
+      "Students who feel unwell buy ice cream to feel better.",
+      "Hot weather is causing both.",
+      "It's just a coincidence."
     ],
-    "answer": "Basic 9 AM - 5 PM; premium 24/7 in high-demand",
+    "answer": "Hot weather is causing both.",
     "type": "MCQ",
-    "explanation": "This question tests logical analysis and conditional thinking. It requires evaluating multiple conditions (user type, time, demand) simultaneously - a key aspect of computational thinking used in programming logic and decision trees.",
-    "imageUrl": "https://images.unsplash.com/photo-1521737711867-e3b97375f902?w=800&q=80"
+    "explanation": "Two things rising together doesn't mean one causes the other; a hidden third factor is often behind both. Data analysts check for this before drawing conclusions.",
+    "imageUrl": "https://images.pexels.com/photos/1666635/pexels-photo-1666635.jpeg?auto=compress&cs=tinysrgb&w=800"
+  },
+  {
+    "id": "n4",
+    "text": "A hacker's computer can guess a billion passwords a second. Which password would take longest to crack?",
+    "options": [
+      "P@ssw0rd!",
+      "Sunday2026",
+      "tiger-river-lamp-cloud",
+      "Q7#k"
+    ],
+    "answer": "tiger-river-lamp-cloud",
+    "type": "MCQ",
+    "explanation": "Length beats tricks. Swaps like @ for a are already in hackers' lists, while four random words make a very long password.",
+    "imageUrl": "https://images.pexels.com/photos/3828944/pexels-photo-3828944.jpeg?auto=compress&cs=tinysrgb&w=800"
+  },
+  {
+    "id": "q13",
+    "text": "What is the main aim of the Common ICT Programme?",
+    "options": [
+      "Spend a year on industry attachment, then start any diploma you like",
+      "Explore IT through counselling, industry visits, diploma camps and senior sharing, then choose a diploma",
+      "Specialise in one IT area from day one, with counselling to confirm your choice",
+      "Finish a full IT diploma in one year, with camps and industry visits in the final term"
+    ],
+    "answer": "Explore IT through counselling, industry visits, diploma camps and senior sharing, then choose a diploma",
+    "type": "MCQ",
+    "explanation": "In CIP you explore before you choose: course counselling (ECG), industry visits, diploma camps, and Year 2 seniors sharing what a day in their diploma is like.",
+    "imageUrl": "https://www.rp.edu.sg/images/default-source/soi-images/full-time-courses-img/cip.jpg?sfvrsn=fcb95355_1"
+  },
+  {
+    "id": "n8",
+    "text": "In a blockchain, why is it very hard to secretly change an old record?",
+    "options": [
+      "It has a password",
+      "It's kept in one secure bank",
+      "Each record is linked to the one before, and many computers keep copies",
+      "Records are deleted after a day"
+    ],
+    "answer": "Each record is linked to the one before, and many computers keep copies",
+    "type": "MCQ",
+    "explanation": "Changing one record would break the chain on thousands of computers at once. Blockchain developers build systems like this.",
+    "imageUrl": "https://images.pexels.com/photos/5698696/pexels-photo-5698696.jpeg?auto=compress&cs=tinysrgb&w=800"
   },
   {
     "id": "q8",
@@ -112,115 +252,45 @@
     "imageUrl": "https://images.unsplash.com/photo-1525972475276-711875162dd1?q=80&w=687&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
   },
   {
-    "id": "q9",
-    "text": "When installing a new app, you must complete these steps: 1) Open the app, 2) Download it from the app store, 3) Accept the terms and conditions. What is the correct order?",
+    "id": "q6",
+    "text": "In a game where the player should jump when pressing the space bar, which line of code is missing before the following:\n\nif (key == 'space') {\n  player.jump();\n}",
     "options": [
-      "1, 3, 2",
-      "2, 1, 3",
-      "1, 2, 3",
-      "3, 2, 1"
+      "Wait for enter input",
+      "Listen for key press",
+      "Check if down is activated",
+      "Read keyboard input"
     ],
-    "answer": "2, 1, 3",
+    "answer": "Listen for key press",
     "type": "MCQ",
-    "explanation": "This question tests sequential thinking and logical ordering, which are essential skills in programming where the order of operations matters significantly.",
-    "imageUrl": "https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?q=80&w=1374&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
+    "explanation": "Debugging is a crucial computational thinking skill. This question tests logical reasoning and the ability to identify missing components in a system, demonstrating the importance of precise instructions in programming.",
+    "imageUrl": "https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=800&q=80"
   },
   {
     "id": "q10",
-    "text": "If today is Friday, what day of the week will it be 5 days from now?",
+    "text": "If today is Friday, what day will it be 100 days from now?",
     "options": [
-      "Thursday",
+      "Saturday",
+      "Sunday",
       "Monday",
-      "Wednesday",
-      "Tuesday"
+      "Friday"
     ],
-    "answer": "Wednesday",
+    "answer": "Sunday",
     "type": "MCQ",
-    "explanation": "This problem demonstrates modular arithmetic and cyclic patterns in programming. By understanding that days repeat every 7 (5 % 7 = 5), we can calculate that 5 days after Friday is Wednesday.",
+    "explanation": "100 ÷ 7 = 14 weeks with 2 days left over, so Friday + 2 = Sunday. Programmers use remainders all the time.",
     "imageUrl": "https://images.unsplash.com/photo-1506784365847-bbad939e9335?w=800&q=80"
   },
   {
-    "id": "q11",
-    "text": "How many diplomas can you choose after completing Common ICT Programme (R58)?",
-    "options": [
-      "Three",
-      "Four",
-      "Six",
-      "Five"
-    ],
-    "answer": "Five",
-    "type": "MCQ",
-    "explanation": "Upon completion of the Common ICT Programme(R58), you will have a better understanding of all the diploma programmes available at SOI. Students can opt for one of the following diplomas: Applied AI & Analytics (R13), Cybersecurity & Digital Forensics (R55), Enterprise Cloud Computing & Management (R12), Financial Technology (R18), Information Technology (R47)",
-    "imageUrl": "https://www.rp.edu.sg/images/default-source/soi-images/soi-masthead-min.jpg"
-  },
-  {
-    "id": "q12",
-    "text": "Which award recognises RP students who excel in areas such as Sports, Arts, Leadership, Community Service, or personal resilience?",
-    "options": [
-      "RISE Award",
-      "Edusave Merit Bursary",
-      "Edusave Good Progress Award",
-      "Needy Student Fund"
-    ],
-    "answer": "RISE Award",
-    "type": "MCQ",
-    "explanation": "Students who shine beyond the classroom in areas such as Sports, Arts, Leadership, Community Service, or personal resilience are celebrated for their passion, commitment, and positive impact on the RP community.",
-    "imageUrl": "https://www.rp.edu.sg/images/default-source/graduation/graduation-2025/masthead/graduand-in-theatre.jpg"
-  },
-  {
-    "id": "q13",
-    "text": "What is the primary objective of the Common ICT Programme (CIP)?",
-    "options": [
-      "To provide specialized training in cybersecurity",
-      "To help students build a strong foundation in ICT and to better understand SOI diploma before choosing a diploma",
-      "To prepare students for immediate employment after one year",
-      "To offer certifications in AI and Cloud Computing only"
-    ],
-    "answer": "To help students build a strong foundation in ICT and to better understand SOI diploma before choosing a diploma",
-    "type": "MCQ",
-    "explanation": "The CIP equips students with a broad ICT foundation while giving them time to explore different aspects of ICT, ensuring they make an informed choice when selecting their diploma.",
-    "imageUrl": "https://www.rp.edu.sg/images/default-source/soi-images/full-time-courses-img/cip.jpg?sfvrsn=fcb95355_1"
-  },
-  {
-    "id": "q14",
-    "text": "Which of these diploma options prepares students to develop solutions for financial services?",
-    "options": [
-      "Diploma in Enterprise Cloud Computing & Management (DECM)",
-      "Diploma in Applied AI & Analytics (DAAA)",
-      "Diploma in Financial Technology (DFT)",
-      "Diploma in Cybersecurity & Digital Forensics (DCDF)"
-    ],
-    "answer": "Diploma in Financial Technology (DFT)",
-    "type": "MCQ",
-    "explanation": "The Diploma in Financial Technology (DFT) focuses on fintech skills, enabling students to create innovative solutions for financial services.",
-    "imageUrl": "https://www.rp.edu.sg/images/default-source/soi-images/full-time-courses-img/dft-2026.jpg?sfvrsn=4dc5b827_1"
-  },
-  {
-    "id": "q15",
-    "text": "What type of guidance is provided to students in CIP?",
-    "options": [
-      "Mentoring from lecturers and programme chairs",
-      "Career guidance through ECG counselling",
-      "Industry immersion activities",
-      "All of the above"
-    ],
-    "answer": "All of the above",
-    "type": "MCQ",
-    "explanation": "CIP students receive comprehensive support, including mentorship, career guidance, and real-world exposure through industry-related activities.",
-    "imageUrl": "https://www.rp.edu.sg/images/default-source/admission/admission-guides/admissions-a-level.jpg?sfvrsn=8e55babf_4"
-  },
-  {
     "id": "q16",
-    "text": "What happens after students complete the one-year Common ICT Programme?",
+    "text": "What happens after your year in CIP?",
     "options": [
-      "They must apply separately for a 3-year diploma programme.",
-      "They are placed into one of the five SOI diplomas based on their interests and aptitude.",
-      "They automatically graduate with an ICT diploma.",
-      "They must complete an additional year before selecting a diploma."
+      "You graduate with an ICT diploma",
+      "You move into one of five SOI diplomas, based on your interests and results",
+      "You apply again through JAE",
+      "You repeat the year before choosing"
     ],
-    "answer": "They are placed into one of the five SOI diplomas based on their interests and aptitude.",
+    "answer": "You move into one of five SOI diplomas, based on your interests and results",
     "type": "MCQ",
-    "explanation": "After completing CIP, students progress into one of the five SOI diplomas. Their selection is guided by their individual strengths and interests in the various ICT fields.",
+    "explanation": "After one year of exploring, CIP students move into one of the five SOI diplomas, based on their interests and results.",
     "imageUrl": "https://www.rp.edu.sg/images/default-source/freshstart/students-walking-past-rp-logo.jpg"
   }
 ]

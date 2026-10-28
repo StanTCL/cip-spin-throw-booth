@@ -2,7 +2,140 @@ import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import AdminPanel from "../components/AdminPanel";
 import { INITIAL_CONTENT, STORAGE_KEY } from "../constants";
-import { GameContent } from "../types";
+import { GameContent, Question } from "../types";
+import { AUTO_COLORS, buildSegments } from "../lib/segments";
+
+/** Before "Update questions": the laptop's previous questions and segments, for Undo. */
+const PREV_KEY = "cipQuizQuestionsPrev_v1";
+/** The project question set this laptop last took (or chose to skip), so Wheel admin edits don't look like a new set. */
+const SEEN_KEY = "cipQuizQuestionsSeen_v1";
+const fingerprint = (qs: Question[] = []) =>
+  JSON.stringify(qs.map((q) => [q.id, q.text, q.options, q.answer, q.explanation, q.imageUrl]));
+
+function readSaved(): (Partial<GameContent> & Record<string, unknown>) | null {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The wheel keeps its own saved copy of the questions (with its layout), so a new question bank
+ * in the project files doesn't reach a laptop that has run the booth before. This puts the new
+ * questions on the wheel and keeps everything else: layout, theme, song, lyrics, background,
+ * and the wheel's segment colours. The old questions are kept for Undo.
+ */
+export const QuestionUpdate: React.FC = () => {
+  const saved = readSaved();
+  const fileQs = INITIAL_CONTENT.questions;
+  const mine = (saved?.questions as Question[] | undefined) ?? null;
+  let prev: { questions: Question[]; segments: GameContent["segments"] } | null = null;
+  try {
+    prev = JSON.parse(localStorage.getItem(PREV_KEY) || "null");
+  } catch {
+    prev = null;
+  }
+  const fileFp = fingerprint(fileQs);
+  let seen: string | null = null;
+  try {
+    seen = localStorage.getItem(SEEN_KEY);
+  } catch {
+    seen = null;
+  }
+  const same = !mine || fingerprint(mine) === fileFp;
+  // Matches the project files, or this set was already taken / skipped here (later Wheel admin
+  // edits are the laptop's own and are left alone).
+  const upToDate = same || seen === fileFp;
+  if (same && seen !== fileFp) {
+    try {
+      localStorage.setItem(SEEN_KEY, fileFp);
+    } catch {
+      /* ignore */
+    }
+  }
+  const skip = () => {
+    try {
+      localStorage.setItem(SEEN_KEY, fileFp);
+    } catch {
+      /* ignore */
+    }
+    window.location.reload();
+  };
+
+  const update = () => {
+    if (!saved || !mine) return;
+    if (
+      !window.confirm(
+        `Put the new question set on the wheel?\n\nThis laptop: ${mine.length} questions → new set: ${fileQs.length} questions.\n\nThe wheel layout, theme, song, lyrics and background stay as they are. You can undo this.`,
+      )
+    )
+      return;
+    const oldSegs = (saved.segments as GameContent["segments"] | undefined) ?? [];
+    // The wheel's normal colours, unless staff picked their own in Wheel admin (then reuse those).
+    const custom = oldSegs.some((sg, i) => sg.color?.toUpperCase() !== AUTO_COLORS[i % AUTO_COLORS.length].toUpperCase());
+    const segments = buildSegments(fileQs).map((sg, i) =>
+      custom && oldSegs.length ? { ...sg, color: oldSegs[i % oldSegs.length].color } : sg,
+    );
+    try {
+      localStorage.setItem(PREV_KEY, JSON.stringify({ questions: mine, segments: oldSegs }));
+      localStorage.setItem(SEEN_KEY, fileFp);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...saved, questions: fileQs, segments }));
+    } catch {
+      window.alert("Couldn't save on this laptop (browser storage is full or blocked).");
+      return;
+    }
+    window.location.reload();
+  };
+
+  const undo = () => {
+    if (!saved || !prev) return;
+    if (!window.confirm(`Go back to this laptop's previous ${prev.questions.length} questions?`)) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...saved, questions: prev.questions, segments: prev.segments }));
+      localStorage.removeItem(PREV_KEY);
+    } catch {
+      return;
+    }
+    window.location.reload();
+  };
+
+  return (
+    <div className={`rounded-xl px-3 py-2.5 flex flex-col gap-2 ${upToDate ? "bg-white/5" : "bg-amber-400/10 ring-1 ring-amber-400/50"}`}>
+      <p className="text-[12px] leading-snug text-slate-200">
+        {upToDate ? (
+          <>
+            ✓ Question set up to date{same ? ` (${fileQs.length} questions)` : ` · this laptop's own edits (${mine!.length} questions)`}.
+          </>
+        ) : (
+          <>
+            🆕 <b>A new question set is in this version:</b> the wheel here has {mine!.length} questions, the new set has {fileQs.length}.
+          </>
+        )}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {!upToDate && (
+          <button onClick={update} className="px-3 py-2 rounded-lg text-[12px] font-black bg-amber-400 text-slate-950 hover:bg-amber-300">
+            Update questions
+          </button>
+        )}
+        {!upToDate && (
+          <button onClick={skip} className={small} title="Keep the questions on this laptop and stop asking for this set">
+            Keep this laptop's
+          </button>
+        )}
+        {prev && (
+          <button onClick={undo} className={small}>
+            Undo: back to the previous {prev.questions.length}
+          </button>
+        )}
+      </div>
+      <p className="text-[11px] text-slate-500 leading-snug">
+        Replaces only the questions and wheel numbers. Layout, theme, song, lyrics and background stay. Questions you edited in Wheel admin on this laptop are replaced too (Undo brings them back).
+      </p>
+    </div>
+  );
+};
 
 /**
  * Staff menu sections that bring every setting into one place:
@@ -44,6 +177,7 @@ export const WheelAdminButton: React.FC<{ onGoToWheel: () => void }> = ({
         </span>
         <span>▸</span>
       </button>
+      <QuestionUpdate />
       <div className="flex flex-wrap gap-2 items-center">
         <button onClick={onGoToWheel} className={small}>
           Arrange the wheel screen

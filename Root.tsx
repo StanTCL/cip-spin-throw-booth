@@ -80,8 +80,13 @@ const Root: React.FC = () => {
         <AttractScreen
           eyebrow="Common ICT Programme"
           title="Spin & Throw"
-          body={`Answer ${plural(config.questionsPerPlayer, 'question')} to earn darts, throw them with your hand, and win your IT career card.`}
-          steps={[`Spin & answer`, 'Throw darts', 'Get your career card']}
+          tagline="Explore. Aim. Discover your future in IT."
+          body={`Answer ${plural(config.questionsPerPlayer, 'question')} to earn darts, aim and throw with your hand, and discover your future in IT.`}
+          steps={[
+            { word: 'Explore', what: 'Spin & answer' },
+            { word: 'Aim', what: 'Throw darts' },
+            { word: 'Discover', what: 'The possibilities with IT (IT Card Adventure)' },
+          ]}
           hint="Press to start"
           onContinue={start}
         />

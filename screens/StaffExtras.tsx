@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import AdminPanel from "../components/AdminPanel";
 import { INITIAL_CONTENT, STORAGE_KEY } from "../constants";
 import { GameContent, Question } from "../types";
-import { buildSegments } from "../lib/segments";
+import { AUTO_COLORS, buildSegments } from "../lib/segments";
 
 /** Before "Update questions": the laptop's previous questions and segments, for Undo. */
 const PREV_KEY = "cipQuizQuestionsPrev_v1";
@@ -72,8 +72,10 @@ export const QuestionUpdate: React.FC = () => {
     )
       return;
     const oldSegs = (saved.segments as GameContent["segments"] | undefined) ?? [];
+    // The wheel's normal colours, unless staff picked their own in Wheel admin (then reuse those).
+    const custom = oldSegs.some((sg, i) => sg.color?.toUpperCase() !== AUTO_COLORS[i % AUTO_COLORS.length].toUpperCase());
     const segments = buildSegments(fileQs).map((sg, i) =>
-      oldSegs.length ? { ...sg, color: oldSegs[i % oldSegs.length].color } : sg,
+      custom && oldSegs.length ? { ...sg, color: oldSegs[i % oldSegs.length].color } : sg,
     );
     try {
       localStorage.setItem(PREV_KEY, JSON.stringify({ questions: mine, segments: oldSegs }));

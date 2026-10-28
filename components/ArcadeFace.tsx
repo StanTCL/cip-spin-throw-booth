@@ -59,7 +59,7 @@ export const ArcadeFace: React.FC<{
         className="absolute inset-0 rounded-full"
         style={{
           background: 'radial-gradient(circle at 50% 35%, #2a3345 0%, #0b1220 55%, #02050d 100%)',
-          boxShadow: `0 ${18 * unit}px ${40 * unit}px rgba(0,0,0,.6), inset 0 2px 0 rgba(255,255,255,.18), 0 0 0 ${Math.max(2, 3 * unit)}px ${chrome}`,
+          boxShadow: `inset 0 2px 0 rgba(255,255,255,.18), 0 0 0 ${Math.max(2, 3 * unit)}px ${chrome}`,
         }}
       />
       {/* The hole the cap sits in */}

@@ -459,11 +459,12 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
           }}
         >
           <ControlOverlay id="spin" />
-          {/* Arcade-style SPIN button: a domed CIP-orange cap on a metal ring that dips when pressed. */}
+          {/* Arcade-style SPIN button: a concave (dished) cap in a black bezel, like an arcade A/B
+              button, that sinks when pressed. */}
           {(() => {
             const disabled = gameState.isSpinning || !!gameState.currentQuestion || !!gameState.lastResult;
             const down = spinPressed || spinHeld;
-            const depth = down ? 2 : gameState.isSpinning ? 5 : 12; // how high the cap stands, in px
+            const depth = down ? 2 : gameState.isSpinning ? 4 : 11; // the cap's visible side, in px
             return (
               <button
                 onMouseDown={(e) => { e.stopPropagation(); if (!disabled) setSpinHeld(true); }}
@@ -476,40 +477,49 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
                 aria-label="Spin"
                 className="group/btn relative w-40 h-40 md:w-56 md:h-56 rounded-full disabled:cursor-not-allowed"
               >
-                {/* Inviting glow while it's ready */}
-                {!disabled && <span className="absolute -inset-3 rounded-full animate-pulse pointer-events-none" style={{ boxShadow: '0 0 60px 6px rgba(249,115,22,.45)' }} />}
-                {/* Metal ring and the well the cap sits in */}
+                {!disabled && <span className="absolute -inset-3 rounded-full animate-pulse pointer-events-none" style={{ boxShadow: '0 0 60px 6px rgba(249,115,22,.4)' }} />}
+                {/* Bezel: glossy black plastic with a thin chrome edge */}
                 <span
                   className="absolute inset-0 rounded-full"
                   style={{
-                    background: isLight ? 'linear-gradient(135deg,#f8fafc,#cbd5e1 40%,#94a3b8 75%,#cbd5e1)' : 'linear-gradient(135deg,#e2e8f0,#64748b 35%,#1e293b 70%,#64748b)',
-                    boxShadow: '0 18px 40px rgba(0,0,0,.55), inset 0 2px 0 rgba(255,255,255,.35)',
+                    background: 'radial-gradient(circle at 50% 35%, #2a3345 0%, #0b1220 55%, #02050d 100%)',
+                    boxShadow: `0 18px 40px rgba(0,0,0,.6), inset 0 2px 0 rgba(255,255,255,.18), 0 0 0 3px ${isLight ? '#cbd5e1' : '#475569'}`,
                   }}
                 />
-                <span className="absolute inset-[7%] rounded-full" style={{ background: '#0b1220', boxShadow: 'inset 0 6px 14px rgba(0,0,0,.8)' }} />
-                {/* The cap */}
+                {/* The hole the cap sits in */}
+                <span className="absolute inset-[9%] rounded-full" style={{ background: '#000', boxShadow: 'inset 0 8px 14px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.12)' }} />
+                {/* The cap: its side shows below it; it sinks when pressed */}
                 <span
-                  className="absolute inset-[11%] rounded-full flex flex-col items-center justify-center gap-0.5 overflow-hidden"
+                  className="absolute inset-[12%] rounded-full"
                   style={{
-                    transform: `translateY(${12 - depth}px)`,
-                    transition: 'transform 90ms ease-out, box-shadow 90ms ease-out, filter .2s',
-                    background: 'radial-gradient(circle at 35% 28%, #fdba74 0%, #f97316 32%, #dc2626 72%, #991b1b 100%)',
-                    boxShadow: `0 ${depth}px 0 #7f1d1d, 0 ${depth + 6}px ${depth + 10}px rgba(0,0,0,.55), inset 0 -8px 16px rgba(127,29,29,.6), inset 0 6px 10px rgba(255,255,255,.35)`,
-                    filter: disabled && !gameState.isSpinning ? 'grayscale(.7) brightness(.6)' : 'none',
+                    transform: `translateY(${11 - depth}px)`,
+                    transition: 'transform 80ms ease-out, box-shadow 80ms ease-out, filter .2s',
+                    background: 'linear-gradient(180deg, #fb923c 0%, #ea580c 45%, #c2410c 100%)',
+                    boxShadow: `0 ${depth}px 0 #9a3412, 0 ${depth + 1}px 0 #7c2d12, 0 ${depth + 6}px ${depth + 8}px rgba(0,0,0,.6)`,
+                    filter: disabled && !gameState.isSpinning ? 'grayscale(.75) brightness(.55)' : 'none',
                   }}
                 >
-                  {/* Gloss */}
-                  <span className="absolute left-[18%] top-[8%] w-[50%] h-[30%] rounded-full pointer-events-none" style={{ background: 'radial-gradient(closest-side, rgba(255,255,255,.55), transparent)' }} />
-                  {gameState.isSpinning ? (
-                    <RotateCw className="w-14 h-14 md:w-20 md:h-20 animate-spin text-white drop-shadow-lg" />
-                  ) : (
-                    <>
-                      <ChevronRight className="w-10 h-10 md:w-14 md:h-14 text-white transition-transform group-hover/btn:translate-x-2 drop-shadow-lg" />
-                      <span className="text-xl md:text-3xl font-black tracking-tighter uppercase italic text-white" style={{ textShadow: '0 3px 0 rgba(127,29,29,.8), 0 6px 12px rgba(0,0,0,.4)' }}>
-                        Spin
-                      </span>
-                    </>
-                  )}
+                  {/* Rim highlight: light catches the top lip */}
+                  <span className="absolute inset-0 rounded-full pointer-events-none" style={{ boxShadow: 'inset 0 3px 1px rgba(255,255,255,.55), inset 0 -2px 2px rgba(124,45,18,.6)' }} />
+                  {/* Concave dish: shaded at the top (in its own shadow), lit at the bottom */}
+                  <span
+                    className="absolute inset-[9%] rounded-full flex flex-col items-center justify-center gap-0.5"
+                    style={{
+                      background: 'linear-gradient(180deg, #c2410c 0%, #ea580c 40%, #f97316 75%, #fdba74 100%)',
+                      boxShadow: 'inset 0 10px 16px rgba(80,20,5,.55), inset 0 -6px 10px rgba(255,237,213,.45)',
+                    }}
+                  >
+                    {gameState.isSpinning ? (
+                      <RotateCw className="w-12 h-12 md:w-16 md:h-16 animate-spin text-white/90" />
+                    ) : (
+                      <>
+                        <ChevronRight className="w-9 h-9 md:w-12 md:h-12 text-white/95 transition-transform group-hover/btn:translate-x-1.5" style={{ filter: 'drop-shadow(0 -1px 0 rgba(120,30,5,.7))' }} />
+                        <span className="text-xl md:text-3xl font-black tracking-tighter uppercase italic text-white/95" style={{ textShadow: '0 -1px 0 rgba(120,30,5,.75), 0 1px 0 rgba(255,237,213,.35)' }}>
+                          Spin
+                        </span>
+                      </>
+                    )}
+                  </span>
                 </span>
               </button>
             );

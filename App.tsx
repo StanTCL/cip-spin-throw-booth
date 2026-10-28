@@ -522,8 +522,10 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
         playerScale={content.musicPlayerScale || 1}
         lyricsPos={content.lyricsPosition || { x: 0, y: 0 }}
         lyricsScale={content.lyricsScale || 1}
-        onUpdatePos={(type, pos) => setContent(prev => ({ ...prev, [type === 'player' ? 'musicPlayerPosition' : 'lyricsPosition']: pos }))}
-        onUpdateScale={(type, scale) => setContent(prev => ({ ...prev, [type === 'player' ? 'musicPlayerScale' : 'lyricsScale']: scale }))}
+        visualizerPos={content.visualizerPosition || { x: 0, y: 0 }}
+        visualizerScale={content.visualizerScale || 1}
+        onUpdatePos={(type, pos) => setContent(prev => ({ ...prev, [type === 'player' ? 'musicPlayerPosition' : type === 'lyrics' ? 'lyricsPosition' : 'visualizerPosition']: pos }))}
+        onUpdateScale={(type, scale) => setContent(prev => ({ ...prev, [type === 'player' ? 'musicPlayerScale' : type === 'lyrics' ? 'lyricsScale' : 'visualizerScale']: scale }))}
       />
     </div>
   );

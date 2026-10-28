@@ -56,6 +56,8 @@ export interface GameContent {
   musicPlayerScale?: number;
   lyricsPosition?: { x: number; y: number };
   lyricsScale?: number;
+  visualizerPosition?: { x: number; y: number };
+  visualizerScale?: number;
   theme?: 'dark' | 'light' | 'transparent';
   defaultQZoom?: number;
   defaultOZoom?: number;

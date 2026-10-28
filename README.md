@@ -260,3 +260,13 @@ npm run fetch-media # same as fetch-media.bat
 ```
 
 Pinned: `@mediapipe/tasks-vision` 1.1.1. Its WebAssembly files are copied into `public/mediapipe/wasm` automatically on install. During testing the library also tried to reach `odml.pa.googleapis.com` (Google's usage reporting for MediaPipe, see goo.gle/mediapipe-privacy); offline that request simply fails and tracking is unaffected.
+
+## Music on the wheel screen (player, lyrics, visualizer)
+
+The wheel screen has three separate music parts. Drag each one, and hover it for − ✥ + to resize (unlock the layout first):
+
+1. **Music player** (bottom right): play / pause, click the bar to jump in the song, volume. The ♪ button shows or hides the lyrics; the bars button shows or hides the visualizer.
+2. **Lyrics**: the line being sung, word by word, with a bar showing how long the line lasts and the next line underneath.
+3. **Music visualizer** (bottom left): bars in the wheel's colours that bounce with the music. It moves with the wheel player or the booth's background music.
+
+The visualizer follows the real sound when the song is stored on the laptop (after **Download all media**). If the song still comes from another website, browsers don't let the page read its sound, so the bars move to a steady beat instead. The music plays normally either way.

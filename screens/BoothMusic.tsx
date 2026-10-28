@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { INITIAL_CONTENT, STORAGE_KEY } from '../constants';
 import { resolveMedia } from '../lib/media';
+import { trackMusic } from '../lib/musicBus';
 
 /**
  * Background music for the booth screens: the theme song plays on through every stage
@@ -35,6 +36,7 @@ const BoothMusic: React.FC<{ volume: number }> = ({ volume }) => {
     a.loop = true;
     a.preload = 'auto';
     audio.current = a;
+    const untrack = trackMusic(a); // so the music visualizer moves with it
 
     const start = () => {
       unlocked.current = true;
@@ -64,6 +66,7 @@ const BoothMusic: React.FC<{ volume: number }> = ({ volume }) => {
       document.removeEventListener('pause', onStop, true);
       document.removeEventListener('ended', onStop, true);
       a.pause();
+      untrack();
       audio.current = null;
     };
   }, []);

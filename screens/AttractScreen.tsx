@@ -38,9 +38,18 @@ function wheelLook(): Pick<GameContent, 'segments' | 'theme'> {
 
 const STEP_ICONS = ['🎡', '🎯', '🃏'];
 
-const AttractScreen: React.FC<{ eyebrow: string; title: string; body?: React.ReactNode; steps?: string[]; hint: string; onContinue: () => void }> = ({
+const AttractScreen: React.FC<{
+  eyebrow: string;
+  title: string;
+  tagline?: string;
+  body?: React.ReactNode;
+  steps?: { word: string; what: string }[];
+  hint: string;
+  onContinue: () => void;
+}> = ({
   eyebrow,
   title,
+  tagline,
   body,
   steps,
   hint,
@@ -78,16 +87,20 @@ const AttractScreen: React.FC<{ eyebrow: string; title: string; body?: React.Rea
           <h1 className="text-6xl md:text-8xl font-black italic uppercase tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 leading-none pb-2 pl-[0.05em] pr-[0.18em]">
             {title}
           </h1>
-          {body && <div className="text-xl md:text-2xl font-bold text-slate-300 tracking-tight max-w-xl">{body}</div>}
+          {tagline && <p className="-mt-3 text-2xl md:text-4xl font-black tracking-tight text-white">{tagline}</p>}
+          {body && <div className="text-lg md:text-xl font-semibold text-slate-400 tracking-tight max-w-xl">{body}</div>}
           {/* The three parts at a glance: spin → throw → career card */}
           {steps && (
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
               {steps.map((st, i) => (
-                <React.Fragment key={st}>
-                  {i > 0 && <span className="text-orange-400/80 text-xl font-black leading-none">›</span>}
-                  <span className="flex items-center gap-2 rounded-full border border-orange-400/30 bg-orange-500/10 px-3 py-1.5 text-sm md:text-base font-black text-orange-100">
-                    <span className="text-lg leading-none">{STEP_ICONS[i] ?? '•'}</span>
-                    {st}
+                <React.Fragment key={st.word}>
+                  {i > 0 && <span className="text-orange-400/80 text-2xl font-black leading-none">›</span>}
+                  <span className="flex items-center gap-2.5 rounded-2xl border border-orange-400/30 bg-orange-500/10 pl-3 pr-4 py-2">
+                    <span className="text-2xl leading-none">{STEP_ICONS[i] ?? '•'}</span>
+                    <span className="flex flex-col leading-tight text-left">
+                      <span className="text-base md:text-lg font-black uppercase italic tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-amber-300 pr-1">{st.word}</span>
+                      <span className="text-[11px] md:text-xs font-bold text-slate-400">{st.what}</span>
+                    </span>
                   </span>
                 </React.Fragment>
               ))}

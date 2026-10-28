@@ -244,6 +244,16 @@ const StaffMenu: React.FC = () => {
               <button
                 onClick={() => {
                   setOpen(false);
+                  dispatch({ type: 'goto', stage: 'attract' });
+                  arrange.set(true);
+                }}
+                className={small}
+              >
+                Arrange the start screen
+              </button>
+              <button
+                onClick={() => {
+                  setOpen(false);
                   dispatch({ type: 'goto', stage: 'spin' });
                 }}
                 className={small}

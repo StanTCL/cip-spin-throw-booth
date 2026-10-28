@@ -85,7 +85,7 @@ const Root: React.FC = () => {
           steps={[
             { word: 'Explore', what: 'Spin & answer' },
             { word: 'Aim', what: 'Throw darts' },
-            { word: 'Discover', what: 'Your career card' },
+            { word: 'Discover', what: 'The possibilities with IT (IT Card Adventure)' },
           ]}
           hint="Press to start"
           onContinue={start}

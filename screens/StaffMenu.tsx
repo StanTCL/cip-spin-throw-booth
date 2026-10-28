@@ -75,7 +75,8 @@ const StaffMenu: React.FC = () => {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === '`') setOpen((o) => !o);
+      // The ` ~ key (top-left, below Esc), with or without Shift.
+      if (e.code === 'Backquote' || e.key === '`' || e.key === '~') setOpen((o) => !o);
       if (e.key === 'Escape') setLearning([]);
     };
     window.addEventListener('keydown', onKey);

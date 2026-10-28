@@ -66,6 +66,7 @@ import {
   totalStars,
 } from "./progress";
 import { TYPES } from "./types";
+import { drawMission } from "./draw";
 
 /**
  * Level Up: Missions. A single-player, turn-based card battle on the phone with the cards
@@ -105,6 +106,7 @@ function features(p: MissionProgress) {
     levels: p.wins > 0 || totalStars(p) > 0,
     daily: clearedCount(p) >= DAILY_UNLOCK,
     shift: missionStars(p, BOSS_ID) > 0,
+    boss: clearedCount(p) >= BOSS_UNLOCK,
   };
 }
 type Feature = keyof ReturnType<typeof features>;
@@ -331,102 +333,63 @@ export const Missions: React.FC<{
         </button>
       )}
 
-      <div className="flex flex-col gap-2">
-        {MISSIONS.map((m) => {
-          const boss = m.id === BOSS_ID;
-          const locked = boss && !bossOpen;
+      {/* Next mission: drawn at random (no list to pick from) */}
+      <MissionDraw
+        progress={progress}
+        levelsOn={on.levels}
+        onPlay={(m) => setMode({ kind: "mission", mission: m })}
+      />
+
+      {/* The boss: hidden until enough missions are cleared, then revealed */}
+      {(() => {
+        const boss = MISSIONS.find((m) => m.id === BOSS_ID)!;
+        if (!bossOpen)
           return (
-            <button
-              key={m.id}
-              disabled={locked}
-              onClick={() => setMode({ kind: "mission", mission: m })}
-              className={`relative text-left rounded-2xl border px-2.5 py-2 flex items-center gap-3 transition-transform active:scale-[0.97] ${
-                boss
-                  ? "border-red-500/60 bg-gradient-to-r from-red-600/25 to-orange-500/10 py-3"
-                  : "border-white/10 bg-white/5"
-              } ${locked ? "opacity-70" : ""}`}
-            >
-              <ProblemIcon m={m} size={boss ? 58 : 48} />
-              <span className="flex-1 min-w-0">
-                <span className="flex items-center gap-1.5">
-                  <span
-                    className="text-[9px] font-black tracking-wider rounded px-1.5 py-0.5"
-                    style={{
-                      background: `${missionColour(m)}30`,
-                      color: missionColour(m),
-                      filter: "brightness(1.3)",
-                    }}
-                  >
-                    {missionTag(m)}
-                  </span>
-                  {!locked &&
-                    !boss &&
-                    m.weak.map((t) => (
-                      <span
-                        key={t}
-                        className="text-[11px]"
-                        title={`Weak to ${TYPES[t].name}`}
-                      >
-                        {TYPES[t].icon}
-                      </span>
-                    ))}
-                </span>
-                <span
-                  className={`block font-black leading-tight truncate ${boss ? "text-[16px]" : "text-[14px]"}`}
-                >
-                  {shortName(m)}
-                </span>
-                {locked ? (
-                  <span className="mt-1 flex items-center gap-1 text-[11px] font-black text-slate-300">
-                    🔒
-                    {Array.from({ length: BOSS_UNLOCK }, (_, i) => (
-                      <i
-                        key={i}
-                        className={`block w-4 h-1.5 rounded-full ${i < cleared ? "bg-emerald-400" : "bg-white/15"}`}
-                      />
-                    ))}
-                  </span>
-                ) : !on.levels ? (
-                  <span className="mt-1 block">
-                    <Stars n={starsOf(progress, m.id, "intern")} />
-                  </span>
-                ) : (
-                  <span className="mt-1 flex gap-1.5">
-                    {LEVEL_ORDER.map((l) => {
-                      const open = levelOpen(progress, m.id, l);
-                      const st = starsOf(progress, m.id, l);
-                      return (
-                        <span
-                          key={l}
-                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${open ? "" : "opacity-40"}`}
-                          style={{
-                            background: `${LEVELS[l].colour}22`,
-                            color: LEVELS[l].colour,
-                            filter: "brightness(1.25)",
-                          }}
-                          title={`${LEVELS[l].name}: ${st} stars`}
-                        >
-                          {open ? (
-                            <>
-                              {LEVELS[l].icon}
-                              {"★".repeat(st)}
-                              <span className="opacity-30">
-                                {"★".repeat(3 - st)}
-                              </span>
-                            </>
-                          ) : (
-                            <>{LEVELS[l].icon}🔒</>
-                          )}
-                        </span>
-                      );
-                    })}
-                  </span>
-                )}
+            <div className="rounded-2xl border border-dashed border-red-500/40 bg-red-950/20 px-3 py-2.5 flex items-center gap-3">
+              <span className="w-[52px] h-[52px] shrink-0 rounded-full bg-black/40 flex items-center justify-center text-3xl" style={{ filter: "grayscale(1) brightness(.6)" }}>
+                ❓
               </span>
-            </button>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-red-300/80">Something big is coming…</span>
+                <span className="mt-1 flex items-center gap-1">
+                  {Array.from({ length: BOSS_UNLOCK }, (_, i) => (
+                    <i key={i} className={`block w-6 h-2 rounded-full ${i < cleared ? "bg-red-500" : "bg-white/15"}`} />
+                  ))}
+                  <span className="ml-1 text-[11px] font-black text-slate-400">
+                    {cleared}/{BOSS_UNLOCK}
+                  </span>
+                </span>
+              </span>
+              <span className="text-xl">🔒</span>
+            </div>
           );
-        })}
-      </div>
+        const fresh = isNew("boss");
+        return (
+          <button
+            onClick={() => {
+              see("boss");
+              setMode({ kind: "mission", mission: boss });
+            }}
+            className="relative text-left rounded-2xl border-2 border-red-500/70 bg-gradient-to-r from-red-600/30 to-orange-500/10 px-3 py-3 flex items-center gap-3 active:scale-[0.98] transition-transform"
+            style={fresh ? { animation: "m-stamp 500ms ease-out both, m-glow 1.6s 500ms ease-in-out infinite" } : undefined}
+          >
+            <ProblemIcon m={boss} size={58} anim={fresh ? "m-bounce 1.2s ease-in-out infinite" : undefined} />
+            <span className="flex-1 min-w-0">
+              <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-red-300">
+                {fresh ? "⚠️ Boss revealed!" : "⚠️ Boss"}
+              </span>
+              <span className="block text-[16px] font-black leading-tight truncate">{shortName(boss)}</span>
+              <span className="mt-1 block">
+                {on.levels ? <LevelChips progress={progress} m={boss} /> : <Stars n={starsOf(progress, boss.id, "intern")} />}
+              </span>
+            </span>
+            <span className="text-red-200 font-black">▸</span>
+            {fresh && <NewBadge />}
+          </button>
+        );
+      })()}
+
+      <MissionLog progress={progress} />
 
       {mode && (
         <Flow
@@ -443,6 +406,179 @@ export const Missions: React.FC<{
           onRecorded={setProgress}
         />
       )}
+    </div>
+  );
+};
+
+// ---------- next mission (random draw) and the mission log ----------
+
+const LevelChips: React.FC<{ progress: MissionProgress; m: Mission }> = ({ progress, m }) => (
+  <span className="flex gap-1.5">
+    {LEVEL_ORDER.map((l) => {
+      const open = levelOpen(progress, m.id, l);
+      const st = starsOf(progress, m.id, l);
+      return (
+        <span
+          key={l}
+          className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${open ? "" : "opacity-40"}`}
+          style={{ background: `${LEVELS[l].colour}22`, color: LEVELS[l].colour, filter: "brightness(1.25)" }}
+          title={`${LEVELS[l].name}: ${st} stars`}
+        >
+          {open ? (
+            <>
+              {LEVELS[l].icon}
+              {"★".repeat(st)}
+              <span className="opacity-30">{"★".repeat(3 - st)}</span>
+            </>
+          ) : (
+            <>{LEVELS[l].icon}🔒</>
+          )}
+        </span>
+      );
+    })}
+  </span>
+);
+
+const ROLL_MS = 1100;
+
+/**
+ * One big button: the icons flick past like a slot machine and land on a random mission
+ * (new ones first). Then Play, or draw another.
+ */
+const MissionDraw: React.FC<{
+  progress: MissionProgress;
+  levelsOn: boolean;
+  onPlay: (m: Mission) => void;
+}> = ({ progress, levelsOn, onPlay }) => {
+  const pool = useMemo(() => MISSIONS.filter((m) => m.id !== BOSS_ID), []);
+  const [phase, setPhase] = useState<"idle" | "rolling" | "picked">("idle");
+  const [shown, setShown] = useState<Mission>(pool[0]);
+  const [picked, setPicked] = useState<Mission | null>(null);
+  const timers = useRef<number[]>([]);
+  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
+
+  const roll = () => {
+    if (phase === "rolling") return;
+    const target = drawMission(progress, Math.random, picked?.id);
+    setPhase("rolling");
+    buzz(10);
+    // Flick through the icons, slowing down, then land on the drawn one.
+    let t = 0;
+    let i = Math.floor(Math.random() * pool.length);
+    for (let step = 0; t < ROLL_MS; step++) {
+      t += 55 + step * step * 1.6;
+      const m = pool[i++ % pool.length];
+      timers.current.push(window.setTimeout(() => setShown(m), t));
+    }
+    timers.current.push(
+      window.setTimeout(() => {
+        setShown(target);
+        setPicked(target);
+        setPhase("picked");
+        buzz([20, 40, 20]);
+      }, t + 120),
+    );
+  };
+
+  const m = phase === "picked" && picked ? picked : shown;
+  const isNewOne = phase === "picked" && picked && missionStars(progress, picked.id) === 0;
+
+  if (phase === "idle")
+    return (
+      <button
+        onClick={roll}
+        className="relative rounded-3xl border-2 border-orange-400/60 bg-gradient-to-br from-red-600/30 via-orange-500/15 to-amber-400/10 px-4 py-5 flex flex-col items-center gap-2 active:scale-[0.97] transition-transform"
+      >
+        <span className="flex -space-x-3">
+          {pool.slice(0, 5).map((x, i) => (
+            <span key={x.id} style={{ animation: `m-bounce 1.4s ${i * 120}ms ease-in-out infinite` }}>
+              <ProblemIcon m={x} size={40} />
+            </span>
+          ))}
+        </span>
+        <span className="flex items-center gap-2">
+          <span className="text-[24px] leading-none">🎲</span>
+          <span className="text-[22px] font-black italic uppercase tracking-tight leading-none pr-1 text-transparent bg-clip-text bg-gradient-to-r from-red-400 via-orange-300 to-amber-200">
+            Next mission
+          </span>
+        </span>
+        <span className="text-[12px] font-bold text-slate-300">Tap to get a random IT problem</span>
+      </button>
+    );
+
+  return (
+    <div
+      className="relative rounded-3xl border-2 px-4 py-4 flex flex-col items-center gap-2 text-center"
+      style={{ borderColor: `${missionColour(m)}aa`, background: `linear-gradient(160deg, ${missionColour(m)}33, transparent 70%)` }}
+    >
+      <span key={phase === "picked" ? "landed" : m.id} style={{ animation: phase === "picked" ? "m-stamp 380ms ease-out both" : undefined }}>
+        <ProblemIcon m={m} size={phase === "picked" ? 84 : 72} />
+      </span>
+      {phase === "rolling" ? (
+        <span className="text-[13px] font-black uppercase tracking-[0.25em] text-slate-300">Finding a problem…</span>
+      ) : (
+        <>
+          <span className="flex items-center gap-1.5">
+            <span
+              className="text-[9px] font-black tracking-wider rounded px-1.5 py-0.5"
+              style={{ background: `${missionColour(m)}30`, color: missionColour(m), filter: "brightness(1.3)" }}
+            >
+              {missionTag(m)}
+            </span>
+            {m.weak.map((t) => (
+              <span key={t} className="text-[12px]" title={`Weak to ${TYPES[t].name}`}>
+                {TYPES[t].icon}
+              </span>
+            ))}
+            {isNewOne && <span className="rounded-full bg-emerald-400 text-slate-950 px-1.5 text-[9px] font-black uppercase">New</span>}
+          </span>
+          <span className="text-[19px] font-black leading-tight">{shortName(m)}</span>
+          {levelsOn ? <LevelChips progress={progress} m={m} /> : <Stars n={starsOf(progress, m.id, "intern")} />}
+          <span className="mt-1 grid grid-cols-[1fr_auto] gap-2 w-full">
+            <button
+              onClick={() => onPlay(m)}
+              className="rounded-2xl bg-gradient-to-r from-red-600 to-orange-500 py-3 text-[15px] font-black uppercase tracking-wider active:scale-[0.97] transition-transform"
+            >
+              ▶ Take it on
+            </button>
+            <button
+              onClick={roll}
+              className="rounded-2xl bg-white/10 px-4 py-3 text-[20px] leading-none active:scale-[0.97] transition-transform"
+              aria-label="Draw another mission"
+            >
+              🎲
+            </button>
+          </span>
+        </>
+      )}
+    </div>
+  );
+};
+
+/** What you've cleared so far: played missions show their picture and stars; the rest are "?". */
+const MissionLog: React.FC<{ progress: MissionProgress }> = ({ progress }) => {
+  const list = MISSIONS.filter((m) => m.id !== BOSS_ID);
+  const done = list.filter((m) => missionStars(progress, m.id) > 0).length;
+  return (
+    <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2.5">
+      <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-2">
+        Mission log · {done}/{list.length} solved
+      </p>
+      <div className="grid grid-cols-5 gap-2">
+        {list.map((m) => {
+          const st = missionStars(progress, m.id);
+          return (
+            <span key={m.id} className="flex flex-col items-center gap-0.5" title={st ? shortName(m) : "Not found yet"}>
+              {st ? (
+                <ProblemIcon m={m} size={40} />
+              ) : (
+                <span className="w-10 h-10 rounded-full bg-black/30 ring-1 ring-white/10 flex items-center justify-center text-lg font-black text-slate-600">?</span>
+              )}
+              <span className={`text-[9px] font-black ${st ? "text-amber-300" : "text-slate-600"}`}>{st ? `★${st}` : "–"}</span>
+            </span>
+          );
+        })}
+      </div>
     </div>
   );
 };

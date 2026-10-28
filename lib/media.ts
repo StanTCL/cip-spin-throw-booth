@@ -1,4 +1,5 @@
 import mediaMap from '../content/media-map.json';
+import mediaAliases from '../content/media-aliases.json';
 
 /**
  * Offline media.
@@ -11,14 +12,17 @@ import mediaMap from '../content/media-map.json';
  */
 export type MediaMap = Record<string, string>;
 
-export function createMediaResolver(map: MediaMap) {
+export function createMediaResolver(map: MediaMap, aliases: MediaMap = {}) {
   return (url?: string): string | undefined => {
     if (!url) return url;
-    return map[url] ?? url;
+    // Downloaded copy first; then, for a link that moved (content/media-aliases.json), its new
+    // home (downloaded or online); otherwise the link as it is.
+    const moved = typeof aliases[url] === 'string' && aliases[url].startsWith('http') ? aliases[url] : undefined;
+    return map[url] ?? (moved ? map[moved] ?? moved : url);
   };
 }
 
-export const resolveMedia = createMediaResolver(mediaMap as MediaMap);
+export const resolveMedia = createMediaResolver(mediaMap as MediaMap, mediaAliases as unknown as MediaMap);
 
 /** True for files served by the app itself (or embedded), which work with Wi-Fi off. */
 export function isLocalMedia(url?: string): boolean {

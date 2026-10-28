@@ -1,13 +1,12 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { animate, stagger, utils } from 'animejs';
-import DartIcon from '../throw/DartIcon';
 import { AUTO_COLORS } from '../lib/segments';
 
 /**
  * Start-screen motion in the style of anime.js (animejs.com), telling the game's story on a loop:
  *  1. SPIN: a round "wheel" made of dots (rings and sectors, in the wheel's colours) whirls round
  *     and lights up sector by sector, like a spin,
- *  2. THROW: a dart flies in and sticks, and a burst of colour ripples out from where it hit.
+ *  2. THROW: an abstract streak of light shoots in and, where it lands, a burst of colour ripples out.
  * Plus a few colourful shapes drifting around. Plain DOM elements, only moved, scaled and faded,
  * so it is light on the laptop. Stops when the start screen closes; still for reduced motion.
  */
@@ -64,7 +63,7 @@ const AnimeBackground: React.FC = () => {
   const root = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const spinRef = useRef<HTMLDivElement>(null);
-  const dartRef = useRef<HTMLDivElement>(null);
+  const streakRef = useRef<HTMLDivElement>(null);
   const burstRef = useRef<HTMLDivElement>(null);
   const dots = useMemo(boardDots, []);
 
@@ -72,9 +71,9 @@ const AnimeBackground: React.FC = () => {
     const el = root.current;
     const board = boardRef.current;
     const spinner = spinRef.current;
-    const dart = dartRef.current;
+    const streak = streakRef.current;
     const burst = burstRef.current;
-    if (!el || !board || !spinner || !dart || !burst) return;
+    if (!el || !board || !spinner || !streak || !burst) return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     let alive = true;
     const running: { pause: () => unknown }[] = [];
@@ -103,8 +102,8 @@ const AnimeBackground: React.FC = () => {
       );
     };
 
-    // 2. THROW: a dart flies in from the left and sticks; colour bursts out from the hit.
-    const throwDart = () => {
+    // 2. THROW: a streak of light shoots in from the left; colour bursts out where it lands.
+    const throwStreak = () => {
       const hitIndex = utils.random(SECTORS * 2, dots.length - 1);
       const br = board.getBoundingClientRect();
       // Where that dot is now (the wheel has turned), in the board's own % and px.
@@ -117,15 +116,23 @@ const AnimeBackground: React.FC = () => {
         const r = d.getBoundingClientRect();
         return [((r.left + r.width / 2 - br.left) / br.width) * 100, ((r.top + r.height / 2 - br.top) / br.height) * 100];
       });
-      dart.style.opacity = '1';
+      // An abstract "throw": a glowing streak in one of the wheel's colours, aimed along its path.
+      const colour = AUTO_COLORS[utils.random(0, AUTO_COLORS.length - 1)];
+      streak.style.setProperty('--c', colour);
+      const sx = -br.width * 0.9;
+      const sy = ty - br.height * 0.35;
+      const angle = (Math.atan2(ty - sy, tx - sx) * 180) / Math.PI;
+      streak.style.opacity = '1';
       running.push(
-        animate(dart, {
-          x: [{ from: -br.width * 0.9, to: tx, ease: 'outCubic', duration: 520 }],
-          y: [{ from: ty - br.height * 0.35, to: ty, ease: 'outQuad', duration: 520 }],
-          rotate: [{ from: 70, to: 90, duration: 520 }],
+        animate(streak, {
+          x: [{ from: sx, to: tx, ease: 'outCubic', duration: 520 }],
+          y: [{ from: sy, to: ty, ease: 'outQuad', duration: 520 }],
+          rotate: [{ from: angle - 8, to: angle, duration: 520 }],
+          scale: [{ from: 0.6, to: 1, duration: 520 }],
           onComplete: () => {
-            // Wobble as it sticks.
-            running.push(animate(dart, { rotate: [{ to: 96, duration: 80 }, { to: 86, duration: 90 }, { to: 90, duration: 120 }] }));
+            // The streak dissolves into the burst.
+            running.push(animate(streak, { scale: 0, opacity: 0, duration: 260, ease: 'outQuad' }));
+            burst.style.background = `radial-gradient(circle, #fff, ${colour} 40%, transparent 70%)`;
             burst.style.left = `${hitX}%`;
             burst.style.top = `${hitY}%`;
             running.push(animate(burst, { scale: [0.2, 4], opacity: [0.9, 0], duration: 800, ease: 'outExpo' }));
@@ -142,7 +149,6 @@ const AnimeBackground: React.FC = () => {
                 delay: (_t?: unknown, i = 0) => Math.hypot(pos[i][0] - hitX, pos[i][1] - hitY) * 14,
               }),
             );
-            later(1900, () => running.push(animate(dart, { opacity: 0, duration: 400, ease: 'outQuad' })));
           },
         }),
       );
@@ -152,7 +158,7 @@ const AnimeBackground: React.FC = () => {
       if (!alive) return;
       if (!document.hidden) {
         spin();
-        later(2900, throwDart);
+        later(2900, throwStreak);
       }
       later(CYCLE_MS, cycle);
     };
@@ -196,7 +202,7 @@ const AnimeBackground: React.FC = () => {
 
   return (
     <div ref={root} className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
-      {/* The dot wheel / dartboard on the right */}
+      {/* The dot wheel on the right */}
       <div ref={boardRef} className="absolute top-1/2 -translate-y-1/2 aspect-square" style={{ right: '6%', width: 'min(42vw, 80vh)' }}>
         <div ref={spinRef} className="absolute inset-0" style={{ willChange: 'transform' }}>
           {dots.map((d, i) => (
@@ -220,13 +226,18 @@ const AnimeBackground: React.FC = () => {
           {/* Hub */}
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ width: '16%', height: '16%', border: '3px solid rgba(249,115,22,.5)', boxShadow: '0 0 30px rgba(249,115,22,.25)' }} />
         </div>
-        {/* Burst where the dart hits */}
+        {/* Burst where the throw lands */}
         <div ref={burstRef} className="absolute rounded-full" style={{ width: '8%', height: '8%', marginLeft: '-4%', marginTop: '-4%', opacity: 0, background: 'radial-gradient(circle, rgba(253,186,116,.9), rgba(249,115,22,.4) 45%, transparent 70%)' }} />
-        {/* The dart (point to the right) */}
-        <div ref={dartRef} className="absolute left-0 top-0" style={{ opacity: 0, willChange: 'transform', transformOrigin: '0 0' }}>
-          <div style={{ width: 'min(2.6vw, 4.6vh)', transform: 'translate(-50%, -2%)', transformOrigin: '50% 0%' }}>
-            <DartIcon className="w-full h-auto drop-shadow-[0_6px_10px_rgba(0,0,0,.6)]" />
-          </div>
+        {/* The abstract "throw": a glowing head with a fading tail behind it */}
+        <div ref={streakRef} className="absolute left-0 top-0" style={{ opacity: 0, willChange: 'transform, opacity', transformOrigin: '0 0' }}>
+          <div
+            className="absolute rounded-full"
+            style={{ right: 0, top: 0, width: 'min(9vw, 16vh)', height: 'min(0.5vw, 0.9vh)', transform: 'translateY(-50%)', background: 'linear-gradient(90deg, transparent, var(--c, #f97316))', opacity: 0.85 }}
+          />
+          <div
+            className="absolute rounded-full"
+            style={{ left: 0, top: 0, width: 'min(1.2vw, 2.1vh)', height: 'min(1.2vw, 2.1vh)', transform: 'translate(-50%, -50%)', background: '#fff', boxShadow: '0 0 14px 4px var(--c, #f97316), 0 0 34px 10px var(--c, #f97316)' }}
+          />
         </div>
       </div>
       {/* Floating shapes */}

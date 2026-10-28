@@ -10,6 +10,7 @@ import QuestionModal from './components/QuestionModal';
 import ResultOverlay from './components/ResultOverlay';
 import MediaPlayer from './components/MediaPlayer';
 import Background from './components/Background';
+import ArcadeFace from './components/ArcadeFace';
 
 type DraggableId = 'wheel' | 'logo' | 'title' | 'subtitle' | 'settings' | 'spin';
 
@@ -477,50 +478,18 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
                 aria-label="Spin"
                 className="group/btn relative w-40 h-40 md:w-56 md:h-56 rounded-full disabled:cursor-not-allowed"
               >
-                {!disabled && <span className="absolute -inset-3 rounded-full animate-pulse pointer-events-none" style={{ boxShadow: '0 0 60px 6px rgba(249,115,22,.4)' }} />}
-                {/* Bezel: glossy black plastic with a thin chrome edge */}
-                <span
-                  className="absolute inset-0 rounded-full"
-                  style={{
-                    background: 'radial-gradient(circle at 50% 35%, #2a3345 0%, #0b1220 55%, #02050d 100%)',
-                    boxShadow: `0 18px 40px rgba(0,0,0,.6), inset 0 2px 0 rgba(255,255,255,.18), 0 0 0 3px ${isLight ? '#cbd5e1' : '#475569'}`,
-                  }}
-                />
-                {/* The hole the cap sits in */}
-                <span className="absolute inset-[9%] rounded-full" style={{ background: '#000', boxShadow: 'inset 0 8px 14px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.12)' }} />
-                {/* The cap: its side shows below it; it sinks when pressed */}
-                <span
-                  className="absolute inset-[12%] rounded-full"
-                  style={{
-                    transform: `translateY(${11 - depth}px)`,
-                    transition: 'transform 80ms ease-out, box-shadow 80ms ease-out, filter .2s',
-                    background: 'linear-gradient(180deg, #fb923c 0%, #ea580c 45%, #c2410c 100%)',
-                    boxShadow: `0 ${depth}px 0 #9a3412, 0 ${depth + 1}px 0 #7c2d12, 0 ${depth + 6}px ${depth + 8}px rgba(0,0,0,.6)`,
-                    filter: disabled && !gameState.isSpinning ? 'grayscale(.75) brightness(.55)' : 'none',
-                  }}
-                >
-                  {/* Rim highlight: light catches the top lip */}
-                  <span className="absolute inset-0 rounded-full pointer-events-none" style={{ boxShadow: 'inset 0 3px 1px rgba(255,255,255,.55), inset 0 -2px 2px rgba(124,45,18,.6)' }} />
-                  {/* Concave dish: shaded at the top (in its own shadow), lit at the bottom */}
-                  <span
-                    className="absolute inset-[9%] rounded-full flex flex-col items-center justify-center gap-0.5"
-                    style={{
-                      background: 'linear-gradient(180deg, #c2410c 0%, #ea580c 40%, #f97316 75%, #fdba74 100%)',
-                      boxShadow: 'inset 0 10px 16px rgba(80,20,5,.55), inset 0 -6px 10px rgba(255,237,213,.45)',
-                    }}
-                  >
-                    {gameState.isSpinning ? (
-                      <RotateCw className="w-12 h-12 md:w-16 md:h-16 animate-spin text-white/90" />
-                    ) : (
-                      <>
-                        <ChevronRight className="w-9 h-9 md:w-12 md:h-12 text-white/95 transition-transform group-hover/btn:translate-x-1.5" style={{ filter: 'drop-shadow(0 -1px 0 rgba(120,30,5,.7))' }} />
-                        <span className="text-xl md:text-3xl font-black tracking-tighter uppercase italic text-white/95" style={{ textShadow: '0 -1px 0 rgba(120,30,5,.75), 0 1px 0 rgba(255,237,213,.35)' }}>
-                          Spin
-                        </span>
-                      </>
-                    )}
-                  </span>
-                </span>
+                <ArcadeFace colour="orange" depth={depth} finger={down} dim={disabled && !gameState.isSpinning} glow={!disabled} chrome={isLight ? '#cbd5e1' : '#475569'}>
+                  {gameState.isSpinning ? (
+                    <RotateCw className="w-12 h-12 md:w-16 md:h-16 animate-spin text-white/90" />
+                  ) : (
+                    <>
+                      <ChevronRight className="w-9 h-9 md:w-12 md:h-12 text-white/95 transition-transform group-hover/btn:translate-x-1.5" style={{ filter: 'drop-shadow(0 -1px 0 rgba(120,30,5,.7))' }} />
+                      <span className="text-xl md:text-3xl font-black tracking-tighter uppercase italic text-white/95" style={{ textShadow: '0 -1px 0 rgba(120,30,5,.75), 0 1px 0 rgba(255,237,213,.35)' }}>
+                        Spin
+                      </span>
+                    </>
+                  )}
+                </ArcadeFace>
               </button>
             );
           })()}

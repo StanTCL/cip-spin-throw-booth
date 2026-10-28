@@ -7,6 +7,8 @@ import { buildSegments } from "../lib/segments";
 
 /** Before "Update questions": the laptop's previous questions and segments, for Undo. */
 const PREV_KEY = "cipQuizQuestionsPrev_v1";
+/** The project question set this laptop last took (or chose to skip), so Wheel admin edits don't look like a new set. */
+const SEEN_KEY = "cipQuizQuestionsSeen_v1";
 const fingerprint = (qs: Question[] = []) =>
   JSON.stringify(qs.map((q) => [q.id, q.text, q.options, q.answer, q.explanation, q.imageUrl]));
 
@@ -34,7 +36,32 @@ export const QuestionUpdate: React.FC = () => {
   } catch {
     prev = null;
   }
-  const upToDate = !mine || fingerprint(mine) === fingerprint(fileQs);
+  const fileFp = fingerprint(fileQs);
+  let seen: string | null = null;
+  try {
+    seen = localStorage.getItem(SEEN_KEY);
+  } catch {
+    seen = null;
+  }
+  const same = !mine || fingerprint(mine) === fileFp;
+  // Matches the project files, or this set was already taken / skipped here (later Wheel admin
+  // edits are the laptop's own and are left alone).
+  const upToDate = same || seen === fileFp;
+  if (same && seen !== fileFp) {
+    try {
+      localStorage.setItem(SEEN_KEY, fileFp);
+    } catch {
+      /* ignore */
+    }
+  }
+  const skip = () => {
+    try {
+      localStorage.setItem(SEEN_KEY, fileFp);
+    } catch {
+      /* ignore */
+    }
+    window.location.reload();
+  };
 
   const update = () => {
     if (!saved || !mine) return;
@@ -50,6 +77,7 @@ export const QuestionUpdate: React.FC = () => {
     );
     try {
       localStorage.setItem(PREV_KEY, JSON.stringify({ questions: mine, segments: oldSegs }));
+      localStorage.setItem(SEEN_KEY, fileFp);
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...saved, questions: fileQs, segments }));
     } catch {
       window.alert("Couldn't save on this laptop (browser storage is full or blocked).");
@@ -74,7 +102,9 @@ export const QuestionUpdate: React.FC = () => {
     <div className={`rounded-xl px-3 py-2.5 flex flex-col gap-2 ${upToDate ? "bg-white/5" : "bg-amber-400/10 ring-1 ring-amber-400/50"}`}>
       <p className="text-[12px] leading-snug text-slate-200">
         {upToDate ? (
-          <>✓ The wheel has the latest question set ({fileQs.length} questions).</>
+          <>
+            ✓ Question set up to date{same ? ` (${fileQs.length} questions)` : ` · this laptop's own edits (${mine!.length} questions)`}.
+          </>
         ) : (
           <>
             🆕 <b>A new question set is in this version:</b> the wheel here has {mine!.length} questions, the new set has {fileQs.length}.
@@ -85,6 +115,11 @@ export const QuestionUpdate: React.FC = () => {
         {!upToDate && (
           <button onClick={update} className="px-3 py-2 rounded-lg text-[12px] font-black bg-amber-400 text-slate-950 hover:bg-amber-300">
             Update questions
+          </button>
+        )}
+        {!upToDate && (
+          <button onClick={skip} className={small} title="Keep the questions on this laptop and stop asking for this set">
+            Keep this laptop's
           </button>
         )}
         {prev && (

@@ -19,6 +19,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const mediaDir = path.join(root, 'public', 'media');
 const modelDir = path.join(root, 'public', 'models');
 const mapFile = path.join(root, 'content', 'media-map.json');
+// Old links that broke -> where the file lives now (see content/media-aliases.json).
+const aliasFile = path.join(root, 'content', 'media-aliases.json');
 
 // Keep in step with throw/handTracker.ts.
 const HAND_MODEL_URL =
@@ -64,8 +66,19 @@ function extFor(url, contentType) {
   return m ? m[1].toLowerCase() : 'bin';
 }
 
+// Some sites (e.g. stock-video sites) refuse downloads that don't look like a web browser.
+const BROWSER_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
+  Accept: 'image/avif,image/webp,image/*,video/*,audio/*,*/*;q=0.8',
+  'Accept-Language': 'en-SG,en;q=0.9',
+};
+
 async function download(url) {
-  const res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(120_000) });
+  const res = await fetch(url, {
+    redirect: 'follow',
+    signal: AbortSignal.timeout(120_000),
+    headers: { ...BROWSER_HEADERS, Referer: `${new URL(url).origin}/` },
+  });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const type = res.headers.get('content-type') || '';
   if (type.includes('text/html')) {
@@ -96,6 +109,7 @@ export async function fetchMedia({ files = [], content = [], log = console.log }
   fs.mkdirSync(mediaDir, { recursive: true });
   fs.mkdirSync(modelDir, { recursive: true });
   const map = fs.existsSync(mapFile) ? readJson(mapFile) : {};
+  const aliases = fs.existsSync(aliasFile) ? readJson(aliasFile) : {};
 
   let ok = 0;
   let skipped = 0;
@@ -119,13 +133,16 @@ export async function fetchMedia({ files = [], content = [], log = console.log }
       restored++;
       continue;
     }
+    // A link that moved: download from where it lives now, but keep it under the old link too.
+    const from = typeof aliases[url] === 'string' ? aliases[url] : url;
     try {
-      const { bytes, type } = await download(url);
-      const name = `${prefix}.${extFor(url, type)}`;
+      const { bytes, type } = await download(from);
+      const name = `${prefix}.${extFor(from, type)}`;
       fs.writeFileSync(path.join(mediaDir, name), bytes);
       map[url] = `/media/${name}`;
+      if (from !== url) map[from] = `/media/${name}`;
       ok++;
-      log(`  ok   ${(bytes.length / 1024).toFixed(0).padStart(6)} KB  ${url}`);
+      log(`  ok   ${(bytes.length / 1024).toFixed(0).padStart(6)} KB  ${url}${from !== url ? `\n       (moved; taken from ${from})` : ''}`);
     } catch (err) {
       failed.push(url);
       log(`  FAIL ${url}\n       ${err.message}`);

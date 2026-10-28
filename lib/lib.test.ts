@@ -66,3 +66,14 @@ describe('buildSegments', () => {
     expect(segs[12]).toMatchObject({ label: '13', color: '#EF4444' });
   });
 });
+
+describe('moved media links', () => {
+  it('uses the new home of a moved link, downloaded or online', async () => {
+    const { createMediaResolver } = await import('./media');
+    const aliases = { 'https://old.test/a.jpg': 'https://new.test/a.jpg' };
+    expect(createMediaResolver({}, aliases)('https://old.test/a.jpg')).toBe('https://new.test/a.jpg');
+    expect(createMediaResolver({ 'https://new.test/a.jpg': '/media/x.jpg' }, aliases)('https://old.test/a.jpg')).toBe('/media/x.jpg');
+    expect(createMediaResolver({ 'https://old.test/a.jpg': '/media/y.jpg' }, aliases)('https://old.test/a.jpg')).toBe('/media/y.jpg');
+    expect(createMediaResolver({}, aliases)('https://other.test/b.jpg')).toBe('https://other.test/b.jpg');
+  });
+});

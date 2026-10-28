@@ -197,6 +197,8 @@ Already offline with no extra steps: the styling (Tailwind), the Inter font, ico
 
 `fetch-media` reports any file it could not save. A link that opens a web page instead of the file (some cloud-drive "share" links do this) is reported as such. To add a file by hand:
 
+**If a link has moved** (the website changed its address, so the download says HTTP 404): add a line to `content/media-aliases.json`, `"old link": "new link"`. The booth then downloads (and shows) the file from the new link, even on laptops whose saved questions still have the old one.
+
 1. Put the file in `public/media/`, e.g. `public/media/cip-song.mp3`.
 2. Add a line to `content/media-map.json`, mapping the original URL to it:
    `"https://od.lk/s/MjBfMzEwNjY4Mjdf/CIP_song.mp3": "/media/cip-song.mp3"`

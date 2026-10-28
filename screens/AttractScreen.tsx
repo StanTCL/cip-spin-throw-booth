@@ -1,13 +1,14 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useRef } from 'react';
+import { animate, stagger } from 'animejs';
 import { ArrowRight } from 'lucide-react';
 import { ArcadePill } from '../components/ArcadeFace';
 import { Arrangeable, ArrangeBar } from './arrange';
-import { INITIAL_CONTENT, STORAGE_KEY } from '../constants';
-import { GameContent } from '../types';
+import AnimeBackground from './AnimeBackground';
 
 /**
- * The start screen: the title, tagline, steps and "Press to start", centred over a slowly
- * drifting colour background (CSS only, so it costs the laptop almost nothing).
+ * The start screen: the title, tagline, steps and "Press to start" on the left, over a slowly
+ * soft drifting colour background with anime.js-style motion (AnimeBackground: a rippling dot
+ * grid and floating shapes). DOM + transforms only, so it is light on the laptop.
  * Enter (the OK button) starts.
  */
 
@@ -30,15 +31,6 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .attract-tilt, .attract-shadow, .attract-blob { animation: none !important; } }
 `;
 
-function wheelLook(): Pick<GameContent, 'segments' | 'theme'> {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (saved?.segments?.length) return { segments: saved.segments, theme: saved.theme ?? 'transparent' };
-  } catch {
-    /* ignore */
-  }
-  return { segments: INITIAL_CONTENT.segments, theme: 'transparent' };
-}
 
 const STEP_ICONS = ['🎡', '🎯', '🃏'];
 
@@ -59,7 +51,22 @@ const AttractScreen: React.FC<{
   hint,
   onContinue,
 }) => {
-  const look = useMemo(wheelLook, []);
+  // Entrance: the lines rise in one after another with a little spring (anime.js).
+  const textRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const parts = textRef.current?.querySelectorAll('[data-enter]');
+    if (!parts?.length || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const a = animate(parts, {
+      y: [40, 0],
+      opacity: [0, 1],
+      duration: 900,
+      delay: stagger(110, { start: 150 }),
+      ease: 'outElastic(1, .8)',
+    });
+    return () => {
+      a.revert();
+    };
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Enter' && !e.repeat) {
@@ -89,6 +96,8 @@ const AttractScreen: React.FC<{
           />
         ))}
       </div>
+
+      <AnimeBackground />
       <div
         className="absolute inset-0 opacity-[0.04] pointer-events-none"
         style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '30px 30px' }}
@@ -103,16 +112,16 @@ const AttractScreen: React.FC<{
       >
         {/* Each line is its own part: staff can move and resize them one by one
             (staff menu → Arrange the start screen). */}
-        <div className="relative z-10 flex flex-col items-center text-center" style={{ gap: 'calc(var(--u) * 1.6)', maxWidth: 'calc(var(--u) * 70)' }}>
-          <Arrangeable id="start.eyebrow" label="Programme name" origin="center">
-            <div className="flex items-center gap-3">
+        <div ref={textRef} className="relative z-10 flex flex-col items-start text-left mr-auto" style={{ gap: 'calc(var(--u) * 1.6)', maxWidth: 'calc(var(--u) * 58)', marginLeft: 'calc(var(--u) * 4)' }}>
+          <Arrangeable id="start.eyebrow" label="Programme name" origin="left center">
+            <div data-enter className="flex items-center gap-3">
               <div className="h-[2px] rounded-full bg-red-600" style={{ width: 'calc(var(--u) * 2.4)' }} />
               <p className="text-slate-400 font-bold uppercase" style={{ fontSize: 'calc(var(--u) * 0.85)', letterSpacing: '0.3em' }}>{eyebrow}</p>
-              <div className="h-[2px] rounded-full bg-red-600" style={{ width: 'calc(var(--u) * 2.4)' }} />
             </div>
           </Arrangeable>
-          <Arrangeable id="start.title" label="Title" origin="center">
+          <Arrangeable id="start.title" label="Title" origin="left center">
             <h1
+              data-enter
               className="font-black italic uppercase tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 leading-none pb-2 pl-[0.05em] pr-[0.18em]"
               style={{ fontSize: 'calc(var(--u) * 8.4)' }}
             >
@@ -120,22 +129,22 @@ const AttractScreen: React.FC<{
             </h1>
           </Arrangeable>
           {tagline && (
-            <Arrangeable id="start.tagline" label="Tagline" origin="center">
-              <p className="font-bold tracking-tight text-slate-200" style={{ fontSize: 'calc(var(--u) * 1.9)', marginTop: 'calc(var(--u) * -0.8)' }}>
+            <Arrangeable id="start.tagline" label="Tagline" origin="left center">
+              <p data-enter className="font-bold tracking-tight text-slate-200" style={{ fontSize: 'calc(var(--u) * 1.9)', marginTop: 'calc(var(--u) * -0.8)' }}>
                 {tagline}
               </p>
             </Arrangeable>
           )}
           {body && (
-            <Arrangeable id="start.body" label="Description" origin="center">
-              <div className="font-medium text-slate-400 tracking-tight mx-auto" style={{ fontSize: 'calc(var(--u) * 1.25)', maxWidth: 'calc(var(--u) * 46)' }}>
+            <Arrangeable id="start.body" label="Description" origin="left center">
+              <div data-enter className="font-medium text-slate-400 tracking-tight" style={{ fontSize: 'calc(var(--u) * 1.25)', maxWidth: 'calc(var(--u) * 42)' }}>
                 {body}
               </div>
             </Arrangeable>
           )}
           {steps && (
-            <Arrangeable id="start.steps" label="Steps" origin="center">
-              <div className="flex flex-col items-center" style={{ gap: 'calc(var(--u) * 0.35)', fontSize: 'calc(var(--u) * 1.0)' }}>
+            <Arrangeable id="start.steps" label="Steps" origin="left center">
+              <div data-enter className="flex flex-col items-start" style={{ gap: 'calc(var(--u) * 0.35)', fontSize: 'calc(var(--u) * 1.0)' }}>
                 {steps.map((st, i) => (
                   <span key={st.word} className="flex items-center" style={{ gap: '0.45em' }}>
                     <span className="leading-none opacity-80" style={{ fontSize: '1.15em' }}>{STEP_ICONS[i] ?? '•'}</span>
@@ -146,8 +155,8 @@ const AttractScreen: React.FC<{
               </div>
             </Arrangeable>
           )}
-          <Arrangeable id="start.button" label="Start button" origin="center">
-            <div style={{ fontSize: 'calc(var(--u) * 1.45)', marginTop: 'calc(var(--u) * 0.8)' }}>
+          <Arrangeable id="start.button" label="Start button" origin="left center">
+            <div data-enter style={{ fontSize: 'calc(var(--u) * 1.45)', marginTop: 'calc(var(--u) * 0.8)' }}>
               <ArcadePill onClick={onContinue} className="!gap-[0.6em]">
                 <span className="flex items-center gap-[0.6em]" style={{ padding: '0.9em 1.8em' }}>
                   {hint} <ArrowRight style={{ width: '1.1em', height: '1.1em' }} />

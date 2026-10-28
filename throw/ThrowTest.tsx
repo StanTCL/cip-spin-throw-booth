@@ -308,8 +308,6 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
           confirmUntil.current = performance.now() + 3000;
           flashRef.current('Press [ENTER] again to end your turn now.');
         }
-      } else if (e.key === 't' || e.key === 'T') {
-        lab.toggleTuning();
       } else if (e.key === 'a' || e.key === 'A' || e.key === 'm' || e.key === 'M') {
         if (handRecorder.mark(performance.now())) {
           setMarked(true);

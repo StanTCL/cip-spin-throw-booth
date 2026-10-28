@@ -110,16 +110,13 @@ const AttractScreen: React.FC<{
           {body && <div className="text-base md:text-lg font-medium text-slate-400 tracking-tight max-w-lg">{body}</div>}
           {/* The three parts at a glance: spin → throw → career card */}
           {steps && (
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-3 gap-y-1 text-[13px] md:text-sm">
+            <div className="flex flex-col items-center md:items-start gap-1 text-[13px] md:text-sm">
               {steps.map((st, i) => (
-                <React.Fragment key={st.word}>
-                  {i > 0 && <span className="text-slate-600 font-bold">›</span>}
-                  <span className="flex items-center gap-1.5">
-                    <span className="text-base leading-none opacity-80">{STEP_ICONS[i] ?? '•'}</span>
-                    <span className="font-black uppercase tracking-wide text-orange-300/90">{st.word}</span>
-                    <span className="font-medium text-slate-500">{st.what}</span>
-                  </span>
-                </React.Fragment>
+                <span key={st.word} className="flex items-center gap-1.5">
+                  <span className="text-base leading-none opacity-80">{STEP_ICONS[i] ?? '•'}</span>
+                  <span className="font-black uppercase tracking-wide text-orange-300/90">{st.word}</span>
+                  <span className="font-medium text-slate-500">{st.what}</span>
+                </span>
               ))}
             </div>
           )}

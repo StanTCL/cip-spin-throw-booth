@@ -288,3 +288,19 @@ describe('limits on new cards', () => {
     expect(quizUnlocksLeft()).toBe(5);
   });
 });
+
+describe('timing needle speed', () => {
+  it('usual speed about 20% of the time, otherwise faster, never slower', async () => {
+    const { timingSweepMs, TIMING_SWEEP_MS } = await import('./engine');
+    let s = 99;
+    const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const n = 5000;
+    const v = Array.from({ length: n }, () => timingSweepMs(rand));
+    expect(Math.max(...v)).toBeLessThanOrEqual(TIMING_SWEEP_MS);
+    const usual = v.filter((x) => x === TIMING_SWEEP_MS).length / n;
+    expect(usual).toBeGreaterThan(0.17);
+    expect(usual).toBeLessThan(0.23);
+    expect(Math.min(...v)).toBeGreaterThanOrEqual(330);
+    expect(v.filter((x) => x < 500).length / n).toBeGreaterThan(0.25);
+  });
+});

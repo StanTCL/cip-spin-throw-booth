@@ -189,7 +189,7 @@ export const WheelAdminButton: React.FC<{ onGoToWheel: () => void }> = ({
       {content &&
         createPortal(
           <div
-            className="fixed inset-0 z-[1100]"
+            className="fixed inset-0 z-[1100] text-white"
             onMouseDown={(e) => e.stopPropagation()}
           >
             <AdminPanel

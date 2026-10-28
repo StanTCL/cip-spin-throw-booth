@@ -416,8 +416,8 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ content, onUpdate, onClose }) =
                       value={q.type} 
                       onChange={e => handleUpdateQuestion(q.id, { type: e.target.value as QuestionType })}
                     >
-                      <option value={QuestionType.MCQ}>Multiple Choice</option>
-                      <option value={QuestionType.TEXT}>Text Entry</option>
+                      <option className="bg-slate-900 text-white" value={QuestionType.MCQ}>Multiple Choice</option>
+                      <option className="bg-slate-900 text-white" value={QuestionType.TEXT}>Text Entry</option>
                     </select>
                  </div>
               </div>
@@ -634,9 +634,9 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ content, onUpdate, onClose }) =
                       value={editingContent.theme || 'transparent'}
                       onChange={e => setEditingContent(prev => ({ ...prev, theme: e.target.value as any }))}
                    >
-                      <option value="dark">Dark</option>
-                      <option value="light">Light</option>
-                      <option value="transparent">Transparent</option>
+                      <option className="bg-slate-900 text-white" value="dark">Dark</option>
+                      <option className="bg-slate-900 text-white" value="light">Light</option>
+                      <option className="bg-slate-900 text-white" value="transparent">Transparent</option>
                    </select>
                 </div>
              </div>
@@ -645,7 +645,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ content, onUpdate, onClose }) =
   );
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-xl animate-in fade-in">
+    <div className="fixed inset-0 z-[100] text-white flex items-center justify-center bg-black/80 backdrop-blur-xl animate-in fade-in">
       <div className="w-full h-full md:w-[95vw] md:h-[95vh] bg-slate-950 border border-white/10 rounded-none md:rounded-[3rem] shadow-2xl overflow-hidden flex flex-col relative">
         
         <div className="flex-shrink-0 p-6 md:p-8 flex items-center justify-between border-b border-white/5 bg-slate-900/50">
@@ -715,7 +715,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ content, onUpdate, onClose }) =
       </div>
       
       {previewQuestion && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-2 md:p-4 bg-black/90 backdrop-blur-2xl animate-in fade-in">
+        <div className="fixed inset-0 z-[110] text-white flex items-center justify-center p-2 md:p-4 bg-black/90 backdrop-blur-2xl animate-in fade-in">
           <div className="relative w-full max-w-[98vw] h-[96vh] bg-slate-950 rounded-[3rem] md:rounded-[4rem] border border-white/10 overflow-hidden shadow-2xl">
             <button 
               onClick={() => setPreviewQuestion(null)} 

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo } from 'react';
 import { ArrowRight } from 'lucide-react';
 import Wheel from '../components/Wheel';
 import { ArcadePill } from '../components/ArcadeFace';
+import { Arrangeable, ArrangeBar } from './arrange';
 import { INITIAL_CONTENT, STORAGE_KEY } from '../constants';
 import { GameContent } from '../types';
 
@@ -93,57 +94,82 @@ const AttractScreen: React.FC<{
         className="absolute inset-0 opacity-[0.04] pointer-events-none"
         style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '30px 30px' }}
       />
-      {/* Warm glow behind the wheel */}
-      <div className="absolute right-[4%] top-1/2 -translate-y-1/2 w-[min(80vh,52vw)] aspect-square rounded-full pointer-events-none" style={{ background: 'radial-gradient(closest-side, rgba(249,115,22,.18), transparent)' }} />
 
-      <div className="relative w-full h-full max-w-[1500px] grid grid-cols-1 md:grid-cols-[1fr_auto] items-center gap-6 px-10">
-        <div className="relative flex flex-col items-center md:items-start text-center md:text-left gap-6 z-10">
-          <div className="flex items-center gap-3">
-            <div className="h-[2px] w-8 bg-red-600 rounded-full" />
-            <p className="text-slate-400 font-bold tracking-[0.3em] uppercase text-xs">{eyebrow}</p>
-            <div className="h-[2px] w-8 bg-red-600 rounded-full md:hidden" />
-          </div>
-          <h1 className="text-6xl md:text-8xl font-black italic uppercase tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 leading-none pb-2 pl-[0.05em] pr-[0.18em]">
-            {title}
-          </h1>
-          {tagline && <p className="-mt-3 text-lg md:text-2xl font-bold tracking-tight text-slate-200">{tagline}</p>}
-          {body && <div className="text-base md:text-lg font-medium text-slate-400 tracking-tight max-w-lg">{body}</div>}
-          {/* The three parts at a glance: spin → throw → career card */}
-          {steps && (
-            <div className="flex flex-col items-center md:items-start gap-1 text-[13px] md:text-sm">
-              {steps.map((st, i) => (
-                <span key={st.word} className="flex items-center gap-1.5">
-                  <span className="text-base leading-none opacity-80">{STEP_ICONS[i] ?? '•'}</span>
-                  <span className="font-black uppercase tracking-wide text-orange-300/90">{st.word}</span>
-                  <span className="font-medium text-slate-500">{st.what}</span>
-                </span>
-              ))}
+      {/* Everything is sized from one unit that follows the screen (the smaller of width and height,
+          for a 16:9 screen), so the whole layout scales up or down together on any display.
+          Staff can also move and resize the two parts (staff menu → Arrange the start screen). */}
+      <div
+        className="relative w-full h-full flex items-center justify-center"
+        style={{ ['--u' as string]: 'min(1vw, 1.78vh)', gap: 'calc(var(--u) * 5)', padding: '0 calc(var(--u) * 4)' } as React.CSSProperties}
+      >
+        <Arrangeable id="start.text" label="Title and text" className="z-10" origin="left center">
+          <div className="relative flex flex-col items-center md:items-start text-center md:text-left" style={{ gap: 'calc(var(--u) * 1.6)', maxWidth: 'calc(var(--u) * 46)' }}>
+            <div className="flex items-center gap-3">
+              <div className="h-[2px] rounded-full bg-red-600" style={{ width: 'calc(var(--u) * 2.4)' }} />
+              <p className="text-slate-400 font-bold uppercase" style={{ fontSize: 'calc(var(--u) * 0.85)', letterSpacing: '0.3em' }}>{eyebrow}</p>
             </div>
-          )}
-          <ArcadePill onClick={onContinue} className="mt-4 px-10 py-5 text-xl">
-            {hint} <ArrowRight className="w-6 h-6" />
-            <span className="opacity-70 text-xs font-bold not-italic">[ENTER]</span>
-          </ArcadePill>
-        </div>
+            <h1
+              className="font-black italic uppercase tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 leading-none pb-2 pl-[0.05em] pr-[0.18em]"
+              style={{ fontSize: 'calc(var(--u) * 7.4)' }}
+            >
+              {title}
+            </h1>
+            {tagline && (
+              <p className="font-bold tracking-tight text-slate-200" style={{ fontSize: 'calc(var(--u) * 1.9)', marginTop: 'calc(var(--u) * -0.8)' }}>
+                {tagline}
+              </p>
+            )}
+            {body && (
+              <div className="font-medium text-slate-400 tracking-tight" style={{ fontSize: 'calc(var(--u) * 1.25)', maxWidth: 'calc(var(--u) * 38)' }}>
+                {body}
+              </div>
+            )}
+            {/* The three parts at a glance */}
+            {steps && (
+              <div className="flex flex-col items-center md:items-start" style={{ gap: 'calc(var(--u) * 0.35)', fontSize: 'calc(var(--u) * 1.0)' }}>
+                {steps.map((st, i) => (
+                  <span key={st.word} className="flex items-center" style={{ gap: '0.45em' }}>
+                    <span className="leading-none opacity-80" style={{ fontSize: '1.15em' }}>{STEP_ICONS[i] ?? '•'}</span>
+                    <span className="font-black uppercase tracking-wide text-orange-300/90">{st.word}</span>
+                    <span className="font-medium text-slate-500">{st.what}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+            <div style={{ fontSize: 'calc(var(--u) * 1.45)', marginTop: 'calc(var(--u) * 0.8)' }}>
+              <ArcadePill onClick={onContinue} className="!gap-[0.6em]">
+                <span className="flex items-center gap-[0.6em]" style={{ padding: '0.9em 1.8em' }}>
+                  {hint} <ArrowRight style={{ width: '1.1em', height: '1.1em' }} />
+                  <span className="opacity-70 font-bold not-italic" style={{ fontSize: '0.5em' }}>[ENTER]</span>
+                </span>
+              </ArcadePill>
+            </div>
+          </div>
+        </Arrangeable>
 
         {/* The wheel, slowly turning and gently tilting */}
-        <div className="relative hidden md:block w-[min(72vh,44vw)] aspect-square" style={{ perspective: '1400px' }}>
-          <div
-            className="attract-shadow absolute left-[8%] right-[8%] -bottom-[9%] h-[10%] rounded-[50%] pointer-events-none"
-            style={{ background: 'radial-gradient(closest-side, rgba(0,0,0,.65), transparent)', filter: 'blur(8px)', animation: 'attract-shadow 14s ease-in-out infinite' }}
-          />
-          <div className="attract-tilt absolute inset-0" style={{ transformStyle: 'preserve-3d', animation: 'attract-tilt 14s ease-in-out infinite', willChange: 'transform' }}>
-            <Wheel rotation={0} segments={look.segments} isSpinning={false} theme={look.theme} idle />
-            {/* The wheel's pointer, like on the wheel screen */}
-            <div className="absolute -top-[4%] left-1/2 -translate-x-1/2 z-30 flex flex-col items-center pointer-events-none">
-              <div className="w-10 h-14 bg-red-600 rounded-b-3xl shadow-2xl shadow-red-600/50 flex items-center justify-center border-t-4 border-white/20">
-                <div className="w-3 h-6 bg-white/30 rounded-full" />
+        <Arrangeable id="start.wheel" label="Wheel" className="hidden md:block shrink-0">
+          <div className="relative aspect-square" style={{ width: 'calc(var(--u) * 40)', perspective: '1400px' }}>
+            {/* Warm glow behind the wheel */}
+            <div className="absolute -inset-[18%] rounded-full pointer-events-none" style={{ background: 'radial-gradient(closest-side, rgba(249,115,22,.18), transparent)' }} />
+            <div
+              className="attract-shadow absolute left-[8%] right-[8%] -bottom-[9%] h-[10%] rounded-[50%] pointer-events-none"
+              style={{ background: 'radial-gradient(closest-side, rgba(0,0,0,.65), transparent)', filter: 'blur(8px)', animation: 'attract-shadow 14s ease-in-out infinite' }}
+            />
+            <div className="attract-tilt absolute inset-0" style={{ transformStyle: 'preserve-3d', animation: 'attract-tilt 14s ease-in-out infinite', willChange: 'transform' }}>
+              <Wheel rotation={0} segments={look.segments} isSpinning={false} theme={look.theme} idle />
+              {/* The wheel's pointer, like on the wheel screen */}
+              <div className="absolute -top-[4%] left-1/2 -translate-x-1/2 z-30 flex flex-col items-center pointer-events-none" style={{ fontSize: 'calc(var(--u) * 1)' }}>
+                <div className="bg-red-600 rounded-b-3xl shadow-2xl shadow-red-600/50 flex items-center justify-center border-t-4 border-white/20" style={{ width: '2.6em', height: '3.6em' }}>
+                  <div className="bg-white/30 rounded-full" style={{ width: '0.8em', height: '1.6em' }} />
+                </div>
+                <div className="bg-red-800 rotate-45 shadow-lg" style={{ width: '1em', height: '1em', marginTop: '-0.5em' }} />
               </div>
-              <div className="w-4 h-4 bg-red-800 rotate-45 -mt-2 shadow-lg" />
             </div>
           </div>
-        </div>
+        </Arrangeable>
       </div>
+      <ArrangeBar screen="start screen" prefix="start." />
     </div>
   );
 };

@@ -62,7 +62,7 @@ describe('buildSegments', () => {
   it('makes one numbered segment per question, like the admin resync', () => {
     const segs = buildSegments(bank as unknown as Question[]);
     expect(segs).toHaveLength(bank.length);
-    expect(segs[0]).toMatchObject({ label: '1', questionId: 'q1', color: '#EF4444' });
+    expect(segs[0]).toMatchObject({ label: '1', questionId: bank[0].id, color: '#EF4444' });
     expect(segs[12]).toMatchObject({ label: '13', color: '#EF4444' });
   });
 });

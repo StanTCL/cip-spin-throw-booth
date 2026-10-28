@@ -22,6 +22,7 @@ export const BACKUP_KEYS = [
   'cipGestureParams_v1',
   'cipThrowParams_v3',
   'cipCameraId',
+  'cipQuizQuestionsPrev_v1', // the questions before "Update questions", for Undo
 ] as const;
 
 /** Kept per laptop when a backup from another laptop is loaded. */

@@ -12,18 +12,13 @@ interface WheelProps {
 
 /**
  * The prize wheel, drawn as a solid 3D object (same segments, numbers, colours and spin as before):
- *  - a thick metal frame with light bulbs that chase while it spins and twinkle when idle,
- *  - the disc has an edge (its thickness shows below it) and a shadow on the floor,
- *  - each segment is shaded from the hub out and has a raised bevel, with pegs between them,
+ *  - a thick metal frame (no bulbs, no pegs, no shadow under it: kept clean),
+ *  - each segment is shaded from the hub out and has a raised bevel,
  *  - a fixed light from the top-left: the shine stays still while the wheel turns under it,
  *  - a domed CIP hub cap that stays upright, so it's always readable.
  */
 
-const BULBS = 24;
-
 const KEYFRAMES = `
-@keyframes wheel-bulb-chase { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
-@keyframes wheel-bulb-idle { 0%, 100% { opacity: .55; } 50% { opacity: .95; } }
 @keyframes wheel-idle-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 `;
 
@@ -51,17 +46,7 @@ const Wheel: React.FC<WheelProps> = ({ rotation, segments, isSpinning, theme, id
     <div className="relative w-full h-full aspect-square">
       <style>{KEYFRAMES}</style>
 
-      {/* Shadow on the floor and the disc's thickness (both stay still) */}
-      <div
-        className="absolute left-[6%] right-[6%] -bottom-[4%] h-[12%] rounded-[50%] pointer-events-none"
-        style={{ background: `radial-gradient(closest-side, rgba(0,0,0,${isLight ? 0.28 : 0.6}), transparent)`, filter: 'blur(6px)' }}
-      />
-      <div
-        className="absolute inset-0 rounded-full pointer-events-none"
-        style={{ transform: 'translateY(2.2%)', background: `linear-gradient(180deg, ${frame.c}, ${frame.edge})`, boxShadow: '0 30px 60px rgba(0,0,0,.45)' }}
-      />
-
-      {/* Metal frame with bulbs (fixed) */}
+      {/* Metal frame (fixed) */}
       <svg viewBox="0 0 500 500" className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
         <defs>
           <linearGradient id="wheelRim" x1="0" y1="0" x2="1" y2="1">
@@ -70,34 +55,10 @@ const Wheel: React.FC<WheelProps> = ({ rotation, segments, isSpinning, theme, id
             <stop offset=".7" stopColor={frame.c} />
             <stop offset="1" stopColor={frame.b} />
           </linearGradient>
-          <radialGradient id="wheelBulb" cx=".4" cy=".35" r=".6">
-            <stop offset="0" stopColor="#ffffff" />
-            <stop offset=".4" stopColor={frame.bulb} />
-            <stop offset="1" stopColor={frame.bulb} stopOpacity=".4" />
-          </radialGradient>
         </defs>
         <circle cx={center} cy={center} r="246" fill="url(#wheelRim)" />
         <circle cx={center} cy={center} r="246" fill="none" stroke="rgba(255,255,255,.5)" strokeWidth="1.5" />
         <circle cx={center} cy={center} r="224" fill={frame.edge} />
-        {Array.from({ length: BULBS }, (_, i) => {
-          const [x, y] = pt((360 / BULBS) * i, 236);
-          return (
-            <g key={i}>
-              <circle cx={x} cy={y} r="7.5" fill={frame.bulb} opacity=".25" />
-              <circle
-                cx={x}
-                cy={y}
-                r="5"
-                fill="url(#wheelBulb)"
-                style={{
-                  animation: isSpinning
-                    ? `wheel-bulb-chase .6s ${(i % 3) * 0.2}s linear infinite`
-                    : `wheel-bulb-idle 2.4s ${(i % 6) * 0.4}s ease-in-out infinite`,
-                }}
-              />
-            </g>
-          );
-        })}
       </svg>
 
       {/* The disc (this is what turns) */}
@@ -156,17 +117,6 @@ const Wheel: React.FC<WheelProps> = ({ rotation, segments, isSpinning, theme, id
             );
           })}
           <circle cx={center} cy={center} r={radius} fill="url(#segShade)" />
-          {/* Pegs between segments, near the edge */}
-          {segments.map((segment, i) => {
-            const [px, py] = pt(i * segmentAngle, radius - 16);
-            return (
-              <g key={`peg-${segment.id}`}>
-                <circle cx={px} cy={py + 2} r="6.5" fill="rgba(0,0,0,.5)" />
-                <circle cx={px} cy={py} r="6" fill={frame.b} stroke={frame.a} strokeWidth="1.5" />
-                <circle cx={px - 1.8} cy={py - 1.8} r="2" fill="#fff" />
-              </g>
-            );
-          })}
         </svg>
       </div>
 

@@ -192,7 +192,7 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
                       onClick={() => !isInline && onAnswer(opt)}
                       className={`group flex items-center gap-4 p-4 md:p-6 text-left rounded-2xl border-2 md:border-4 transition-all ${isInline ? 'cursor-default' : 'active:scale-[0.98] hover:-translate-y-1'} ${isLight ? 'bg-slate-50 border-slate-100 hover:border-red-500 hover:bg-white' : 'bg-white/5 border-white/5 hover:border-red-500 hover:bg-white/10'}`}
                     >
-                      <span className={`w-10 h-10 md:w-14 md:h-14 flex-shrink-0 rounded-full flex items-center justify-center font-black text-lg md:text-2xl border-2 md:border-4 transition-all ${isLight ? 'border-slate-200 group-hover:bg-red-600 group-hover:border-red-600 group-hover:text-white' : 'border-white/10 group-hover:bg-red-600 group-hover:border-red-600 group-hover:text-white'}`}>
+                      <span className={`w-10 h-10 md:w-14 md:h-14 flex-shrink-0 rounded-full flex items-center justify-center font-black text-lg md:text-2xl border-2 md:border-4 transition-all ${isLight ? 'border-orange-300 text-orange-600 group-hover:bg-red-600 group-hover:border-red-600 group-hover:text-white' : 'border-orange-500/50 text-orange-300 bg-orange-500/10 group-hover:bg-red-600 group-hover:border-red-600 group-hover:text-white'}`}>
                         {String.fromCharCode(65 + idx)}
                       </span>
                       <span className={`font-black text-lg md:text-xl lg:text-2xl tracking-tight leading-tight ${isLight ? 'text-slate-800' : 'text-slate-100'}`}>

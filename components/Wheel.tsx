@@ -37,9 +37,7 @@ const Wheel: React.FC<WheelProps> = ({ rotation, segments, isSpinning, theme }) 
   // Frame colours per theme.
   const frame = isLight
     ? { a: '#f8fafc', b: '#cbd5e1', c: '#94a3b8', edge: '#64748b', bulb: '#f59e0b' }
-    : isTransparent
-      ? { a: '#d1fae5', b: '#34d399', c: '#065f46', edge: '#022c22', bulb: '#fde68a' }
-      : { a: '#e2e8f0', b: '#64748b', c: '#1e293b', edge: '#0b1220', bulb: '#fdba74' };
+    : { a: '#e2e8f0', b: '#64748b', c: '#1e293b', edge: '#0b1220', bulb: '#fdba74' };
 
   const pt = (deg: number, r: number) => {
     const a = ((deg - 90) * Math.PI) / 180;
@@ -178,17 +176,16 @@ const Wheel: React.FC<WheelProps> = ({ rotation, segments, isSpinning, theme }) 
       {/* Domed hub cap (stays upright) */}
       <div
         className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[30%] aspect-square rounded-full flex items-center justify-center z-20 ${
-          isLight ? 'bg-white' : isTransparent ? 'bg-emerald-950' : 'bg-slate-900'
+          isLight ? 'bg-white' : 'bg-slate-900'
         }`}
         style={{
           boxShadow: `0 10px 30px rgba(0,0,0,.55), inset 0 -10px 22px rgba(0,0,0,.45), inset 0 8px 18px rgba(255,255,255,${isLight ? 0.9 : 0.18}), 0 0 0 6px ${frame.b}, 0 0 0 9px ${frame.edge}`,
         }}
       >
+        {/* CIP orange, like the booth's titles */}
         <span
-          className={`text-[3.5rem] md:text-[4rem] font-black tracking-tighter leading-none select-none whitespace-nowrap ${
-            isLight ? 'text-red-600' : isTransparent ? 'text-emerald-400' : 'text-red-500'
-          }`}
-          style={{ textShadow: '0 3px 0 rgba(0,0,0,.35), 0 8px 18px rgba(0,0,0,.45)' }}
+          className="text-[3.5rem] md:text-[4rem] font-black tracking-tighter leading-none select-none whitespace-nowrap pr-[0.04em] text-transparent bg-clip-text bg-gradient-to-b from-amber-300 via-orange-500 to-red-600"
+          style={{ filter: 'drop-shadow(0 3px 0 rgba(0,0,0,.35)) drop-shadow(0 8px 14px rgba(0,0,0,.45))' }}
         >
           CIP
         </span>

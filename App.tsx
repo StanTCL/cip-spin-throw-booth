@@ -210,8 +210,14 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
     }
   };
 
+  const [spinPressed, setSpinPressed] = useState(false);
+  const [spinHeld, setSpinHeld] = useState(false);
+
   const spinWheel = useCallback(() => {
     if (gameState.isSpinning || gameState.currentQuestion || gameState.lastResult || gameState.isAdminOpen) return;
+    // The SPIN button dips as if pressed, whether by mouse, touch or [ENTER] / the OK button.
+    setSpinPressed(true);
+    window.setTimeout(() => setSpinPressed(false), 170);
     initAudio();
     const extraRotations = 6 + Math.random() * 4;
     const newRotation = rotation + extraRotations * 360;
@@ -453,19 +459,61 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
           }}
         >
           <ControlOverlay id="spin" />
-          <button
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={spinWheel}
-            disabled={gameState.isSpinning || !!gameState.currentQuestion || !!gameState.lastResult}
-            className={`group/btn relative flex items-center justify-center w-40 h-40 md:w-56 md:h-56 rounded-full border-[6px] md:border-[10px] ${isLight ? 'border-slate-200 bg-red-500 shadow-[0_0_80px_rgba(239,68,68,0.3)]' : isTransparent ? 'border-white/20 bg-emerald-600/60 backdrop-blur-md shadow-[0_0_80px_rgba(16,185,129,0.3)]' : 'border-slate-900 bg-red-600 shadow-[0_0_80px_rgba(220,38,38,0.5)]'} transition-all hover:scale-110 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed overflow-hidden`}
-          >
-            <div className="absolute inset-0 bg-gradient-to-tr from-black/40 via-transparent to-white/20 pointer-events-none" />
-            <div className="flex flex-col items-center gap-1 z-10">
-              <ChevronRight className={`w-12 h-12 md:w-16 md:h-16 transition-transform ${gameState.isSpinning ? 'scale-0 opacity-0' : 'group-hover/btn:translate-x-3'} text-white`} />
-              <span className="text-xl md:text-3xl font-black tracking-tighter uppercase italic drop-shadow-lg text-white">Spin</span>
-            </div>
-            {gameState.isSpinning && <div className="absolute inset-0 bg-black/40 flex items-center justify-center animate-in fade-in"><RotateCw className="w-14 h-14 md:w-20 md:h-20 animate-spin text-white" /></div>}
-          </button>
+          {/* Arcade-style SPIN button: a domed CIP-orange cap on a metal ring that dips when pressed. */}
+          {(() => {
+            const disabled = gameState.isSpinning || !!gameState.currentQuestion || !!gameState.lastResult;
+            const down = spinPressed || spinHeld;
+            const depth = down ? 2 : gameState.isSpinning ? 5 : 12; // how high the cap stands, in px
+            return (
+              <button
+                onMouseDown={(e) => { e.stopPropagation(); if (!disabled) setSpinHeld(true); }}
+                onMouseUp={() => setSpinHeld(false)}
+                onMouseLeave={() => setSpinHeld(false)}
+                onTouchStart={() => { if (!disabled) setSpinHeld(true); }}
+                onTouchEnd={() => setSpinHeld(false)}
+                onClick={spinWheel}
+                disabled={disabled}
+                aria-label="Spin"
+                className="group/btn relative w-40 h-40 md:w-56 md:h-56 rounded-full disabled:cursor-not-allowed"
+              >
+                {/* Inviting glow while it's ready */}
+                {!disabled && <span className="absolute -inset-3 rounded-full animate-pulse pointer-events-none" style={{ boxShadow: '0 0 60px 6px rgba(249,115,22,.45)' }} />}
+                {/* Metal ring and the well the cap sits in */}
+                <span
+                  className="absolute inset-0 rounded-full"
+                  style={{
+                    background: isLight ? 'linear-gradient(135deg,#f8fafc,#cbd5e1 40%,#94a3b8 75%,#cbd5e1)' : 'linear-gradient(135deg,#e2e8f0,#64748b 35%,#1e293b 70%,#64748b)',
+                    boxShadow: '0 18px 40px rgba(0,0,0,.55), inset 0 2px 0 rgba(255,255,255,.35)',
+                  }}
+                />
+                <span className="absolute inset-[7%] rounded-full" style={{ background: '#0b1220', boxShadow: 'inset 0 6px 14px rgba(0,0,0,.8)' }} />
+                {/* The cap */}
+                <span
+                  className="absolute inset-[11%] rounded-full flex flex-col items-center justify-center gap-0.5 overflow-hidden"
+                  style={{
+                    transform: `translateY(${12 - depth}px)`,
+                    transition: 'transform 90ms ease-out, box-shadow 90ms ease-out, filter .2s',
+                    background: 'radial-gradient(circle at 35% 28%, #fdba74 0%, #f97316 32%, #dc2626 72%, #991b1b 100%)',
+                    boxShadow: `0 ${depth}px 0 #7f1d1d, 0 ${depth + 6}px ${depth + 10}px rgba(0,0,0,.55), inset 0 -8px 16px rgba(127,29,29,.6), inset 0 6px 10px rgba(255,255,255,.35)`,
+                    filter: disabled && !gameState.isSpinning ? 'grayscale(.7) brightness(.6)' : 'none',
+                  }}
+                >
+                  {/* Gloss */}
+                  <span className="absolute left-[18%] top-[8%] w-[50%] h-[30%] rounded-full pointer-events-none" style={{ background: 'radial-gradient(closest-side, rgba(255,255,255,.55), transparent)' }} />
+                  {gameState.isSpinning ? (
+                    <RotateCw className="w-14 h-14 md:w-20 md:h-20 animate-spin text-white drop-shadow-lg" />
+                  ) : (
+                    <>
+                      <ChevronRight className="w-10 h-10 md:w-14 md:h-14 text-white transition-transform group-hover/btn:translate-x-2 drop-shadow-lg" />
+                      <span className="text-xl md:text-3xl font-black tracking-tighter uppercase italic text-white" style={{ textShadow: '0 3px 0 rgba(127,29,29,.8), 0 6px 12px rgba(0,0,0,.4)' }}>
+                        Spin
+                      </span>
+                    </>
+                  )}
+                </span>
+              </button>
+            );
+          })()}
           <div className={`hidden sm:block text-xs font-bold uppercase tracking-[0.3em] text-center max-w-[250px] ${isLight ? 'bg-black/5 border-black/5 text-slate-600' : isTransparent ? 'bg-white/5 border-white/10 text-white/60' : 'bg-slate-900/40 border-white/5 text-slate-500'} p-3 rounded-full backdrop-blur-sm border`}>
             Press <span className="text-red-500">[ENTER]</span>
           </div>

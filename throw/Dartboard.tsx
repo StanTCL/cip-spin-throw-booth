@@ -57,8 +57,27 @@ const Dartboard: React.FC<{ className?: string; look?: BoardLook }> = ({ classNa
           <stop offset="0.85" stopColor="#000" stopOpacity="0" />
           <stop offset="1" stopColor="#000" stopOpacity="0.35" />
         </radialGradient>
+        {/* Same metal frame and top-left light as the wheel */}
+        <linearGradient id="boardRim" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#e2e8f0" />
+          <stop offset=".35" stopColor="#64748b" />
+          <stop offset=".7" stopColor="#1e293b" />
+          <stop offset="1" stopColor="#64748b" />
+        </linearGradient>
+        <radialGradient id="boardShine" cx="0.3" cy="0.2" r="0.75">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.22" />
+          <stop offset="0.45" stopColor="#fff" stopOpacity="0.04" />
+          <stop offset="0.7" stopColor="#fff" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="boardCip" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fcd34d" />
+          <stop offset=".5" stopColor="#f97316" />
+          <stop offset="1" stopColor="#dc2626" />
+        </linearGradient>
       </defs>
-      <circle r={R.frame} fill="#070b16" stroke={glass ? 'rgba(255,255,255,0.12)' : '#1e293b'} strokeWidth="4" />
+      <circle r={R.frame + 6} cy={5} fill="#020617" opacity="0.6" />
+      <circle r={R.frame + 4} fill="url(#boardRim)" />
+      <circle r={R.frame - 4} fill="#070b16" stroke={glass ? 'rgba(255,255,255,0.12)' : '#1e293b'} strokeWidth="2" />
       {parts}
       {/* wires */}
       <g fill="none" stroke="#ffffff" strokeOpacity="0.18" strokeWidth="0.8">
@@ -71,10 +90,11 @@ const Dartboard: React.FC<{ className?: string; look?: BoardLook }> = ({ classNa
         })}
       </g>
       <circle r={R.doubleOut} fill="url(#boardShade)" />
+      <circle r={R.doubleOut} fill="url(#boardShine)" />
       {/* The bull: the wheel's CIP hub */}
-      <circle r={R.outerBull} fill={glass ? '#022c22' : '#0f172a'} stroke={glass ? 'rgba(16,185,129,0.45)' : '#1e293b'} strokeWidth="2" />
+      <circle r={R.outerBull} fill="#0f172a" stroke="#64748b" strokeWidth="2" />
       <circle r={R.bull} fill="#dc2626" />
-      <text y={-9.6} fill={glass ? '#34d399' : '#ef4444'} fontSize="7.2" fontWeight="900" textAnchor="middle" dominantBaseline="central" fontFamily="Inter, system-ui, sans-serif" letterSpacing="-0.3">
+      <text y={-9.6} fill="url(#boardCip)" fontSize="7.2" fontWeight="900" textAnchor="middle" dominantBaseline="central" fontFamily="Inter, system-ui, sans-serif" letterSpacing="-0.3">
         CIP
       </text>
       {BOARD_NUMBERS.map((n, i) => {

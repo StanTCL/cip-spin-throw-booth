@@ -56,9 +56,9 @@ export const BoothHeader: React.FC<{ subtitle: string; look: BoothLook; right?: 
   );
 };
 
-/** Glass panel styles that match the wheel's theme (the glass theme uses emerald accents). */
+/** Glass panel styles that match the wheel's theme (CIP red-orange accents, like the wheel's hub and SPIN button). */
 export function panelTone(theme: WheelTheme) {
   return theme === 'transparent'
-    ? { panel: 'border border-white/10 bg-white/[0.04] backdrop-blur-xl', accent: 'emerald', glow: 'rgba(16,185,129,0.35)', ring: 'border-white/20 bg-emerald-600/60' }
+    ? { panel: 'border border-white/10 bg-white/[0.04] backdrop-blur-xl', accent: 'orange', glow: 'rgba(249,115,22,0.4)', ring: 'border-white/20 bg-gradient-to-b from-orange-500 to-red-600' }
     : { panel: 'border border-white/10 bg-white/5 backdrop-blur-xl', accent: 'red', glow: 'rgba(220,38,38,0.45)', ring: 'border-slate-900 bg-red-600' };
 }

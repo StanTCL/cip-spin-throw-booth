@@ -24,6 +24,8 @@ import {
   resolveThreat,
   roundsLeft,
   Timing,
+  TIMING_SWEEP_MS,
+  timingSweepMs,
   waitingCards,
 } from "./engine";
 import { Mission } from "./missions";
@@ -766,7 +768,6 @@ export const Battle: React.FC<{
 
 const PERFECT: [number, number] = [0.41, 0.59];
 const GOOD: [number, number] = [0.2, 0.8];
-const SWEEP_MS = 850; // one side to the other
 
 /** A needle swings across a bar: tap when it's in the green for PERFECT. */
 const TimingBar: React.FC<{
@@ -779,13 +780,15 @@ const TimingBar: React.FC<{
   const pos = useRef(0);
   const [result, setResult] = useState<Timing | null>(null);
   const stopped = useRef(false);
+  // A new speed every time (the usual one while the coach is teaching it).
+  const [sweep] = useState(() => (firstTime ? TIMING_SWEEP_MS : timingSweepMs()));
 
   useEffect(() => {
     const t0 = performance.now();
     let raf = 0;
     const tick = (t: number) => {
       if (stopped.current) return;
-      const phase = ((t - t0) / SWEEP_MS) % 2;
+      const phase = ((t - t0) / sweep) % 2;
       pos.current = phase < 1 ? phase : 2 - phase;
       if (needle.current) needle.current.style.left = `${pos.current * 100}%`;
       raf = requestAnimationFrame(tick);
@@ -879,6 +882,11 @@ const TimingBar: React.FC<{
             style={{ animation: "m-bounce 600ms ease-in-out infinite" }}
           >
             Tap!
+            {sweep < 500 ? (
+              <span className="ml-2 align-middle rounded-full bg-fuchsia-500 px-2 py-0.5 text-xs not-italic tracking-wider">⚡⚡ Very fast</span>
+            ) : sweep < TIMING_SWEEP_MS ? (
+              <span className="ml-2 align-middle rounded-full bg-orange-500 px-2 py-0.5 text-xs not-italic tracking-wider">⚡ Fast</span>
+            ) : null}
           </p>
         )}
         {firstTime && !result && (

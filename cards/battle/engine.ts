@@ -549,3 +549,17 @@ export function curveballOptions(mission: Mission, choices: 2 | 3): number[] {
   const shift = h % ids.length;
   return [...ids.slice(shift), ...ids.slice(0, shift)];
 }
+
+
+/**
+ * How fast the timing needle crosses the bar (ms per side), picked fresh for each tap so it can't
+ * be learned: the usual speed 20% of the time, otherwise quicker, up to very quick. Never slower
+ * than the usual speed.
+ */
+export const TIMING_SWEEP_MS = 850;
+export function timingSweepMs(rand: () => number = Math.random): number {
+  const r = rand();
+  if (r < 0.2) return TIMING_SWEEP_MS; // usual
+  if (r < 0.65) return Math.round(520 + rand() * 200); // quicker: 520–720 ms
+  return Math.round(330 + rand() * 150); // very quick: 330–480 ms
+}

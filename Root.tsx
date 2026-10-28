@@ -80,7 +80,8 @@ const Root: React.FC = () => {
         <AttractScreen
           eyebrow="Common ICT Programme"
           title="Spin & Throw"
-          body={`Answer ${plural(config.questionsPerPlayer, 'question')} to earn darts, then throw them with your hand.`}
+          body={`Answer ${plural(config.questionsPerPlayer, 'question')} to earn darts, throw them with your hand, and win your IT career card.`}
+          steps={[`Spin & answer`, 'Throw darts', 'Get your career card']}
           hint="Press to start"
           onContinue={start}
         />

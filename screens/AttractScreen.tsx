@@ -36,10 +36,13 @@ function wheelLook(): Pick<GameContent, 'segments' | 'theme'> {
   return { segments: INITIAL_CONTENT.segments, theme: 'transparent' };
 }
 
-const AttractScreen: React.FC<{ eyebrow: string; title: string; body?: React.ReactNode; hint: string; onContinue: () => void }> = ({
+const STEP_ICONS = ['🎡', '🎯', '🃏'];
+
+const AttractScreen: React.FC<{ eyebrow: string; title: string; body?: React.ReactNode; steps?: string[]; hint: string; onContinue: () => void }> = ({
   eyebrow,
   title,
   body,
+  steps,
   hint,
   onContinue,
 }) => {
@@ -76,6 +79,20 @@ const AttractScreen: React.FC<{ eyebrow: string; title: string; body?: React.Rea
             {title}
           </h1>
           {body && <div className="text-xl md:text-2xl font-bold text-slate-300 tracking-tight max-w-xl">{body}</div>}
+          {/* The three parts at a glance: spin → throw → career card */}
+          {steps && (
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
+              {steps.map((st, i) => (
+                <React.Fragment key={st}>
+                  {i > 0 && <span className="text-orange-400/80 text-xl font-black leading-none">›</span>}
+                  <span className="flex items-center gap-2 rounded-full border border-orange-400/30 bg-orange-500/10 px-3 py-1.5 text-sm md:text-base font-black text-orange-100">
+                    <span className="text-lg leading-none">{STEP_ICONS[i] ?? '•'}</span>
+                    {st}
+                  </span>
+                </React.Fragment>
+              ))}
+            </div>
+          )}
           <ArcadePill onClick={onContinue} className="mt-4 px-10 py-5 text-xl">
             {hint} <ArrowRight className="w-6 h-6" />
             <span className="opacity-70 text-xs font-bold not-italic">[ENTER]</span>

@@ -6,6 +6,8 @@ interface WheelProps {
   segments: Segment[];
   isSpinning: boolean;
   theme?: 'dark' | 'light' | 'transparent';
+  /** Start screen: the disc turns slowly on its own (a cheap CSS animation) instead of following `rotation`. */
+  idle?: boolean;
 }
 
 /**
@@ -22,9 +24,10 @@ const BULBS = 24;
 const KEYFRAMES = `
 @keyframes wheel-bulb-chase { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
 @keyframes wheel-bulb-idle { 0%, 100% { opacity: .55; } 50% { opacity: .95; } }
+@keyframes wheel-idle-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 `;
 
-const Wheel: React.FC<WheelProps> = ({ rotation, segments, isSpinning, theme }) => {
+const Wheel: React.FC<WheelProps> = ({ rotation, segments, isSpinning, theme, idle = false }) => {
   const isLight = theme === 'light';
   const isTransparent = theme === 'transparent';
   const n = Math.max(1, segments.length);
@@ -99,8 +102,11 @@ const Wheel: React.FC<WheelProps> = ({ rotation, segments, isSpinning, theme }) 
 
       {/* The disc (this is what turns) */}
       <div
-        className="absolute inset-[6.6%] rounded-full wheel-transition overflow-hidden"
-        style={{ transform: `rotate(${rotation}deg)`, boxShadow: 'inset 0 0 0 2px rgba(0,0,0,.35)' }}
+        className={`absolute inset-[6.6%] rounded-full overflow-hidden ${idle ? '' : 'wheel-transition'}`}
+        style={{
+          ...(idle ? { animation: 'wheel-idle-spin 90s linear infinite' } : { transform: `rotate(${rotation}deg)` }),
+          boxShadow: 'inset 0 0 0 2px rgba(0,0,0,.35)',
+        }}
       >
         <svg viewBox="22 22 456 456" className="w-full h-full">
           <defs>

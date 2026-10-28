@@ -115,3 +115,41 @@ export const ArcadeFace: React.FC<{
 };
 
 export default ArcadeFace;
+
+/**
+ * A wide CIP-orange arcade button (Press to start, Continue…): a raised bottom edge that dips when
+ * clicked, or when [ENTER] / the OK button is pressed (the screen handles the key itself).
+ */
+export const ArcadePill: React.FC<{ onClick: () => void; children: React.ReactNode; className?: string }> = ({ onClick, children, className = '' }) => {
+  const [pressed, setPressed] = React.useState(false);
+  React.useEffect(() => {
+    const down = (e: KeyboardEvent) => e.key === 'Enter' && setPressed(true);
+    const up = (e: KeyboardEvent) => e.key === 'Enter' && setPressed(false);
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+    };
+  }, []);
+  return (
+    <button
+      onClick={onClick}
+      onMouseDown={() => setPressed(true)}
+      onMouseUp={() => setPressed(false)}
+      onMouseLeave={() => setPressed(false)}
+      className={`group relative flex items-center justify-center gap-3 md:gap-4 rounded-2xl md:rounded-3xl text-white font-black uppercase italic tracking-tighter ${className}`}
+      style={{
+        background: 'linear-gradient(180deg, #fb923c 0%, #f97316 40%, #dc2626 100%)',
+        transform: `translateY(${pressed ? 6 : 0}px)`,
+        boxShadow: pressed
+          ? '0 2px 0 #9a3412, 0 4px 10px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.35)'
+          : '0 8px 0 #9a3412, 0 9px 0 #7c2d12, 0 18px 30px rgba(0,0,0,.5), 0 0 40px rgba(249,115,22,.35), inset 0 2px 0 rgba(255,255,255,.4)',
+        transition: 'transform 80ms ease-out, box-shadow 80ms ease-out',
+        textShadow: '0 2px 0 rgba(124,45,18,.7)',
+      }}
+    >
+      {children}
+    </button>
+  );
+};

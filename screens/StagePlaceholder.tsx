@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { ArcadePill } from '../components/ArcadeFace';
 
 interface StagePlaceholderProps {
   eyebrow: string;
@@ -40,13 +41,10 @@ const StagePlaceholder: React.FC<StagePlaceholderProps> = ({ eyebrow, title, bod
           {title}
         </h1>
         {body && <div className="text-xl md:text-2xl font-bold text-slate-300 tracking-tight">{body}</div>}
-        <button
-          onClick={onContinue}
-          className="mt-4 flex items-center gap-4 px-10 py-5 bg-red-600 hover:bg-red-500 rounded-2xl text-xl font-black uppercase italic tracking-tighter shadow-xl shadow-red-600/30 transition-all active:scale-95"
-        >
+        <ArcadePill onClick={onContinue} className="mt-4 px-10 py-5 text-xl">
           {hint} <ArrowRight className="w-6 h-6" />
-          <span className="opacity-50 text-xs font-bold not-italic">[ENTER]</span>
-        </button>
+          <span className="opacity-70 text-xs font-bold not-italic">[ENTER]</span>
+        </ArcadePill>
       </div>
     </div>
   );

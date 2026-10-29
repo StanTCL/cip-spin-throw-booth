@@ -154,6 +154,13 @@ export async function boothSignOut(): Promise<void> {
 }
 
 /** Booth: take a card off the wall (or put it back) by its word code. */
+/** Staff: free a collected card so a phone can collect it again. */
+export async function boothRelease(word: string): Promise<void> {
+  const s = await loadStore();
+  if (!s) throw new Error('The database is not set up.');
+  await s.releaseCard(word);
+}
+
 export async function boothHide(word: string, hidden: boolean): Promise<void> {
   const s = await loadStore();
   if (!s) throw new Error('The database is not set up.');

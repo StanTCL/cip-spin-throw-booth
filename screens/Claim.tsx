@@ -9,6 +9,7 @@ import { storeKind } from '../cards/store';
 import { displayWordCode } from '../cards/words';
 import { EDITION_STYLE } from '../cards/edition';
 import { roleById } from '../cards/roles';
+import { useCollected } from '../cards/useCollected';
 
 /**
  * Take your card home: a big QR code to the card website, and the card's code in large
@@ -34,6 +35,8 @@ const Claim: React.FC<Props> = ({ card, siteUrl, seconds, onDone }) => {
   const role = roleById(card.roleId);
   const ed = EDITION_STYLE[card.edition];
   const qr = Math.round(Math.min(window.innerHeight * 0.5, 380));
+  // One card, one phone: once a phone has collected it, the QR code and code go away.
+  const collected = useCollected(word);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -67,12 +70,22 @@ const Claim: React.FC<Props> = ({ card, siteUrl, seconds, onDone }) => {
         {/* QR and code */}
         <div className="flex flex-col items-center gap-4">
           <div className="p-3 rounded-3xl" style={{ background: `linear-gradient(135deg, ${ed.colour}, ${ed.colour2})` }}>
-            <QrCode text={link} size={qr} />
+            {collected ? (
+              <div data-collected className="rounded-2xl bg-slate-950 flex flex-col items-center justify-center gap-3 text-center px-6" style={{ width: qr, height: qr }}>
+                <span className="w-20 h-20 rounded-full bg-emerald-500 flex items-center justify-center text-5xl font-black text-slate-950">✓</span>
+                <p className="text-3xl font-black italic uppercase tracking-tight text-white">Collected!</p>
+                <p className="text-base font-semibold text-slate-300 leading-snug">This card is now on its owner's phone.</p>
+              </div>
+            ) : (
+              <QrCode text={link} size={qr} />
+            )}
           </div>
+          {!collected && (
           <div className="text-center">
             <p className="text-[11px] font-black uppercase tracking-[0.3em] text-slate-500">Your card code</p>
             <p className={`${word ? 'text-3xl xl:text-4xl tracking-[0.04em]' : 'text-4xl xl:text-5xl tracking-[0.08em]'} font-black tabular-nums whitespace-nowrap`}>{shown}</p>
           </div>
+          )}
         </div>
 
         {/* Words */}

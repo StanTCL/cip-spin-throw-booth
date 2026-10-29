@@ -1,10 +1,11 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { getAuth, onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import {
   addDoc,
   and,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getCountFromServer,
   getDoc,
@@ -156,6 +157,49 @@ export function createFirestoreStore(config: Config): CardStore {
           cb({ playing: !!d.playing, pos: +d.pos || 0, dur: +d.dur || 0, at, receivedAt: Date.now(), live: !snap.metadata.fromCache && !snap.metadata.hasPendingWrites });
         },
         () => cb(null),
+      );
+    },
+
+    // ---- one card, one phone (firestore.rules: phones/{p} and the card's owner)
+    async phoneSignIn() {
+      await auth.authStateReady();
+      if (auth.currentUser?.isAnonymous) return;
+      if (auth.currentUser) throw Object.assign(new Error('Signed in as the booth'), { code: 'booth' }); // never on a phone
+      await signInAnonymously(auth);
+    },
+
+    async phoneCreate(p: string, k: string) {
+      await setDoc(doc(db, 'phones', p), { uid: auth.currentUser!.uid, key: k, at: serverTimestamp() });
+    },
+
+    async phoneIsMine(p: string) {
+      try {
+        const snap = await getDoc(doc(db, 'phones', p));
+        return snap.exists() && snap.get('uid') === auth.currentUser?.uid;
+      } catch (e) {
+        // Only this phone may read its own phone id: "not allowed" means it moved to another phone.
+        if (String((e as { code?: string })?.code).includes('permission-denied')) return false;
+        throw e;
+      }
+    },
+
+    async phoneTake(p: string, k: string) {
+      await setDoc(doc(db, 'phones', p), { uid: auth.currentUser!.uid, key: k, at: serverTimestamp() });
+    },
+
+    async takeCard(word: string, p: string) {
+      await updateDoc(doc(cards, word), { owner: p, ownedAt: serverTimestamp() });
+    },
+
+    async releaseCard(word: string) {
+      await updateDoc(doc(cards, word), { owner: deleteField(), ownedAt: deleteField() });
+    },
+
+    watchCard(word: string, cb: (collected: boolean) => void) {
+      return onSnapshot(
+        doc(cards, word),
+        (snap) => cb(snap.exists() && typeof snap.get('owner') === 'string'),
+        () => cb(false),
       );
     },
 

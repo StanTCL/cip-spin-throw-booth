@@ -20,6 +20,7 @@ import { Collection, MyCard as CollectionCard, parseCollection } from './Collect
 import { addExplorer, explorerCards } from './explorer';
 import { ROLES } from './roles';
 import { prettyDay, wallOpen } from './wallHours';
+import { collect, queueRestore, type Own } from './ownership';
 
 /**
  * The card website (the QR code's target). A static page: the card itself comes from the
@@ -41,18 +42,57 @@ function myCards(): MyCard[] {
     const v = JSON.parse(localStorage.getItem(MY_CARDS) || '[]');
     if (!Array.isArray(v)) return [];
     return v
-      .map((x): MyCard | null => (typeof x === 'string' ? { c: x } : x && typeof x.c === 'string' ? { c: x.c, w: typeof x.w === 'string' ? x.w : undefined } : null))
+      .map((x): MyCard | null =>
+        typeof x === 'string' ? { c: x } : x && typeof x.c === 'string' ? { c: x.c, w: typeof x.w === 'string' ? x.w : undefined, ...(x.o === 1 ? { o: 1 as const } : {}) } : null,
+      )
       .filter((x): x is MyCard => !!x && !!decodeCard(x.c));
   } catch {
     return [];
   }
 }
 
-function keepCard(c: string, w?: string): void {
+function dropCard(c: string): void {
   try {
-    const old = myCards().find((x) => x.c === c);
-    const entry = { c, w: w ?? old?.w };
-    localStorage.setItem(MY_CARDS, JSON.stringify([entry, ...myCards().filter((x) => x.c !== c)].slice(0, 50)));
+    localStorage.setItem(MY_CARDS, JSON.stringify(myCards().filter((x) => x.c !== c)));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** The word code of a booth card (links from a collection may not carry it). */
+function wordOf(e: MyCard): string | null {
+  const card = decodeCard(e.c);
+  return e.w ?? (card && storeKind() !== 'none' ? wordCodeFor(normaliseCode(e.c), card.serial) : null);
+}
+
+/**
+ * One card, one phone: check every card on this phone. A card collected on another phone first
+ * (or moved there with a collection link) is taken off this one. Returns how many were.
+ */
+async function checkCards(): Promise<number> {
+  if (storeKind() === 'none') return 0;
+  const list = myCards();
+  const results = await Promise.all(
+    list.map(async (e) => {
+      const w = wordOf(e);
+      return w ? collect(w, normaliseCode(e.c), !e.o) : ('open' as Own);
+    }),
+  );
+  list.forEach((e, i) => {
+    if (results[i] === 'taken') dropCard(e.c);
+    else if (results[i] === 'mine' && !e.o) keepCard(e.c, e.w, true, false);
+  });
+  return results.filter((r) => r === 'taken').length;
+}
+
+/** Add (or update) a card on this phone. `mine`: the database confirmed this phone collected it. `toFront`: newest first. */
+function keepCard(c: string, w?: string, mine?: boolean, toFront = true): void {
+  try {
+    const list = myCards();
+    const old = list.find((x) => x.c === c);
+    const entry: MyCard = { c, w: w ?? old?.w, ...(mine || old?.o ? { o: 1 as const } : {}) };
+    const next = toFront || !old ? [entry, ...list.filter((x) => x.c !== c)] : list.map((x) => (x.c === c ? entry : x));
+    localStorage.setItem(MY_CARDS, JSON.stringify(next.slice(0, 50)));
   } catch {
     /* private browsing: nothing kept */
   }
@@ -81,6 +121,8 @@ function importCollection(): number {
   // Careers unlocked with the home quiz travel in the same link.
   const explored = (q.get('e') || '').split('.').map(Number).filter((n) => ROLES.some((r) => r.id === n));
   if (explored.length) addExplorer(explored);
+  // The phone id that owns these cards: it moves to this phone (and the cards with it).
+  queueRestore(q.get('k'));
   window.history.replaceState(null, '', window.location.pathname);
   return list.length;
 }
@@ -269,11 +311,39 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
   const [saving, setSaving] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
 
   const [collected, setCollected] = useState(() => myCards().length);
+  // One card, one phone: the first phone to open a card collects it; others can only look.
+  const locks = !!word && storeKind() !== 'none';
+  const [own, setOwn] = useState<Own | 'checking'>(locks ? 'checking' : 'open');
+  const [tries, setTries] = useState(0);
   useEffect(() => {
-    keepCard(code, word ?? undefined);
-    setCollected(myCards().length);
     document.title = `${role.name} · ${ed.name} card · My RP SOI Collection`;
-  }, [code, word, role.name, ed.name]);
+  }, [role.name, ed.name]);
+  useEffect(() => {
+    if (!locks) {
+      keepCard(code, word ?? undefined);
+      setCollected(myCards().length);
+      return;
+    }
+    let alive = true;
+    const had = myCards().find((x) => x.c === code)?.o === 1;
+    collect(word!, code, !had).then((o) => {
+      if (!alive) return;
+      setOwn(o);
+      if (o === 'taken') dropCard(code);
+      else keepCard(code, word ?? undefined, o === 'mine');
+      setCollected(myCards().length);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [code, word, locks, tries]);
+  // Couldn't check yet (a card just handed out may take a moment to reach the database): look again.
+  useEffect(() => {
+    if (own !== 'open' || !locks || tries >= 6) return;
+    const id = window.setTimeout(() => setTries((t) => t + 1), 10_000);
+    return () => window.clearTimeout(id);
+  }, [own, locks, tries]);
+  const taken = own === 'taken';
 
   const savePicture = async () => {
     const face = wrap.current?.querySelector<HTMLElement>('.holo__front');
@@ -311,7 +381,14 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
       <a href="?" className="self-start -mb-2 flex items-center gap-1 text-sm font-bold text-sky-400 active:text-sky-300">
         <span className="text-lg leading-none">‹</span> My RP SOI Collection{collected > 1 ? ` (${collected})` : ''}
       </a>
-      <Header title={`${ed.name} card`} />
+      <Header title={taken ? 'View only' : `${ed.name} card`} />
+      {taken && (
+        <div data-own="taken" className="w-full max-w-sm rounded-2xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-center">
+          <p className="text-base font-black text-amber-200">🔒 Already collected</p>
+          <p className="text-sm text-slate-300 mt-1">This card was collected on another phone first, so it can't be added to this one. You can still look at it.</p>
+          <p className="text-xs text-slate-400 mt-2">Is it your card? Ask at the booth. Want your own? Play Spin &amp; Throw at the CIP booth!</p>
+        </div>
+      )}
       <div ref={wrap} className="relative flex items-center justify-center">
         <div
           className="absolute rounded-full pointer-events-none"
@@ -320,6 +397,7 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
         <HoloCard ref={ref} card={card} width={width} autoMotion idle />
       </div>
 
+      {!taken && (
       <div className="flex flex-wrap justify-center gap-2">
         <button onClick={savePicture} disabled={saving === 'busy'} className={`${btn} bg-red-600 active:bg-red-500 disabled:opacity-60`}>
           {saving === 'busy' ? 'Saving…' : 'Save picture'}
@@ -328,10 +406,14 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
           🎮 Play Missions
         </a>
       </div>
+      )}
+      {own === 'checking' && <p className="text-xs font-semibold text-slate-400 -mt-2">Collecting your card…</p>}
+      {own === 'mine' && <p data-own="mine" className="text-xs font-semibold text-emerald-300 -mt-2">✓ Collected on this phone</p>}
       <p className="text-xs text-slate-500 -mt-2 text-center">Tap the card to turn it over · tilt your phone to make it shine</p>
       {saving === 'done' && <p className="text-xs font-semibold text-emerald-300">Saved. Look in your photos or downloads.</p>}
       {saving === 'failed' && <p className="text-xs font-semibold text-amber-300">Couldn't save the picture here. Take a screenshot instead.</p>}
 
+      {!taken && (
       <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-center">
         <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Your card code</p>
         {word && storeKind() !== 'none' ? (
@@ -350,7 +432,8 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
         )}
         <p className="text-xs text-slate-400 mt-1">Keep this page, or the code, to open your card again any time.</p>
       </div>
-      {word && storeKind() !== 'none' && <WallPanel word={word} card={card} />}
+      )}
+      {word && storeKind() !== 'none' && (own === 'mine' || own === 'open') && <WallPanel word={word} card={card} />}
       <PathwayPanel role={role} />
       <a href="?" className="text-sm font-bold text-sky-400 underline underline-offset-4">
         My RP SOI Collection ({collected})
@@ -362,7 +445,19 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
 const Home: React.FC<{ badCode: boolean }> = ({ badCode }) => {
   const [typed, setTyped] = useState('');
   const [error, setError] = useState(badCode ? "That link's card code doesn't work. Type the code from the booth below." : '');
-  const saved = myCards();
+  const [saved, setSaved] = useState(myCards);
+  const [lost, setLost] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    checkCards().then((n) => {
+      if (!alive) return;
+      setSaved(myCards());
+      if (n) setLost(n);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   const hasExplored = explorerCards().length > 0;
 
   const words = storeKind() !== 'none';
@@ -436,6 +531,11 @@ const Home: React.FC<{ badCode: boolean }> = ({ badCode }) => {
       {IMPORTED > 0 && (
         <p className="w-full rounded-xl bg-emerald-500/15 text-emerald-200 text-sm font-semibold px-4 py-3 text-center">
           Collection loaded: {IMPORTED} {IMPORTED === 1 ? 'card' : 'cards'} added to this phone.
+        </p>
+      )}
+      {lost > 0 && (
+        <p data-own="lost" className="w-full rounded-xl bg-amber-400/10 border border-amber-400/30 text-amber-100 text-sm font-semibold px-4 py-3 text-center">
+          {lost === 1 ? '1 card belongs' : `${lost} cards belong`} to another phone, so {lost === 1 ? 'it was' : 'they were'} taken off this one. Is that wrong? Ask at the booth.
         </p>
       )}
       {saved.length > 0 || hasExplored ? <Collection list={saved} cardUrl={cardUrl} addCard={form} /> : form}

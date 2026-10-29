@@ -34,6 +34,8 @@ export interface WallCard {
   nickname?: string;
   showOnWall?: boolean;
   claimedAt?: number | null; // ms; null = just sent, not confirmed yet
+  /** The phone that collected this card (a hidden phone id), once one has. */
+  owner?: string;
 }
 
 /** What a phone unlocked: a career from the quiz, a new career from a card pack, or a rarity upgrade. */
@@ -82,6 +84,26 @@ export interface CardStore {
   setTvMusic(s: { playing: boolean; pos: number; dur: number }): Promise<void>;
   /** Booth: follow the TV's theme song (live). Returns a function that stops watching. */
   watchTvMusic(cb: (s: TvMusic | null) => void): () => void;
+  /**
+   * One card, one phone. A phone gets a hidden id (p) with a secret key (k), kept on the phone
+   * and in its "Save my link" link. The first phone to open a card collects it; other phones
+   * can only look at it. Nothing personal: the phone signs in anonymously (Firebase makes up
+   * an id), just so the database can tell phones apart.
+   */
+  /** Phone: sign this phone in (anonymously). Fails if that's off in Firebase, or offline. */
+  phoneSignIn(): Promise<void>;
+  /** Phone: make a new phone id with its secret key, belonging to this phone. */
+  phoneCreate(p: string, k: string): Promise<void>;
+  /** Phone: is this phone id still this phone's? (false: its cards were moved to another phone) */
+  phoneIsMine(p: string): Promise<boolean>;
+  /** Phone: take a phone id (and so its cards) onto this phone, with its key (from a collection link). */
+  phoneTake(p: string, k: string): Promise<void>;
+  /** Phone: give this card to phone id p. Only works if nobody has it yet, or this phone already does. */
+  takeCard(word: string, p: string): Promise<void>;
+  /** Booth: free a card so a phone can collect it again (e.g. the player lost their phone). */
+  releaseCard(word: string): Promise<void>;
+  /** Booth: whether a card has been collected on a phone yet (live). Returns a function that stops watching. */
+  watchCard(word: string, cb: (collected: boolean) => void): () => void;
   /** The highest card number saved between lo and hi (one station's block). */
   highestSerial(lo: number, hi: number): Promise<number>;
   signIn(password: string): Promise<void>;
@@ -160,6 +182,7 @@ export function toWallCard(raw: Record<string, unknown>, ms: (v: unknown) => num
     nickname: typeof raw.nickname === 'string' ? raw.nickname : undefined,
     showOnWall: raw.showOnWall === true,
     claimedAt: 'claimedAt' in raw ? ms(raw.claimedAt) : undefined,
+    owner: typeof raw.owner === 'string' ? raw.owner : undefined,
   };
 }
 
@@ -170,6 +193,9 @@ const TEST_AUTH = 'cipTestDbSignedIn';
 const TEST_WALL = 'cipTestDbWallLastDay';
 const TEST_MUSIC = 'cipTestDbTvMusic';
 const TEST_UNLOCKS = 'cipTestDbUnlocks';
+const TEST_PHONES = 'cipTestDbPhones';
+/** The test database's stand-in for a phone's anonymous sign-in (clear it to "be" another phone). */
+export const TEST_UID = 'cipTestDbPhoneUid';
 
 class TestStore implements CardStore {
   kind = 'test' as const;
@@ -313,6 +339,78 @@ class TestStore implements CardStore {
     return () => {
       window.removeEventListener('storage', onStorage);
       this.channel?.removeEventListener('message', onMsg);
+    };
+  }
+
+  // ---- one card, one phone (same checks as firestore.rules)
+  private phones(): Record<string, { uid: string; key: string }> {
+    try {
+      return JSON.parse(localStorage.getItem(TEST_PHONES) || '{}') || {};
+    } catch {
+      return {};
+    }
+  }
+  private uid(): string {
+    const u = localStorage.getItem(TEST_UID);
+    if (!u) throw Object.assign(new Error('Phone not signed in'), { code: 'permission-denied' });
+    return u;
+  }
+  private denied = () => Object.assign(new Error('Not allowed'), { code: 'permission-denied' });
+
+  async phoneSignIn() {
+    if (!localStorage.getItem(TEST_UID)) localStorage.setItem(TEST_UID, `u${Math.random().toString(36).slice(2, 12)}`);
+  }
+
+  async phoneCreate(p: string, k: string) {
+    await this.wait();
+    const all = this.phones();
+    if (all[p]) throw this.denied();
+    all[p] = { uid: this.uid(), key: k };
+    localStorage.setItem(TEST_PHONES, JSON.stringify(all));
+  }
+
+  async phoneIsMine(p: string) {
+    await this.wait();
+    return this.phones()[p]?.uid === this.uid();
+  }
+
+  async phoneTake(p: string, k: string) {
+    await this.wait();
+    const all = this.phones();
+    if (!all[p] || all[p].key !== k) throw this.denied();
+    all[p] = { uid: this.uid(), key: k };
+    localStorage.setItem(TEST_PHONES, JSON.stringify(all));
+  }
+
+  async takeCard(word: string, p: string) {
+    await this.wait();
+    const db = this.read();
+    const raw = db[word];
+    if (!raw) throw Object.assign(new Error('No such card'), { code: 'not-found' });
+    const all = this.phones();
+    const me = this.uid();
+    const old = typeof raw.owner === 'string' ? raw.owner : null;
+    if (all[p]?.uid !== me || (old && all[old]?.uid !== me)) throw this.denied();
+    db[word] = { ...raw, owner: p, ownedAt: Date.now() };
+    this.write(db);
+  }
+
+  async releaseCard(word: string) {
+    await this.wait();
+    if (!this.signedIn()) throw Object.assign(new Error('Booth not signed in'), { code: 'permission-denied' });
+    const db = this.read();
+    if (!db[word]) throw Object.assign(new Error('No such card'), { code: 'not-found' });
+    const { owner: _o, ownedAt: _a, ...rest } = db[word];
+    db[word] = rest;
+    this.write(db);
+  }
+
+  watchCard(word: string, cb: (collected: boolean) => void) {
+    const send = () => cb(typeof this.read()[word]?.owner === 'string');
+    this.listeners.add(send);
+    send();
+    return () => {
+      this.listeners.delete(send);
     };
   }
 

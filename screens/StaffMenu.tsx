@@ -17,7 +17,7 @@ import { lab, useLab } from '../throw/lab';
  * around the wheel, never the wheel itself. Changes are saved at once.
  */
 
-const ACTION_LABEL: Record<ButtonAction, string> = { ok: 'OK / Spin', a: 'A', b: 'B', c: 'C', d: 'D' };
+const ACTION_LABEL: Record<ButtonAction, string> = { ok: 'OK / Spin', a: 'A', b: 'B', c: 'C', d: 'D', left: '◀ Left', right: 'Right ▶' };
 
 interface SegProps<T> {
   label: string;

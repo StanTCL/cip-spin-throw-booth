@@ -5,7 +5,7 @@
 
 export type Mode = 'freeplay' | 'challenge';
 
-export type ButtonAction = 'ok' | 'a' | 'b' | 'c' | 'd';
+export type ButtonAction = 'ok' | 'a' | 'b' | 'c' | 'd' | 'left' | 'right';
 export type Binding = { kind: 'key'; key: string } | { kind: 'pad'; button: number };
 
 export interface BoothSettings {
@@ -58,9 +58,9 @@ export type VisualizerStyle = 'halo' | 'dots' | 'bars';
 export const VISUALIZER_STYLE_VALUES: VisualizerStyle[] = ['halo', 'dots', 'bars'];
 export const SOUND_MODES: SoundMode[] = ['full', 'effects', 'silent'];
 
-export const BUTTON_ACTIONS: ButtonAction[] = ['ok', 'a', 'b', 'c', 'd'];
+export const BUTTON_ACTIONS: ButtonAction[] = ['ok', 'a', 'b', 'c', 'd', 'left', 'right'];
 /** The key each action stands for (what the wheel already listens to). */
-export const ACTION_KEYS: Record<ButtonAction, string> = { ok: 'Enter', a: 'a', b: 'b', c: 'c', d: 'd' };
+export const ACTION_KEYS: Record<ButtonAction, string> = { ok: 'Enter', a: 'a', b: 'b', c: 'c', d: 'd', left: 'ArrowLeft', right: 'ArrowRight' };
 
 export const CHOICES = {
   questionsPerPlayer: [1, 2, 3, 4, 5],
@@ -98,6 +98,9 @@ export const DEFAULT_SETTINGS: BoothSettings = {
     b: { kind: 'pad', button: 2 },
     c: { kind: 'pad', button: 3 },
     d: { kind: 'pad', button: 4 },
+    // A controller's d-pad (standard layout); a joystick's left / right works too.
+    left: { kind: 'pad', button: 14 },
+    right: { kind: 'pad', button: 15 },
   },
   sounds: true,
   musicVolume: 0.3,
@@ -130,7 +133,8 @@ export function normalizeSettings(raw: unknown): BoothSettings {
   const buttons: BoothSettings['buttons'] = {};
   const rawButtons = (r.buttons && typeof r.buttons === 'object' ? r.buttons : d.buttons) as Record<string, unknown>;
   for (const a of BUTTON_ACTIONS) {
-    const b = validBinding(rawButtons[a]);
+    // Left / right were added later: older saved settings get the defaults for them.
+    const b = validBinding(rawButtons[a] ?? (a === 'left' || a === 'right' ? d.buttons[a] : undefined));
     if (b) buttons[a] = b;
   }
   return {

@@ -265,7 +265,7 @@ Pinned: `@mediapipe/tasks-vision` 1.1.1. Its WebAssembly files are copied into `
 
 **One song for the whole booth.** The wheel screen and the dart page show the same theme song (the booth's background music), so it carries on from the wheel to the darts without restarting, and both players and lyrics stay in step. Pause it on either player and it stays paused (a key press doesn't restart it) until someone presses play. Lyrics on/off and visualizer on/off carry over too. With **Sound → Effects only / Silent** the play button is greyed out. In free-play mode (no booth music) the wheel player plays the song on its own.
 
-**Dart page:** the lyrics sit at the top between the title and the board, the player at the bottom left. Move and resize them with staff menu → **Arrange the throw screen** (they're called Lyrics and Music player). With the **Halo** style, the dots and floating shapes go round the dartboard; with Dots or Bars, their box shows at the bottom left.
+**Dart page:** the lyrics sit at the top between the title and the board, the player at the bottom left. Move, resize and layer them with staff menu → **Arrange the throw screen** (they're called Lyrics and Music player). The dart page has **layers** too, like the wheel screen: every label there (Title, Dartboard, Side panel, Lyrics, Music player, Music visualizer) has **⬇ L1–L6 ⬆** to send a part back or bring it forward; **Reset all** puts the layers back. Saved on that laptop (and in its backup file). With the **Halo** style, the dots and floating shapes go round the dartboard; with Dots or Bars, their box shows at the bottom left.
 
 ### The wheel screen's parts
 

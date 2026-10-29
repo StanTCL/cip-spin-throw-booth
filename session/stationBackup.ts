@@ -17,6 +17,7 @@ export const BACKUP_KEYS = [
   'cipBoothSettings_v1', // staff menu settings, incl. screen size
   'cipScreenLayout_v1', // throw screen arrangement
   'cipLayoutLock_v1', // the layout lock
+  'cipScreenLayers_v1', // which part sits in front on the throw screen (layers)
   'cipPlayZone',
   'cipTrackerEngine_v2',
   'cipGestureParams_v1',

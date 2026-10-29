@@ -54,6 +54,39 @@ function save() {
   }
 }
 
+/**
+ * Layers, like PowerPoint: which part sits in front of which on a screen, back to front.
+ * A screen takes part by listing its parts here (the wheel screen keeps its own, in its
+ * settings). Saved on this laptop.
+ */
+export const LAYER_KEY = "cipScreenLayers_v1";
+export const LAYER_DEFAULTS: Record<string, string[]> = {
+  throw: ["throw.board", "throw.panel", "throw.header", "throw.visualizer", "throw.lyrics", "throw.music"],
+};
+/** z-index of layer 1 (all layers stay below pop-ups and the staff menu). */
+const LAYER_BASE = 11;
+let layers: Record<string, string[]> = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(LAYER_KEY) || "{}");
+  } catch {
+    return {};
+  }
+})();
+const screenOf = (id: string) => id.split(".")[0];
+function layerOrder(screen: string): string[] {
+  const defaults = LAYER_DEFAULTS[screen];
+  if (!defaults) return [];
+  const known = (layers[screen] ?? []).filter((p) => defaults.includes(p));
+  return [...new Set([...known, ...defaults.filter((p) => !known.includes(p))])];
+}
+function saveLayers() {
+  try {
+    localStorage.setItem(LAYER_KEY, JSON.stringify(layers));
+  } catch {
+    /* ignore */
+  }
+}
+
 export const arrange = {
   set(on: boolean) {
     arranging = on && !locked;
@@ -86,8 +119,43 @@ export const arrange = {
     save();
     emit();
   },
+  /** z-index for a part that takes part in layers (else undefined). */
+  zOf(id: string): number | undefined {
+    const i = layerOrder(screenOf(id)).indexOf(id);
+    return i < 0 ? undefined : LAYER_BASE + i;
+  },
+  /** Layer controls for a part's Arrange label (else undefined). */
+  layerOf(id: string) {
+    const order = layerOrder(screenOf(id));
+    const i = order.indexOf(id);
+    if (i < 0) return undefined;
+    return {
+      n: i + 1,
+      total: order.length,
+      forward: () => arrange.moveLayer(id, 1),
+      backward: () => arrange.moveLayer(id, -1),
+    };
+  },
+  moveLayer(id: string, dir: 1 | -1) {
+    if (locked) return;
+    const screen = screenOf(id);
+    const order = layerOrder(screen);
+    const i = order.indexOf(id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= order.length) return;
+    [order[i], order[j]] = [order[j], order[i]];
+    layers = { ...layers, [screen]: order };
+    saveLayers();
+    emit();
+  },
   reset(prefix?: string) {
     if (locked) return;
+    const screen = prefix ? screenOf(prefix) : null;
+    if (screen) {
+      const { [screen]: _gone, ...rest } = layers;
+      layers = rest;
+    } else layers = {};
+    saveLayers();
     layout = prefix
       ? Object.fromEntries(
           Object.entries(layout).filter(([k]) => !k.startsWith(prefix)),
@@ -98,15 +166,16 @@ export const arrange = {
   },
 };
 
-let snapshot = { arranging, layout, locked };
+let snapshot = { arranging, layout, locked, layers };
 export function useArrange() {
   return useSyncExternalStore(subscribe, () => {
     if (
       snapshot.arranging !== arranging ||
       snapshot.layout !== layout ||
-      snapshot.locked !== locked
+      snapshot.locked !== locked ||
+      snapshot.layers !== layers
     )
-      snapshot = { arranging, layout, locked };
+      snapshot = { arranging, layout, locked, layers };
     return snapshot;
   });
 }
@@ -293,11 +362,15 @@ export const Arrangeable: React.FC<{
   const { arranging: on } = useArrange();
   const p = arrange.place(id);
   const moved = p.x !== 0 || p.y !== 0 || p.s !== 1;
+  const z = arrange.zOf(id);
+  // A part placed with absolute / fixed keeps that; otherwise it's relative (for its outline).
+  const positioned = /(^|\s)(absolute|fixed)(\s|$)/.test(className);
   return (
     <div
-      className={`relative ${className}`}
+      className={`${positioned ? "" : "relative "}${className}`}
       style={{
         ...style,
+        ...(z !== undefined ? { zIndex: z } : null),
         transform: moved
           ? `translate(${p.x}px, ${p.y}px) scale(${p.s})`
           : style?.transform,
@@ -314,6 +387,7 @@ export const Arrangeable: React.FC<{
           onMove={(x, y) => arrange.update(id, { x, y })}
           onScale={(s) => arrange.update(id, { s })}
           onReset={() => arrange.update(id, { x: 0, y: 0, s: 1 })}
+          layer={arrange.layerOf(id)}
         />
       )}
     </div>

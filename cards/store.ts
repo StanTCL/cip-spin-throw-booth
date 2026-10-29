@@ -36,6 +36,21 @@ export interface WallCard {
   claimedAt?: number | null; // ms; null = just sent, not confirmed yet
 }
 
+/** The TV's theme song, as the TV last reported it. */
+export interface TvMusic {
+  playing: boolean;
+  /** Seconds into the song when the TV reported. */
+  pos: number;
+  /** The song's length in seconds. */
+  dur: number;
+  /** When the TV reported, by the database's clock (ms). */
+  at: number;
+  /** When this laptop received it, by its own clock (ms). */
+  receivedAt: number;
+  /** Fresh from the database (not an old copy kept on this laptop). */
+  live: boolean;
+}
+
 export interface CardStore {
   kind: 'firebase' | 'test';
   /** Booth: add a card (needs the booth signed in). With a nickname it goes straight onto the wall. */
@@ -55,6 +70,10 @@ export interface CardStore {
   wallLastDay(): Promise<string | null>;
   /** Booth: set or clear the last event day. */
   setWallLastDay(day: string | null): Promise<void>;
+  /** TV: tell the booth laptops whether the theme song is playing on the TV, and where. */
+  setTvMusic(s: { playing: boolean; pos: number; dur: number }): Promise<void>;
+  /** Booth: follow the TV's theme song (live). Returns a function that stops watching. */
+  watchTvMusic(cb: (s: TvMusic | null) => void): () => void;
   /** The highest card number saved between lo and hi (one station's block). */
   highestSerial(lo: number, hi: number): Promise<number>;
   signIn(password: string): Promise<void>;
@@ -141,6 +160,7 @@ export function toWallCard(raw: Record<string, unknown>, ms: (v: unknown) => num
 const TEST_DB = 'cipTestDb';
 const TEST_AUTH = 'cipTestDbSignedIn';
 const TEST_WALL = 'cipTestDbWallLastDay';
+const TEST_MUSIC = 'cipTestDbTvMusic';
 
 class TestStore implements CardStore {
   kind = 'test' as const;
@@ -248,6 +268,31 @@ class TestStore implements CardStore {
     if (!this.signedIn()) throw Object.assign(new Error('Booth not signed in'), { code: 'permission-denied' });
     if (day) localStorage.setItem(TEST_WALL, day);
     else localStorage.removeItem(TEST_WALL);
+  }
+
+  async setTvMusic(m: { playing: boolean; pos: number; dur: number }) {
+    localStorage.setItem(TEST_MUSIC, JSON.stringify({ ...m, at: Date.now() }));
+    this.channel?.postMessage('music');
+  }
+
+  watchTvMusic(cb: (s: TvMusic | null) => void) {
+    const send = () => {
+      try {
+        const v = JSON.parse(localStorage.getItem(TEST_MUSIC) || 'null');
+        cb(v && typeof v.at === 'number' ? { playing: !!v.playing, pos: +v.pos || 0, dur: +v.dur || 0, at: v.at, receivedAt: Date.now(), live: true } : null);
+      } catch {
+        cb(null);
+      }
+    };
+    const onStorage = (e: StorageEvent) => e.key === TEST_MUSIC && send();
+    const onMsg = (e: MessageEvent) => e.data === 'music' && send();
+    window.addEventListener('storage', onStorage);
+    this.channel?.addEventListener('message', onMsg);
+    send();
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      this.channel?.removeEventListener('message', onMsg);
+    };
   }
 
   async highestSerial(lo: number, hi: number) {

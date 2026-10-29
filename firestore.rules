@@ -34,6 +34,18 @@ service cloud.firestore {
       allow delete: if isBooth();
     }
 
+    // The TV's theme song (wall page): whether it is playing and where, so the booth laptops can
+    // follow it quietly (lyrics and visualizer in step, no sound). The TV isn't signed in, so
+    // anyone may set it, but only these four fields.
+    match /config/music {
+      allow get: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(['playing', 'pos', 'dur', 'at'])
+        && request.resource.data.playing is bool
+        && request.resource.data.pos is number && request.resource.data.pos >= 0 && request.resource.data.pos < 3600
+        && request.resource.data.dur is number && request.resource.data.dur > 0 && request.resource.data.dur < 3600
+        && request.resource.data.at == request.time;
+    }
+
     match /cards/{word} {
       // Anyone can look a card up and see the wall.
       allow get, list: if true;

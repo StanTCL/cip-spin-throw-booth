@@ -12,6 +12,7 @@ import { useSyncExternalStore } from 'react';
 type Listener = () => void;
 let el: HTMLAudioElement | null = null;
 let userPaused = false;
+let followsTv = false;
 const subs = new Set<Listener>();
 const emit = () => subs.forEach((f) => f());
 
@@ -22,6 +23,15 @@ export const boothAudio = {
   set(next: HTMLAudioElement | null) {
     if (el === next) return;
     el = next;
+    emit();
+  },
+  /** The TV is playing the song: this laptop follows it silently (play / pause are off). */
+  get followsTv() {
+    return followsTv;
+  },
+  setFollowsTv(v: boolean) {
+    if (followsTv === v) return;
+    followsTv = v;
     emit();
   },
   get userPaused() {
@@ -37,6 +47,11 @@ export const boothAudio = {
     };
   },
 };
+
+/** True while this laptop follows the TV's song silently. */
+export function useFollowsTv(): boolean {
+  return useSyncExternalStore(boothAudio.subscribe, () => followsTv, () => false);
+}
 
 /** The shared booth song, or null when there is none (e.g. free-play mode). */
 export function useBoothAudio(): HTMLAudioElement | null {

@@ -15,6 +15,9 @@ type Listener = () => void;
 
 const playing = new Set<HTMLMediaElement>();
 const analysers = new WeakMap<HTMLMediaElement, AnalyserNode>();
+const gains = new WeakMap<HTMLMediaElement, GainNode>();
+/** Songs running silently (the TV is playing): heard by the visualizer, not the speakers. */
+const silent = new WeakSet<HTMLMediaElement>();
 const subs = new Set<Listener>();
 let ctx: AudioContext | null = null;
 
@@ -45,9 +48,15 @@ function listenTo(el: HTMLMediaElement) {
       const an = c.createAnalyser();
       an.fftSize = 512; // ~86 Hz per band: fine enough to hear the kick drum on its own
       an.smoothingTimeConstant = 0.6;
+      // song → analyser (the visualizer listens here) → volume → speakers
+      const gain = c.createGain();
+      gain.gain.value = silent.has(el) ? 0 : 1;
       source.connect(an);
-      an.connect(c.destination);
+      an.connect(gain);
+      gain.connect(c.destination);
       analysers.set(el, an);
+      gains.set(el, gain);
+      el.muted = false; // the volume step does the silencing now (a muted song would feed the visualizer silence)
       emit();
     };
     if (c.state === 'running') hook();
@@ -55,6 +64,34 @@ function listenTo(el: HTMLMediaElement) {
   } catch {
     /* the visualizer falls back to a steady beat */
   }
+}
+
+/**
+ * Run a song silently (or not): the speakers get nothing, the visualizer still hears it.
+ * Used when the TV plays the music and this laptop only follows along.
+ */
+export function setSilent(el: HTMLMediaElement, on: boolean) {
+  if (on) silent.add(el);
+  else silent.delete(el);
+  const gain = gains.get(el);
+  if (gain) {
+    gain.gain.value = on ? 0 : 1;
+    el.muted = false;
+  } else el.muted = on; // not hooked to the visualizer (yet): plain mute
+}
+
+/** True while this song runs silently (speakers get nothing). */
+export function isSilent(el: HTMLMediaElement): boolean {
+  const gain = gains.get(el);
+  return gain ? gain.gain.value === 0 : el.muted;
+}
+
+// The sound system can only start after a key or button press: when one comes, hook up any
+// song that is already playing (e.g. one that started silently, following the TV).
+if (typeof window !== 'undefined') {
+  const retry = () => playing.forEach((el) => listenTo(el));
+  window.addEventListener('keydown', retry, true);
+  window.addEventListener('pointerdown', retry, true);
 }
 
 /** Report this player's play / pause to the visualizer. Returns the clean-up. */

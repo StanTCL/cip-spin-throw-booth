@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { INITIAL_CONTENT, STORAGE_KEY } from '../constants';
 import { resolveMedia } from '../lib/media';
-import { trackMusic } from '../lib/musicBus';
+import { setSilent, trackMusic } from '../lib/musicBus';
+import { tvMusic } from '../lib/tvMusic';
 import { boothAudio } from '../lib/boothAudio';
 
 /**
@@ -14,6 +15,10 @@ import { boothAudio } from '../lib/boothAudio';
  * or button press. It is the one song every screen's music player and lyrics show (lib/
  * boothAudio.ts), so it carries on from the wheel to the dart page. Pressing pause on a player
  * keeps it paused until someone presses play. Other music or video playing makes it step aside.
+ *
+ * When the TV plays the theme song (lib/tvMusic.ts), this laptop goes quiet but keeps the song
+ * running silently at the TV's place, so its lyrics, visualizer and player follow the TV. When
+ * the TV stops (or there is no TV), the laptop plays the music itself again.
  */
 
 function themeSongUrl(): string {
@@ -78,13 +83,59 @@ const BoothMusic: React.FC<{ volume: number }> = ({ volume }) => {
     };
   }, []);
 
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
+
   useEffect(() => {
     const a = audio.current;
     if (!a) return;
+    if (boothAudio.followsTv) return; // following the TV silently: the TV's volume is what's heard
     a.volume = Math.max(0, Math.min(1, volume));
     if (volume <= 0) a.pause();
     else if (unlocked.current && a.paused && others.current.size === 0 && !boothAudio.userPaused) a.play().catch(() => {});
   }, [volume]);
+
+  // Follow the TV: while the TV plays the song, this laptop runs it silently at the TV's place
+  // (so its lyrics, visualizer and player stay in step with the TV); otherwise it's back to
+  // normal (heard, if this station plays music and nobody pressed pause).
+  useEffect(() => {
+    let following = false;
+    const tick = () => {
+      const a = audio.current;
+      if (!a) return;
+      const pos = tvMusic.position();
+      if (pos !== null) {
+        if (!following) {
+          following = true;
+          setSilent(a, true);
+          a.volume = 1; // silenced after the visualizer listens, so it still hears the song
+          boothAudio.setFollowsTv(true);
+        }
+        if (a.paused) a.play().catch(() => {});
+        const d = a.duration;
+        let diff = a.currentTime - pos;
+        if (d > 0) {
+          if (diff > d / 2) diff -= d;
+          if (diff < -d / 2) diff += d;
+        }
+        if (Math.abs(diff) > 0.6) a.currentTime = pos;
+      } else if (following) {
+        following = false;
+        setSilent(a, false);
+        a.volume = Math.max(0, Math.min(1, volumeRef.current));
+        boothAudio.setFollowsTv(false);
+        if (volumeRef.current <= 0 || boothAudio.userPaused || !unlocked.current) a.pause();
+      }
+    };
+    const id = window.setInterval(tick, 1000);
+    const unsub = tvMusic.subscribe(tick);
+    tick();
+    return () => {
+      window.clearInterval(id);
+      unsub();
+      boothAudio.setFollowsTv(false);
+    };
+  }, []);
 
   return null;
 };

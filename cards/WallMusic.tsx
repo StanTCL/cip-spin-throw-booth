@@ -1,10 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import settings from '../content/settings.json';
+import { loadStore, type CardStore } from './store';
 
 /**
  * The booth's theme song and its lyrics, played by the big screen (the wall) instead of every
  * game station, so several stations side by side don't clash. Browsers only allow sound after
  * a click, so staff click "Play booth music" once; it then loops. ?music=off hides the button.
+ *
+ * While it plays, it tells the booth laptops (config/music in the database), so they go quiet
+ * and only follow along: their lyrics, visualizer and player stay in step with the TV.
  */
 
 interface Line {
@@ -37,7 +41,49 @@ export const WallMusic: React.FC<{ light?: boolean }> = ({ light }) => {
     a.addEventListener('pause', () => setPlaying(false));
     a.addEventListener('error', () => setFailed(true));
     audio.current = a;
+
+    // Tell the booth laptops (through the database) whether the song is playing here and where,
+    // so they go quiet and follow along: on play, pause, a jump, and each time the song starts
+    // over (about every 3 minutes, so a few notes an hour).
+    let store: CardStore | null = null;
+    let lastSent = 0;
+    let pending: number | undefined;
+    let lastTime = 0;
+    const note = () => {
+      if (!store || !isFinite(a.duration) || a.duration <= 0) return;
+      const wait = 1500 - (Date.now() - lastSent);
+      window.clearTimeout(pending);
+      if (wait > 0) {
+        pending = window.setTimeout(note, wait);
+        return;
+      }
+      lastSent = Date.now();
+      store.setTvMusic({ playing: !a.paused, pos: a.currentTime, dur: a.duration }).catch(() => {});
+    };
+    loadStore()
+      .then((st) => {
+        store = st;
+        if (!a.paused) note();
+      })
+      .catch(() => {});
+    const onLoop = () => {
+      // The song started over (it loops): note it, so the laptops stay in step.
+      if (a.currentTime + 1 < lastTime) note();
+      lastTime = a.currentTime;
+    };
+    a.addEventListener('play', note);
+    a.addEventListener('pause', note);
+    a.addEventListener('seeked', note);
+    a.addEventListener('timeupdate', onLoop);
+    // Closing the TV page: tell the laptops to play the music themselves again.
+    const bye = () => {
+      if (store && !a.paused) store.setTvMusic({ playing: false, pos: a.currentTime, dur: a.duration || 1 }).catch(() => {});
+    };
+    window.addEventListener('pagehide', bye);
     return () => {
+      window.removeEventListener('pagehide', bye);
+      window.clearTimeout(pending);
+      bye();
       a.pause();
       audio.current = null;
     };

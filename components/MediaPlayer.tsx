@@ -4,7 +4,7 @@ import { Play, Pause, Volume2, VolumeX, Music2, AudioLines } from 'lucide-react'
 import { LyricLine } from '../types';
 import { trackMusic } from '../lib/musicBus';
 import { ArrangeHandles } from '../screens/arrange';
-import MusicVisualizer from './MusicVisualizer';
+import { BoxVisualizer, type VisualizerStyle } from './visualizers';
 
 /**
  * The wheel screen's music, as three separate parts. Each one can be dragged and resized on
@@ -37,6 +37,11 @@ interface MediaPlayerProps {
   /** Layers: each part's z-index, and its layer controls for Arrange. */
   layers?: Record<MediaPart, number>;
   layerInfo?: Record<MediaPart, { n: number; total: number; forward: () => void; backward: () => void }>;
+  /** Which visualizer style (staff menu). "halo" is drawn around the wheel, so no box here. */
+  visualizerStyle?: VisualizerStyle;
+  /** The bars button on the player shows / hides the visualizer (whichever style). */
+  showViz?: boolean;
+  onShowViz?: (on: boolean) => void;
 }
 
 const fmt = (s: number) => {
@@ -147,13 +152,15 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
   onResetPart,
   layers,
   layerInfo,
+  visualizerStyle = 'halo',
+  showViz = true,
+  onShowViz,
 }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(0.5);
   const [showLyrics, setShowLyrics] = useState(true);
-  const [showViz, setShowViz] = useState(true);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const playBtn = useRef<HTMLButtonElement>(null);
 
@@ -220,14 +227,14 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
       />
 
       {/* 3. Music visualizer (bottom left, under the wheel, by default) */}
-      {(showViz || arranging) && (
+      {visualizerStyle !== 'halo' && (showViz || arranging) && (
         <div
           style={{ zIndex: layers?.visualizer ?? 40, transform: `translate(${visualizerPos.x}px, ${visualizerPos.y}px) scale(${visualizerScale})`, transformOrigin: 'bottom left' }}
           className={`fixed bottom-4 left-4 md:bottom-8 md:left-8 w-[min(360px,calc(100%-2rem))] h-16 md:h-20 rounded-2xl md:rounded-3xl px-3 pt-3 pb-2.5`}
           aria-label="Music visualizer"
         >
           {handles('visualizer', 'Music visualizer', visualizerPos, visualizerScale)}
-          <MusicVisualizer isLight={isLight} />
+          <BoxVisualizer style={visualizerStyle} isLight={isLight} />
         </div>
       )}
 
@@ -291,7 +298,7 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
             <Music2 className="w-3.5 h-3.5 md:w-4 md:h-4" />
           </button>
           <button
-            onClick={() => setShowViz((v) => !v)}
+            onClick={() => onShowViz?.(!showViz)}
             title={showViz ? 'Hide the music visualizer' : 'Show the music visualizer'}
             className={`p-1.5 rounded-lg transition-colors cursor-pointer ${showViz ? 'text-red-500' : `${muted} hover:text-red-500`}`}
           >

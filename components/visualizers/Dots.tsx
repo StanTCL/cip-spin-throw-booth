@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { animate, stagger, utils } from 'animejs';
-import { AUTO_COLORS } from '../lib/segments';
-import { musicBus } from '../lib/musicBus';
+import { AUTO_COLORS } from '../../lib/segments';
+import { centreOut, createLevelReader } from '../../lib/musicLevels';
+import { reducedMotion, useMusicPlaying } from './common';
 
 /**
  * The wheel screen's music visualizer, in the style of the start screen's abstract animation:
@@ -38,12 +39,9 @@ const Shape: React.FC<{ kind: Kind }> = ({ kind }) => {
   );
 };
 
-const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-const MusicVisualizer: React.FC<{ isLight?: boolean }> = ({ isLight = false }) => {
+const Dots: React.FC<{ isLight?: boolean }> = ({ isLight = false }) => {
   const wrap = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(musicBus.isPlaying());
-  useEffect(() => musicBus.subscribe(() => setActive(musicBus.isPlaying())), []);
+  const active = useMusicPlaying();
 
   useEffect(() => {
     const el = wrap.current;
@@ -138,63 +136,23 @@ const MusicVisualizer: React.FC<{ isLight?: boolean }> = ({ isLight = false }) =
     }
 
     // Playing.
-    const levels = new Float32Array(COLS);
+    const read = createLevelReader(COLS, centreOut(COLS));
     const shown = new Int8Array(COLS).fill(-1);
-    let data: Uint8Array<ArrayBuffer> | null = null;
-    let bassAvg = 0;
-    let lastBass = 0;
-    let lastBeat = 0;
-    const t0 = performance.now();
-    const half = (COLS - 1) / 2;
     const frame = (now: number) => {
       if (!alive) return;
-      const an = musicBus.analyser();
-      let bass = 0;
-      if (an) {
-        if (!data || data.length !== an.frequencyBinCount) data = new Uint8Array(an.frequencyBinCount);
-        an.getByteFrequencyData(data);
-        const usable = Math.floor(data.length * 0.6); // the top end is mostly empty
-        for (let i = 0; i < COLS; i++) {
-          const d = Math.abs(i - half) / half;
-          const v = data[Math.min(usable - 1, Math.floor(Math.pow(d, 1.6) * usable))] / 255;
-          levels[i] = levels[i] * 0.5 + Math.min(1, Math.pow(v, 1.3) * (1 + d * 0.9)) * 0.5;
-        }
-        // The kick drum: about 40–160 Hz.
-        const hz = an.context.sampleRate / an.fftSize;
-        const lo = Math.max(0, Math.floor(40 / hz));
-        const hi = Math.max(lo, Math.ceil(160 / hz));
-        let sum = 0;
-        for (let k = lo; k <= hi; k++) sum += data[k];
-        bass = sum / ((hi - lo + 1) * 255);
-      } else {
-        // No access to the sound (song from another website): a steady 120 bpm groove.
-        const t = (now - t0) / 1000;
-        const kick = Math.pow(1 - ((t * 2) % 1), 3);
-        for (let i = 0; i < COLS; i++) {
-          const d = Math.abs(i - half) / half;
-          const w = 0.5 + 0.5 * Math.sin(t * 5.3 + i * 0.7) * Math.cos(t * 2.1 - i * 0.33);
-          levels[i] = levels[i] * 0.6 + Math.min(1, 0.1 + kick * (1 - d) * 0.7 + w * 0.35 * (0.4 + d * 0.6)) * 0.4;
-        }
-        bass = kick;
-      }
+      const f = read(now);
       for (let i = 0; i < COLS; i++) {
-        const n = Math.max(1, Math.min(ROWS, Math.round(levels[i] * ROWS)));
+        const n = Math.max(1, Math.min(ROWS, Math.round(f.levels[i] * ROWS)));
         if (n === shown[i]) continue;
         shown[i] = n;
         const c = colour(i);
         dots[i].forEach((d, r) => paint(d, r < n, r === n - 1 && n > 1, c));
       }
-      // Beat: the low end jumps well above its recent average.
-      // (Sound levels are on a squeezed, decibel-like scale, so compare by difference.)
-      const rising = bass > lastBass;
-      lastBass = bass;
-      bassAvg = bassAvg * 0.9 + bass * 0.1;
-      if (rising && bass > 0.3 && bass - bassAvg > 0.08 && now - lastBeat > 280) {
-        lastBeat = now;
+      if (f.beat) {
         let loud = 0;
-        for (let i = 1; i < COLS; i++) if (levels[i] > levels[loud]) loud = i;
-        wave(loud, 4 + (bass - bassAvg) * 14);
-        pop(loud, Math.min(1, (bass - bassAvg) * 2.5));
+        for (let i = 1; i < COLS; i++) if (f.levels[i] > f.levels[loud]) loud = i;
+        wave(loud, 4 + f.beat * 5);
+        pop(loud, f.beat);
       }
       raf = requestAnimationFrame(frame);
     };
@@ -243,4 +201,4 @@ const MusicVisualizer: React.FC<{ isLight?: boolean }> = ({ isLight = false }) =
   );
 };
 
-export default MusicVisualizer;
+export default Dots;

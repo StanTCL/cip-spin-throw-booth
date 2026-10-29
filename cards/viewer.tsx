@@ -546,13 +546,13 @@ const App: React.FC = () => {
   const x = Number(new URLSearchParams(window.location.search).get('x'));
   if (ROLES.some((r) => r.id === x))
     return (
-      <div className="min-h-[100dvh] w-full overflow-x-hidden bg-slate-950 text-white flex flex-col items-center justify-center px-4 py-6">
+      <div className="min-h-[100dvh] w-full overflow-x-hidden bg-slate-950 text-white flex flex-col items-center justify-start px-4 pt-6 pb-10">
         <ExplorerView roleId={x} />
       </div>
     );
   const { card, word, badCode } = readAddress();
   return (
-    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-slate-950 text-white flex flex-col items-center justify-center px-4 py-6">
+    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-slate-950 text-white flex flex-col items-center justify-start px-4 pt-6 pb-10">
       {card ? <CardView card={card} word={word} /> : word && storeKind() !== 'none' ? <WordLookup word={word} /> : <Home badCode={badCode} />}
     </div>
   );

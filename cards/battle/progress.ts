@@ -129,6 +129,19 @@ export function totalStars(p: MissionProgress): number {
 }
 
 /** A card pack for this mission level, the first time only. True if it's new. */
+/**
+ * Beating the boss promotes the team once per level (Intern, Pro, Expert): replaying the boss
+ * on a level you've already beaten it on doesn't promote again. True the first time.
+ */
+export function claimPromotion(level: Level): boolean {
+  const p = loadProgress();
+  const k = `promoted:${level}`;
+  if (p.packs[k]) return false;
+  p.packs[k] = true;
+  save(p);
+  return true;
+}
+
 export function claimPack(missionId: string, level: Level): boolean {
   const p = loadProgress();
   const k = starKey(missionId, level);

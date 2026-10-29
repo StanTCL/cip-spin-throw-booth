@@ -10,6 +10,7 @@ import '@fontsource/inter/latin-600.css';
 import '@fontsource/inter/latin-700.css';
 import '@fontsource/inter/latin-800.css';
 import '../styles.css';
+document.body.classList.add('no-scroll'); // the TV never scrolls
 import HoloCard, { artSources, CARD_RATIO } from './HoloCard';
 import { CardData } from './params';
 import { EDITION_STYLE } from './edition';

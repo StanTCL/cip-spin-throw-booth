@@ -62,6 +62,7 @@ import {
   recordResult,
   recordShift,
   claimPack,
+  claimPromotion,
   starsOf,
   totalStars,
 } from "./progress";
@@ -732,7 +733,8 @@ const MissionRun: React.FC<{
     const over = capped && isOverqualified(level, s.team);
     const stars = earnedStars(s);
     const boss = mission.id === BOSS_ID;
-    const promote = boss && won && !over;
+    // Promoted once per level: replaying the boss doesn't keep raising the team's rank.
+    const promote = boss && won && !over && claimPromotion(level);
     const after = recordResult(
       mission.id,
       level,

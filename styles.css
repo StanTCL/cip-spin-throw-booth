@@ -42,52 +42,29 @@ body {
 
 /* ---------------------------------------------------------------------------------------------
  * Liquid glass (the wheel screen's music player, lyrics and "Press [ENTER]").
- * No flat border: a bright rim that catches the light at the top-left and fades round the edge,
- * a soft sheen across the top, and the background showing through blurred and a little richer.
+ * No outline or edge highlight, so the glass melts into the background: just the background
+ * showing through blurred and a little richer, with a very soft sheen across the top.
  * ------------------------------------------------------------------------------------------- */
 .cip-glass {
   /* (the element sets its own position: fixed or relative) */
   isolation: isolate;
   border: 0;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03) 45%, rgba(255, 255, 255, 0.07));
+  box-shadow: none;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.03) 50%, rgba(255, 255, 255, 0.05));
   -webkit-backdrop-filter: blur(16px) saturate(170%) brightness(1.04);
   backdrop-filter: blur(16px) saturate(170%) brightness(1.04);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
-    inset 0 0 22px rgba(255, 255, 255, 0.04);
 }
-/* The rim: a 1px gradient edge, bright where the light hits, almost gone on the far side. */
-.cip-glass::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.12) 30%, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, 0.08) 80%, rgba(255, 255, 255, 0.3));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-}
-/* The sheen across the top. */
+/* The sheen across the top (fades out well before the edges). */
 .cip-glass::after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: radial-gradient(120% 70% at 25% 0%, rgba(255, 255, 255, 0.13), transparent 60%);
+  background: radial-gradient(90% 60% at 30% 0%, rgba(255, 255, 255, 0.08), transparent 70%);
   pointer-events: none;
 }
-/* Light theme: a milkier glass with a darker edge on the shadow side. */
+/* Light theme: a milkier glass. */
 .cip-glass--light {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.45));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.08);
-}
-.cip-glass--light::before {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 0.4) 40%, rgba(15, 23, 42, 0.12));
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.4));
 }

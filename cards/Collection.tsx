@@ -399,7 +399,7 @@ function readTab(): Tab {
   }
 }
 
-const Title: React.FC<{ list: MyCard[]; explored?: number[] }> = ({ list, explored = [] }) => {
+const Title: React.FC<{ list: MyCard[]; explored?: number[]; invite?: boolean }> = ({ list, explored = [], invite = false }) => {
   const careers = new Set([...list.map(({ c }) => decodeCard(c)!.roleId), ...explored]).size;
   const best = list.reduce((b, { c }) => Math.max(b, EDITIONS.indexOf(decodeCard(c)!.edition)), 0);
   return (
@@ -417,6 +417,12 @@ const Title: React.FC<{ list: MyCard[]; explored?: number[] }> = ({ list, explor
           </>
         )}
       </p>
+      {invite && (
+        <div className="mt-3 inline-flex flex-col items-center gap-0.5 rounded-2xl border border-amber-400/25 bg-amber-400/10 px-4 py-2">
+          <p className="text-sm font-black italic uppercase tracking-wide text-amber-300">✦ An adventure awaits ✦</p>
+          <p className="text-[11px] font-semibold text-slate-300">Explore the Diplomas, Goals and Missions tabs below.</p>
+        </div>
+      )}
     </div>
   );
 };
@@ -557,7 +563,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   const btn = 'flex-1 px-3 py-3 rounded-2xl text-xs font-black uppercase tracking-wider';
   return (
     <div className="w-full flex flex-col gap-4 pb-24">
-      <Title list={list} explored={explored} />
+      <Title list={list} explored={explored} invite />
 
       <div role="tablist" className="sticky top-0 z-10 -mx-1 px-1 py-1.5 bg-slate-950/95 backdrop-blur">
         <div className="grid grid-cols-4 gap-1 rounded-2xl bg-white/5 p-1">

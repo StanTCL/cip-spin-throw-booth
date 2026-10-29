@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { INITIAL_CONTENT, STORAGE_KEY } from '../constants';
 import { resolveMedia } from '../lib/media';
 import { trackMusic } from '../lib/musicBus';
+import { boothAudio } from '../lib/boothAudio';
 
 /**
  * Background music for the booth screens: the theme song plays on through every stage
@@ -10,8 +11,9 @@ import { trackMusic } from '../lib/musicBus';
  * card website and the wall have no music.
  *
  * Browsers only allow sound after someone presses something, so it starts on the first key
- * or button press. If the wheel's own music player is switched on, this one steps aside so
- * the two never play over each other.
+ * or button press. It is the one song every screen's music player and lyrics show (lib/
+ * boothAudio.ts), so it carries on from the wheel to the dart page. Pressing pause on a player
+ * keeps it paused until someone presses play. Other music or video playing makes it step aside.
  */
 
 function themeSongUrl(): string {
@@ -37,9 +39,13 @@ const BoothMusic: React.FC<{ volume: number }> = ({ volume }) => {
     a.preload = 'auto';
     audio.current = a;
     const untrack = trackMusic(a); // so the music visualizer moves with it
+    boothAudio.set(a); // the wheel's and dart page's players and lyrics use this same song
 
-    const start = () => {
+    const start = (e: Event) => {
       unlocked.current = true;
+      // A press on a music player's own buttons is left to the player (play / pause).
+      if (e.target instanceof Element && e.target.closest('[data-music-control]')) return;
+      if (boothAudio.userPaused) return; // someone paused it on a player
       if (a.paused && a.volume > 0 && others.current.size === 0) a.play().catch(() => {});
     };
     // Step aside while any other music or video plays (e.g. the wheel's own player).
@@ -52,7 +58,7 @@ const BoothMusic: React.FC<{ volume: number }> = ({ volume }) => {
     const onStop = (e: Event) => {
       const el = e.target as HTMLMediaElement;
       if (!others.current.delete(el)) return;
-      if (others.current.size === 0 && unlocked.current && a.volume > 0) a.play().catch(() => {});
+      if (others.current.size === 0 && unlocked.current && a.volume > 0 && !boothAudio.userPaused) a.play().catch(() => {});
     };
     window.addEventListener('keydown', start, true);
     window.addEventListener('pointerdown', start, true);
@@ -67,6 +73,7 @@ const BoothMusic: React.FC<{ volume: number }> = ({ volume }) => {
       document.removeEventListener('ended', onStop, true);
       a.pause();
       untrack();
+      if (boothAudio.el === a) boothAudio.set(null);
       audio.current = null;
     };
   }, []);
@@ -76,7 +83,7 @@ const BoothMusic: React.FC<{ volume: number }> = ({ volume }) => {
     if (!a) return;
     a.volume = Math.max(0, Math.min(1, volume));
     if (volume <= 0) a.pause();
-    else if (unlocked.current && a.paused && others.current.size === 0) a.play().catch(() => {});
+    else if (unlocked.current && a.paused && others.current.size === 0 && !boothAudio.userPaused) a.play().catch(() => {});
   }, [volume]);
 
   return null;

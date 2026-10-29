@@ -261,7 +261,13 @@ npm run fetch-media # same as fetch-media.bat
 
 Pinned: `@mediapipe/tasks-vision` 1.1.1. Its WebAssembly files are copied into `public/mediapipe/wasm` automatically on install. During testing the library also tried to reach `odml.pa.googleapis.com` (Google's usage reporting for MediaPipe, see goo.gle/mediapipe-privacy); offline that request simply fails and tracking is unaffected.
 
-## Music on the wheel screen (player, lyrics, visualizer)
+## Music on the wheel screen and the dart page
+
+**One song for the whole booth.** The wheel screen and the dart page show the same theme song (the booth's background music), so it carries on from the wheel to the darts without restarting, and both players and lyrics stay in step. Pause it on either player and it stays paused (a key press doesn't restart it) until someone presses play. Lyrics on/off and visualizer on/off carry over too. With **Sound → Effects only / Silent** the play button is greyed out. In free-play mode (no booth music) the wheel player plays the song on its own.
+
+**Dart page:** the lyrics sit at the top between the title and the board, the player at the bottom left. Move and resize them with staff menu → **Arrange the throw screen** (they're called Lyrics and Music player). With the **Halo** style, the dots and floating shapes go round the dartboard; with Dots or Bars, their box shows at the bottom left.
+
+### The wheel screen's parts
 
 The wheel screen has three separate music parts. Move and resize each one with staff menu → **Arrange the wheel screen** (unlock the layout first):
 

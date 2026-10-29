@@ -13,6 +13,7 @@ import Background from './components/Background';
 import ArcadeFace from './components/ArcadeFace';
 import { arrange, useArrange, ArrangeHandles, ArrangeBar } from './screens/arrange';
 import { Halo, type VisualizerStyle } from './components/visualizers';
+import { useMusicShown } from './components/music';
 
 type WheelPart = 'logo' | 'title' | 'subtitle' | 'wheel' | 'spin' | 'musicPlayer' | 'lyrics' | 'visualizer';
 const WHEEL_PARTS: WheelPart[] = ['logo', 'title', 'subtitle', 'wheel', 'spin', 'musicPlayer', 'lyrics', 'visualizer'];
@@ -33,10 +34,12 @@ interface AppProps {
   onResultClosed?: () => void;
   /** Music visualizer style (staff menu → Wheel). */
   visualizerStyle?: VisualizerStyle;
+  /** This station may play music (staff menu → Sound → Full). */
+  musicAllowed?: boolean;
 }
 
-const App: React.FC<AppProps> = ({ onAnswered, onResultClosed, visualizerStyle = 'halo' }) => {
-  const [showViz, setShowViz] = useState(true);
+const App: React.FC<AppProps> = ({ onAnswered, onResultClosed, visualizerStyle = 'halo', musicAllowed = true }) => {
+  const showViz = useMusicShown().viz;
   // --- Data & Persistence ---
   const [content, setContent] = useState<GameContent>(() => {
     try {
@@ -527,8 +530,7 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed, visualizerStyle =
         visualizerScale={content.visualizerScale || 1}
         arranging={arranging}
         visualizerStyle={visualizerStyle}
-        showViz={showViz}
-        onShowViz={setShowViz}
+        musicAllowed={musicAllowed}
         layers={{ player: zOf('musicPlayer'), lyrics: zOf('lyrics'), visualizer: zOf('visualizer') }}
         layerInfo={{ player: layerOf('musicPlayer'), lyrics: layerOf('lyrics'), visualizer: layerOf('visualizer') }}
         onResetPart={(type) => resetPart(type === 'player' ? 'musicPlayer' : type)}

@@ -1,4 +1,7 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import ThrowMusic from '../screens/ThrowMusic';
+import { Halo, type VisualizerStyle } from '../components/visualizers';
+import { useMusicShown } from '../components/music';
 import { AlertTriangle, ArrowRight, Flag, Hand, Loader2, Play, Square } from 'lucide-react';
 import { GestureEngine, GesturePhase } from './gesture';
 import { lab, useLab } from './lab';
@@ -40,6 +43,10 @@ interface Props {
   onZoneChange: (size: number) => void;
   /** Called with the turn's total score when the turn is over (or staff skip it). */
   onContinue: (score: number) => void;
+  /** Music visualizer style (staff menu → Wheel): Halo goes round the dartboard. */
+  visualizerStyle?: VisualizerStyle;
+  /** This station may play music (staff menu → Sound → Full). */
+  musicAllowed?: boolean;
 }
 
 interface Turn {
@@ -91,7 +98,8 @@ const PowerMeter: React.FC<{ p: ThrowParams; last: number | null; live: number |
   );
 };
 
-const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onContinue }) => {
+const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onContinue, visualizerStyle = 'halo', musicAllowed = true }) => {
+  const showViz = useMusicShown().viz;
   const [boothLook] = useState(readBoothLook);
   const { params, throwParams, tuningOpen, replay, practice: labPractice } = useLab();
   // Practice: unlimited darts (staff menu). A replay follows the same turn rules as live play.
@@ -368,6 +376,9 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
       />
       </Arrangeable>
 
+      {/* The theme song's player and lyrics (the same song as on the wheel) */}
+      <ThrowMusic visualizerStyle={visualizerStyle} musicAllowed={musicAllowed} />
+
       <main className="relative flex-1 min-h-0 flex flex-col lg:flex-row gap-5 px-8 pb-5">
         {tuningOpen && (
           <TuningPanel
@@ -388,6 +399,12 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
               className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 aspect-square h-[92%] rounded-full pointer-events-none"
               style={{ background: `conic-gradient(${look.colours.concat(look.colours[0]).join(',')})`, filter: 'blur(60px)', opacity: 0.22 }}
             />
+            {/* Music visualizer "Halo": round the dartboard (the board's rim sits where the wheel's does) */}
+            {visualizerStyle === 'halo' && showViz && (
+              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-full aspect-square pointer-events-none">
+                <Halo />
+              </div>
+            )}
             <Dartboard className="absolute inset-0 w-full h-full drop-shadow-[0_0_40px_rgba(0,0,0,0.6)]" look={look} />
             <canvas ref={dartsCanvas} className="absolute inset-0 w-full h-full pointer-events-none" />
             <canvas ref={boardCanvas} className="absolute inset-0 w-full h-full pointer-events-none" />

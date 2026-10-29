@@ -26,8 +26,8 @@ export const UPGRADE_NEEDS: Record<Exclude<Rarity, 'explorer' | 'starter'>, Need
   common: { wins: 2, duplicates: 0, rank: 0 },
   uncommon: { wins: 4, duplicates: 1, rank: 0 },
   rare: { wins: 8, duplicates: 2, rank: 1 },
-  epic: { wins: 14, duplicates: 4, rank: 2 },
-  legendary: { wins: 22, duplicates: 7, rank: 3 },
+  epic: { wins: 16, duplicates: 4, rank: 2 },
+  legendary: { wins: 32, duplicates: 10, rank: 3 },
 };
 
 export interface UpgradeStatus {

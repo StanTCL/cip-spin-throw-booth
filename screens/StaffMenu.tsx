@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import DatabaseSection from './DatabaseSection';
 import { BigScreenSection, OfflineMediaSection, WheelAdminButton } from './StaffExtras';
 import { arrange, useArrange } from './arrange';
+import { VISUALIZER_STYLES } from '../components/visualizers/common';
 import { applyBackup, backupStatus, downloadBackup, isBackup, saveBackupFile } from '../session/stationBackup';
 import { useSession } from '../session/SessionContext';
 import { STAGES } from '../session/session';
@@ -201,6 +202,13 @@ const StaffMenu: React.FC = () => {
 
       <Section title="Wheel">
         <WheelAdminButton onGoToWheel={() => { setOpen(false); dispatch({ type: 'goto', stage: 'spin' }); arrange.set(true); }} />
+        <Seg
+          label="Music visualizer"
+          hint={VISUALIZER_STYLES.find((v) => v.value === s.visualizerStyle)?.hint}
+          value={s.visualizerStyle}
+          options={VISUALIZER_STYLES.map((v) => ({ value: v.value, label: v.label }))}
+          onChange={(v) => set({ visualizerStyle: v })}
+        />
       </Section>
 
       <Section title="Screen size and layout">

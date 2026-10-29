@@ -267,6 +267,11 @@ The wheel screen has three separate music parts. Move and resize each one with s
 
 1. **Music player** (bottom right): play / pause, click the bar to jump in the song, volume. The ♪ button shows or hides the lyrics; the bars button shows or hides the visualizer.
 2. **Lyrics**: the line being sung, word by word, with a bar showing how long the line lasts and the next line underneath.
-3. **Music visualizer** (bottom left): a field of dots in the wheel's colours that light up with the music (bass in the middle). On each beat the columns jump in a wave and a colourful shape (ring, square, triangle, plus) pops out and floats away; with no music the dots breathe slowly. It moves with the wheel player or the booth's background music.
+3. **Music visualizer**: three styles to choose from in staff menu → **Wheel → Music visualizer** (switches straight away):
+   - **Wheel halo** (default): drawn behind and around the wheel itself, so it moves and resizes with the wheel. A soft glow in the wheel's colours sits behind it and swells with the bass; a ring of light rays just outside the rim stretches out with the music and turns slowly; on each beat a ring of light pulses out and sparks fly off. With no music the rays ripple round the wheel in a slow wave.
+   - **Dots**: a field of dots in the wheel's colours (bottom left); on each beat the columns jump in a wave and a colourful shape pops out and floats away.
+   - **Bars**: classic bouncing bars in the wheel's colours (bottom left).
+
+   Dots and Bars sit in their own box, which you move with Arrange. It moves with the wheel player or the booth's background music. The styles live in `components/visualizers/` (one file each), so a new theme can add another.
 
 The visualizer follows the real sound when the song is stored on the laptop (after **Download all media**). If the song still comes from another website, browsers don't let the page read its sound, so the bars move to a steady beat instead. The music plays normally either way.

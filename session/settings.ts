@@ -33,6 +33,8 @@ export interface BoothSettings {
    * screen plays the music). 'silent': nothing.
    */
   sound: SoundMode;
+  /** Music visualizer style on the wheel screen (staff menu → Wheel). */
+  visualizerStyle: VisualizerStyle;
   /** Size of the booth screens other than the wheel (the wheel has its own sizes): 1 = 100%. */
   screenScale: number;
   /**
@@ -52,6 +54,8 @@ export interface BoothSettings {
 }
 
 export type SoundMode = 'full' | 'effects' | 'silent';
+export type VisualizerStyle = 'halo' | 'dots' | 'bars';
+export const VISUALIZER_STYLE_VALUES: VisualizerStyle[] = ['halo', 'dots', 'bars'];
 export const SOUND_MODES: SoundMode[] = ['full', 'effects', 'silent'];
 
 export const BUTTON_ACTIONS: ButtonAction[] = ['ok', 'a', 'b', 'c', 'd'];
@@ -98,6 +102,7 @@ export const DEFAULT_SETTINGS: BoothSettings = {
   sounds: true,
   musicVolume: 0.3,
   sound: 'full',
+  visualizerStyle: 'halo',
   screenScale: 1,
   // Kids may need a while to find a phone and scan; staff can shorten it on busy days.
   claimSeconds: 90,
@@ -136,6 +141,7 @@ export function normalizeSettings(raw: unknown): BoothSettings {
     sounds: typeof r.sounds === 'boolean' ? r.sounds : d.sounds,
     musicVolume: pick(r.musicVolume, CHOICES.musicVolume, d.musicVolume),
     sound: pick(r.sound, SOUND_MODES, d.sound),
+    visualizerStyle: pick(r.visualizerStyle, VISUALIZER_STYLE_VALUES, d.visualizerStyle),
     screenScale: pick(r.screenScale, CHOICES.screenScale, d.screenScale),
     claimSeconds: pick(r.claimSeconds, CHOICES.claimSeconds, d.claimSeconds),
     idleSeconds: pick(r.idleSeconds, CHOICES.idleSeconds, d.idleSeconds),

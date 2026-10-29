@@ -12,6 +12,7 @@ import MediaPlayer from './components/MediaPlayer';
 import Background from './components/Background';
 import ArcadeFace from './components/ArcadeFace';
 import { arrange, useArrange, ArrangeHandles, ArrangeBar } from './screens/arrange';
+import { Halo, type VisualizerStyle } from './components/visualizers';
 
 type WheelPart = 'logo' | 'title' | 'subtitle' | 'wheel' | 'spin' | 'musicPlayer' | 'lyrics' | 'visualizer';
 const WHEEL_PARTS: WheelPart[] = ['logo', 'title', 'subtitle', 'wheel', 'spin', 'musicPlayer', 'lyrics', 'visualizer'];
@@ -30,9 +31,12 @@ interface AppProps {
   onAnswered?: (questionId: string, isCorrect: boolean) => void;
   /** Called when the result screen is closed (Enter or Continue). */
   onResultClosed?: () => void;
+  /** Music visualizer style (staff menu → Wheel). */
+  visualizerStyle?: VisualizerStyle;
 }
 
-const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
+const App: React.FC<AppProps> = ({ onAnswered, onResultClosed, visualizerStyle = 'halo' }) => {
+  const [showViz, setShowViz] = useState(true);
   // --- Data & Persistence ---
   const [content, setContent] = useState<GameContent>(() => {
     try {
@@ -435,6 +439,8 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
             }}
           >
              {handles('wheel', 'Wheel', 'right')}
+             {/* Music visualizer "Wheel halo": behind and around the wheel, moving with it */}
+             {visualizerStyle === 'halo' && showViz && <Halo />}
              <Wheel rotation={rotation} segments={content.segments} isSpinning={gameState.isSpinning} theme={content.theme} />
              <div className="absolute -top-[5%] left-1/2 -translate-x-1/2 z-10 flex flex-col items-center origin-bottom scale-75 md:scale-100 pointer-events-none">
                <div className="w-10 md:w-12 h-14 md:h-16 bg-red-600 rounded-b-3xl shadow-2xl shadow-red-600/50 flex items-center justify-center border-t-4 border-white/20">
@@ -520,6 +526,9 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
         visualizerPos={content.visualizerPosition || { x: 0, y: 0 }}
         visualizerScale={content.visualizerScale || 1}
         arranging={arranging}
+        visualizerStyle={visualizerStyle}
+        showViz={showViz}
+        onShowViz={setShowViz}
         layers={{ player: zOf('musicPlayer'), lyrics: zOf('lyrics'), visualizer: zOf('visualizer') }}
         layerInfo={{ player: layerOf('musicPlayer'), lyrics: layerOf('lyrics'), visualizer: layerOf('visualizer') }}
         onResetPart={(type) => resetPart(type === 'player' ? 'musicPlayer' : type)}

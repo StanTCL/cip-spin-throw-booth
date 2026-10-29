@@ -70,7 +70,7 @@ const Root: React.FC = () => {
   let screen: React.ReactNode;
   switch (session.stage) {
     case 'spin':
-      screen = <App onAnswered={onAnswered} onResultClosed={onResultClosed} />;
+      screen = <App onAnswered={onAnswered} onResultClosed={onResultClosed} visualizerStyle={config.visualizerStyle} />;
       break;
     case 'attract':
       screen = (

@@ -15,6 +15,15 @@ import { arrange, useArrange, ArrangeHandles, ArrangeBar } from './screens/arran
 
 type WheelPart = 'logo' | 'title' | 'subtitle' | 'wheel' | 'spin' | 'musicPlayer' | 'lyrics' | 'visualizer';
 const WHEEL_PARTS: WheelPart[] = ['logo', 'title', 'subtitle', 'wheel', 'spin', 'musicPlayer', 'lyrics', 'visualizer'];
+/** Layers, back to front, as the screen has always looked (the wheel and SPIN at the back). */
+const DEFAULT_LAYERS: WheelPart[] = ['wheel', 'spin', 'logo', 'title', 'subtitle', 'visualizer', 'lyrics', 'musicPlayer'];
+/** z-index of layer 1; all layers stay below the question (50) and result (60) screens. */
+const LAYER_BASE = 11;
+function layerOrder(saved?: string[]): WheelPart[] {
+  const known = (saved ?? []).filter((p): p is WheelPart => (WHEEL_PARTS as string[]).includes(p));
+  const seen = new Set(known);
+  return [...new Set([...known, ...DEFAULT_LAYERS.filter((p) => !seen.has(p))])];
+}
 
 interface AppProps {
   /** Called once per answered question (used by the session controller). */
@@ -118,7 +127,30 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
     const pos = (d[pk] as { x: number; y: number } | undefined) ?? { x: 0, y: 0 };
     setPart(id, { x: pos.x, y: pos.y, s: (d[sk] as number) || 1 });
   };
-  const resetAllParts = () => WHEEL_PARTS.forEach(resetPart);
+  const resetAllParts = () => {
+    WHEEL_PARTS.forEach(resetPart);
+    if (!arrange.locked) setContent((prev) => ({ ...prev, layerOrder: [...DEFAULT_LAYERS] }));
+  };
+  // Layers (like PowerPoint): which part sits in front of which.
+  const layers = layerOrder(content.layerOrder);
+  const zOf = (id: WheelPart) => LAYER_BASE + layers.indexOf(id);
+  const moveLayer = (id: WheelPart, dir: 1 | -1) => {
+    if (arrange.locked) return;
+    setContent((prev) => {
+      const order = layerOrder(prev.layerOrder);
+      const i = order.indexOf(id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= order.length) return prev;
+      [order[i], order[j]] = [order[j], order[i]];
+      return { ...prev, layerOrder: order };
+    });
+  };
+  const layerOf = (id: WheelPart) => ({
+    n: layers.indexOf(id) + 1,
+    total: layers.length,
+    forward: () => moveLayer(id, 1),
+    backward: () => moveLayer(id, -1),
+  });
   /** The dashed outline and label while arranging (same as the other screens). */
   const handles = (id: WheelPart, label: string, align: 'left' | 'right' = 'left') => {
     if (!arranging) return null;
@@ -135,6 +167,7 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
         onScale={(s) => setPart(id, { s })}
         onReset={() => resetPart(id)}
         align={align}
+        layer={layerOf(id)}
       />
     );
   };
@@ -333,8 +366,9 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
 
       {/* 1. Draggable Logo */}
       <div
-        className="fixed z-40 p-4 rounded-3xl"
+        className="fixed p-4 rounded-3xl"
         style={{ 
+          zIndex: zOf('logo'),
           left: content.logoPosition?.x, 
           top: content.logoPosition?.y,
           transform: `scale(${content.logoScale || 1})`,
@@ -351,8 +385,9 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
 
       {/* 2. Draggable Title */}
       <div
-        className="fixed z-40 p-4 rounded-3xl"
+        className="fixed p-4 rounded-3xl"
         style={{ 
+          zIndex: zOf('title'),
           left: content.titlePosition?.x, 
           top: content.titlePosition?.y,
           transform: `scale(${content.titleScale || 1})`,
@@ -367,8 +402,9 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
 
       {/* 3. Draggable Subtitle */}
       <div
-        className="fixed z-40 p-4 rounded-3xl"
+        className="fixed p-4 rounded-3xl"
         style={{ 
+          zIndex: zOf('subtitle'),
           left: content.subtitlePosition?.x, 
           top: content.subtitlePosition?.y,
           transform: `scale(${content.subtitleScale || 1})`,
@@ -388,11 +424,13 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
           the booth's staff menu (the ` key): Wheel → Wheel admin, which also sets the theme. */}
 
       {/* Main Gameplay Content */}
-      <main className="relative flex-1 w-full flex flex-col lg:flex-row items-center justify-center p-4 md:p-12 z-10 gap-8 lg:gap-24 overflow-hidden">
+      {/* (No z-index here, so the wheel and SPIN can be layered with the other parts.) */}
+      <main className="relative flex-1 w-full flex flex-col lg:flex-row items-center justify-center p-4 md:p-12 gap-8 lg:gap-24 overflow-hidden">
         <div className="relative flex-1 w-full max-w-[min(90vw,70vh)] aspect-square flex justify-center items-center pointer-events-none">
           <div
             className="w-full h-full relative touch-none pointer-events-auto"
             style={{
+              zIndex: zOf('wheel'),
               transform: `translate(${content.wheelPosition?.x || 0}px, ${content.wheelPosition?.y || 0}px) scale(${content.wheelScale || 1})`,
             }}
           >
@@ -409,8 +447,8 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
 
         {/* 5. Draggable Spin Unit */}
         <div
-          className="relative flex flex-col items-center gap-6 md:gap-8 flex-shrink-0 z-20 p-6 rounded-full"
-          style={{ 
+          className="relative flex flex-col items-center gap-6 md:gap-8 flex-shrink-0 p-6 rounded-full"
+          style={{ zIndex: zOf('spin'),
             transform: `translate(${content.spinPosition?.x || 0}px, ${content.spinPosition?.y || 0}px) scale(${content.spinScale || 1})`
           }}
         >
@@ -482,6 +520,8 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
         visualizerPos={content.visualizerPosition || { x: 0, y: 0 }}
         visualizerScale={content.visualizerScale || 1}
         arranging={arranging}
+        layers={{ player: zOf('musicPlayer'), lyrics: zOf('lyrics'), visualizer: zOf('visualizer') }}
+        layerInfo={{ player: layerOf('musicPlayer'), lyrics: layerOf('lyrics'), visualizer: layerOf('visualizer') }}
         onResetPart={(type) => resetPart(type === 'player' ? 'musicPlayer' : type)}
         onUpdatePos={(type, pos) => setPart(type === 'player' ? 'musicPlayer' : type, pos)}
         onUpdateScale={(type, scale) => setPart(type === 'player' ? 'musicPlayer' : type, { s: scale })}

@@ -58,6 +58,8 @@ export interface GameContent {
   lyricsScale?: number;
   visualizerPosition?: { x: number; y: number };
   visualizerScale?: number;
+  /** Wheel screen layers, back to front (staff menu → Arrange the wheel screen). */
+  layerOrder?: string[];
   theme?: 'dark' | 'light' | 'transparent';
   defaultQZoom?: number;
   defaultOZoom?: number;

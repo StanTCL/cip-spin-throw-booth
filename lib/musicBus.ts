@@ -43,8 +43,8 @@ function listenTo(el: HTMLMediaElement) {
       if (c.state !== 'running' || analysers.has(el)) return;
       const source = c.createMediaElementSource(el);
       const an = c.createAnalyser();
-      an.fftSize = 128;
-      an.smoothingTimeConstant = 0.72;
+      an.fftSize = 512; // ~86 Hz per band: fine enough to hear the kick drum on its own
+      an.smoothingTimeConstant = 0.6;
       source.connect(an);
       an.connect(c.destination);
       analysers.set(el, an);

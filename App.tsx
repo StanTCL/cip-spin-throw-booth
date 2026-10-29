@@ -431,15 +431,15 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
                 onClick={spinWheel}
                 disabled={disabled}
                 aria-label="Spin"
-                className="group/btn relative w-40 h-40 md:w-56 md:h-56 rounded-full disabled:cursor-not-allowed"
+                className="group/btn relative w-36 h-36 md:w-48 md:h-48 rounded-full disabled:cursor-not-allowed"
               >
                 <ArcadeFace plain colour="orange" depth={depth} finger={down} dim={disabled && !gameState.isSpinning} glow={!disabled} chrome={isLight ? '#cbd5e1' : '#475569'}>
                   {gameState.isSpinning ? (
-                    <RotateCw className="w-12 h-12 md:w-16 md:h-16 animate-spin text-white/90" />
+                    <RotateCw className="w-10 h-10 md:w-14 md:h-14 animate-spin text-white/90" />
                   ) : (
                     <>
-                      <ChevronRight className="w-9 h-9 md:w-12 md:h-12 text-white/95 transition-transform group-hover/btn:translate-x-1.5" style={{ filter: 'drop-shadow(0 -1px 0 rgba(120,30,5,.7))' }} />
-                      <span className="text-xl md:text-3xl font-black tracking-tighter uppercase italic text-white/95" style={{ textShadow: '0 -1px 0 rgba(120,30,5,.75), 0 1px 0 rgba(255,237,213,.35)' }}>
+                      <ChevronRight className="w-8 h-8 md:w-10 md:h-10 text-white/95 transition-transform group-hover/btn:translate-x-1.5" style={{ filter: 'drop-shadow(0 -1px 0 rgba(120,30,5,.7))' }} />
+                      <span className="text-lg md:text-2xl font-black tracking-tighter uppercase italic text-white/95" style={{ textShadow: '0 -1px 0 rgba(120,30,5,.75), 0 1px 0 rgba(255,237,213,.35)' }}>
                         Spin
                       </span>
                     </>

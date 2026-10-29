@@ -6,6 +6,7 @@ import '@fontsource/inter/600.css';
 import '@fontsource/inter/700.css';
 import '@fontsource/inter/800.css';
 import './styles.css';
+document.body.classList.add('no-scroll'); // the booth screen never scrolls
 import { STORAGE_KEY } from './constants';
 import { restoreMissing } from './session/stationBackup';
 

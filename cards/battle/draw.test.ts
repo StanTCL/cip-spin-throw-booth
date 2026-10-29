@@ -40,3 +40,14 @@ describe('random next mission', () => {
     expect(n[normal[0].id] ?? 0).toBeLessThan((n[normal[1].id] ?? 0) / 4);
   });
 });
+
+import { claimPromotion } from './progress';
+describe('boss promotion', () => {
+  it('promotes once per level, not on every replay', () => {
+    const store: Record<string, string> = {};
+    globalThis.localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => void (store[k] = v) } as Storage;
+    expect(claimPromotion('intern')).toBe(true);
+    expect(claimPromotion('intern')).toBe(false);
+    expect(claimPromotion('pro')).toBe(true);
+  });
+});

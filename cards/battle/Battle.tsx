@@ -93,6 +93,7 @@ export const Battle: React.FC<{
     round: 1,
     glitches: [s.glitch, ...(s.glitch2 ? [s.glitch2] : [])],
   });
+  const [bannerDue, setBannerDue] = useState(false);
   const [aiming, setAiming] = useState<{ key: string; move: number } | null>(
     null,
   );
@@ -135,14 +136,17 @@ export const Battle: React.FC<{
         buzz(70);
       }
       setState(next);
+      // The round banner is on its way: hold the curveball until it has been and gone (else
+      // the curveball pops up, is hidden by the banner, then pops up again).
+      if (next.status === "play") setBannerDue(true);
       if (next.status === "play")
         window.setTimeout(
           () =>
-            setRoundBanner({
+            (setBannerDue(false), setRoundBanner({
               id: id + 1000,
               round: next.round,
               glitches: [next.glitch, ...(next.glitch2 ? [next.glitch2] : [])],
-            }),
+            })),
           1300,
         );
       if (coach === 1) setCoach(2);
@@ -220,7 +224,7 @@ export const Battle: React.FC<{
   const threat = nextThreat(s);
   const pct = Math.max(0, Math.min(100, (s.problem / s.maxProblem) * 100));
   const busyBanner = !!roundBanner || !!banner;
-  const showQuestion = questionOpen(s) && !roundBanner && s.status === "play";
+  const showQuestion = questionOpen(s) && !roundBanner && !bannerDue && s.status === "play";
   const waiting = waitingCards(s);
   const locked = s.threatDue || showQuestion || s.status !== "play";
   const enemyCss =

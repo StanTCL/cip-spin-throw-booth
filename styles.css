@@ -9,6 +9,10 @@ body {
   font-family: 'Inter', sans-serif;
   margin: 0;
   padding: 0;
+}
+/* The booth and the TV fill the screen and never scroll. (The phone card website must scroll,
+   so it doesn't get this.) */
+body.no-scroll {
   overflow: hidden;
 }
 .wheel-transition {

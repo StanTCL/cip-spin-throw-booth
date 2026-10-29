@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { arrange, Arrangeable, ArrangeBar } from '../screens/arrange';
 import AnimeBackground from '../screens/AnimeBackground';
 import { WallMusic } from './WallMusic';
 import { WallOffline } from './WallOffline';
@@ -350,6 +351,14 @@ function useViewport() {
 }
 
 const Wall: React.FC = () => {
+  // Press ` (or ~) on the TV to move, resize and layer its parts; again (or Done) to finish.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'Backquote' || e.key === '`' || e.key === '~') arrange.set(!arrange.on);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const kind = storeKind();
   const [cards, setCards] = useState<WallCard[] | null>(null);
   const [error, setError] = useState('');
@@ -501,14 +510,14 @@ const Wall: React.FC = () => {
       {/* The start screen's animation behind the cards (?bg=side / ?bg=off) */}
       {BG && <AnimeBackground placement={BG === 'centre' ? 'centre' : 'right'} strength={BG === 'centre' ? 0.55 : 0.8} />}
       <header className="wall-head">
-        <div className="min-w-0">
+        <Arrangeable id="wall.title" label="Title" origin="top left" className="min-w-0">
           <p className="wall-brand">./level_upIT · School of Infocomm</p>
           <h1 className="wall-title">
             {WALL_TITLE} <span className="wall-tag">{WALL_TAG}</span>
           </h1>
           <p className="wall-sub">{cards?.length ? WALL_SUBTITLE : WALL_SUBTITLE_EMPTY}</p>
-        </div>
-        <div className="wall-stats">
+        </Arrangeable>
+        <Arrangeable id="wall.stats" label="Counters" origin="top right" className="wall-stats">
           {(
             [
               ['Players today', counts?.players],
@@ -521,10 +530,10 @@ const Wall: React.FC = () => {
               <span>{label}</span>
             </div>
           ))}
-        </div>
+        </Arrangeable>
       </header>
 
-      <main className={`wall-main ${narrow ? 'wall-main--narrow' : ''}`}>
+      <Arrangeable id="wall.cards" label="Cards" className={`wall-main ${narrow ? 'wall-main--narrow' : ''}`}>
         {cards === null ? (
           <div className="wall-stage wall-stage--empty">
             <div className="wall-floor" />
@@ -555,19 +564,20 @@ const Wall: React.FC = () => {
             </p>
           )}
         </div>
-      </main>
+      </Arrangeable>
 
-      <footer className="wall-legend">
+      <Arrangeable id="wall.legend" label="Diploma key" origin="bottom center" className="wall-legend">
         {Object.values(TRACKS).map((t) => (
           <span key={t.id}>
             <i style={{ background: t.colour, boxShadow: `0 0 10px ${t.colour}` }} />
             {t.name}
           </span>
         ))}
-      </footer>
+      </Arrangeable>
       {error && cards !== null && <p className="wall-error">Reconnecting… ({error})</p>}
       <WallMusic light={LIGHT} />
       <WallOffline light={LIGHT} />
+      <ArrangeBar screen="TV screen (press ` to finish)" prefix="wall." />
     </div>
   );
 };
@@ -576,7 +586,7 @@ const css = `
 .wall-root { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; color: #fff; }
 .wall-sky { position: absolute; inset: 0; pointer-events: none; background: #020617; }
 .wall-sky::after { content: ''; position: absolute; inset: 0; opacity: .04; background-image: radial-gradient(circle, white 1px, transparent 1px); background-size: 30px 30px; }
-.wall-head { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 32px; padding: 22px 32px 0; }
+.wall-head { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 32px; padding: 22px 32px 0; }
 .wall-brand { font-size: 12px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: #94a3b8; }
 .wall-title { font-size: clamp(40px, 5.2vw, 76px); font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -0.05em; line-height: .95; padding: 0 .15em .06em 0;
   background: linear-gradient(90deg, #dc2626, #f97316, #f59e0b); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -586,7 +596,7 @@ const css = `
 .wall-stat b { display: block; font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; }
 .wall-stat span { font-size: 10px; font-weight: 900; letter-spacing: .2em; text-transform: uppercase; color: #94a3b8; }
 
-.wall-main { position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; display: flex; }
+.wall-main { position: relative; flex: 1 1 auto; min-height: 0; display: flex; }
 .wall-main > .wall-stage { flex: 1 1 auto; }
 .wall-scenes { position: relative; flex: 1 1 auto; min-width: 0; }
 .wall-scene { position: absolute; inset: 0; display: flex; opacity: 0; visibility: hidden; transition: opacity 1.2s ease, visibility 0s 1.2s; }
@@ -685,7 +695,7 @@ const css = `
 .wall-mini__plate b { display: block; font-size: 13px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wall-mini__plate span { display: block; font-size: 9px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .02em; }
 
-.wall-legend { position: relative; z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; padding: 6px 24px 16px; font-size: 13px; font-weight: 700; color: #cbd5e1; }
+.wall-legend { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; padding: 6px 24px 16px; font-size: 13px; font-weight: 700; color: #cbd5e1; }
 .wall-legend span { display: inline-flex; align-items: center; gap: 8px; }
 .wall-legend i { width: 10px; height: 10px; border-radius: 50%; }
 .wall-error { position: absolute; bottom: 10px; right: 20px; font-size: 12px; font-weight: 700; color: #fbbf24; }

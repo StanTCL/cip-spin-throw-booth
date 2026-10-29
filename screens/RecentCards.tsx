@@ -7,11 +7,23 @@ import { displayWordCode } from '../cards/words';
 import { EDITION_STYLE } from '../cards/edition';
 import { roleById } from '../cards/roles';
 import { Arrangeable, useArrange } from './arrange';
+import { useCollected } from '../cards/useCollected';
 
 /**
  * On the start screen: the last few cards handed out (for RECENT_MINUTES), so a player who
  * walked away before scanning can come back and scan theirs while the next player starts.
  */
+/** A missed card's QR code, or a tick once a phone has collected it. */
+const RecentQr: React.FC<{ link: string; word?: string }> = ({ link, word }) =>
+  useCollected(word) ? (
+    <div data-collected className="w-[100px] h-[100px] rounded-lg bg-slate-950 flex flex-col items-center justify-center gap-1">
+      <span className="w-9 h-9 rounded-full bg-emerald-500 flex items-center justify-center text-xl font-black text-slate-950">✓</span>
+      <span className="text-[11px] font-black uppercase text-white">Collected</span>
+    </div>
+  ) : (
+    <QrCode text={link} size={100} />
+  );
+
 const RecentCards: React.FC<{ siteUrl: string }> = ({ siteUrl }) => {
   const [list, setList] = useState<RecentCard[]>(() => recentCards());
   useEffect(() => {
@@ -38,7 +50,7 @@ const RecentCards: React.FC<{ siteUrl: string }> = ({ siteUrl }) => {
           return (
             <div key={c.code} className="flex flex-col items-center gap-1 w-[112px]">
               <div className="p-1 rounded-xl" style={{ background: ed.colour }}>
-                <QrCode text={cardLink(c.code, siteUrl, words ? c.word : undefined)} size={100} />
+                <RecentQr link={cardLink(c.code, siteUrl, words ? c.word : undefined)} word={words ? c.word : undefined} />
               </div>
               <span className="text-[11px] font-bold text-slate-200 text-center leading-tight line-clamp-2">{roleById(c.roleId).name}</span>
               <span className="text-[10px] font-semibold text-slate-400 tabular-nums text-center break-all leading-tight">

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BoothDbStatus, boothHide, boothSignIn, boothSignOut, startBoothDb, watchBoothDb } from '../cards/outbox';
+import { BoothDbStatus, boothHide, boothRelease, boothSignIn, boothSignOut, startBoothDb, watchBoothDb } from '../cards/outbox';
 import { BOOTH_EMAIL, errorText, loadStore } from '../cards/store';
 import { DEFAULT_WALL_LAST_DAY, prettyDay, sgt, wallOpen } from '../cards/wallHours';
 import { displayWordCode, parseWordCode } from '../cards/words';
@@ -95,6 +95,8 @@ const DatabaseSection: React.FC<{ siteUrl: string }> = ({ siteUrl }) => {
   const [msg, setMsg] = useState('');
   const [hideCode, setHideCode] = useState('');
   const [hideMsg, setHideMsg] = useState('');
+  const [freeCode, setFreeCode] = useState('');
+  const [freeMsg, setFreeMsg] = useState('');
 
   useEffect(() => {
     startBoothDb();
@@ -142,6 +144,22 @@ const DatabaseSection: React.FC<{ siteUrl: string }> = ({ siteUrl }) => {
       setHideCode('');
     } catch (err) {
       setHideMsg(errorText(err));
+    }
+  };
+
+  const release = async () => {
+    const word = parseWordCode(freeCode);
+    if (!word) {
+      setFreeMsg('Type a word code, like BRAVE-PENGUIN-42.');
+      return;
+    }
+    setFreeMsg('…');
+    try {
+      await boothRelease(word);
+      setFreeMsg(`${displayWordCode(word)} is free. The player can scan it again (or type the code) on their phone now.`);
+      setFreeCode('');
+    } catch (err) {
+      setFreeMsg(errorText(err));
     }
   };
 
@@ -215,6 +233,31 @@ const DatabaseSection: React.FC<{ siteUrl: string }> = ({ siteUrl }) => {
         </div>
         <span className="text-[11px] text-slate-500">For a rude nickname: the card's code shows in small print under the player's name in the wall's spotlight, on the booth's claim screen and on the player's phone.</span>
         {hideMsg && <span className="text-[12px] font-semibold text-slate-300">{hideMsg}</span>}
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">Release a card</span>
+        <div className="flex gap-2">
+          <input
+            id="release-code"
+            value={freeCode}
+            placeholder="BRAVE-PENGUIN-42"
+            onChange={(e) => {
+              setFreeCode(e.target.value.toUpperCase());
+              setFreeMsg('');
+            }}
+            onKeyDown={(e) => e.stopPropagation()}
+            className={field}
+          />
+          <button onClick={release} disabled={!st.signedIn || !freeCode} className={small}>
+            Release
+          </button>
+        </div>
+        <span className="text-[11px] text-slate-500">
+          Each card can be collected by one phone only (the first to open it). If a player lost their phone, cleared their browser, or a friend scanned it first:
+          release it here, then they open it again on their own phone.
+        </span>
+        {freeMsg && <span className="text-[12px] font-semibold text-slate-300">{freeMsg}</span>}
       </div>
 
       <div className="flex flex-wrap gap-2">

@@ -7,6 +7,7 @@ import Missions, { RankBadge } from './battle/Missions';
 import { loadProgress, totalStars } from './battle/progress';
 import { addExplorer, explorerCards, EXPLORER_STYLE, QUIZ_PER_DAY, quizUnlocksLeft, useQuizUnlock as countQuizUnlock } from './explorer';
 import { thumbSources } from './HoloCard';
+import { phoneKeyParam } from './ownership';
 import { decodeCard } from './code';
 import { Edition, EDITION_STYLE, EDITIONS } from './edition';
 import { CAREER_INFO } from './pathwayContent';
@@ -22,13 +23,16 @@ import { ROLES, roleById, TRACKS, TrackId } from './roles';
 export interface MyCard {
   c: string; // 9-character card code
   w?: string; // word code
+  o?: 1; // collected on this phone (confirmed by the database)
 }
 
 /** ?m=CODE~word.CODE~word… : a whole collection in one link. */
 export function collectionLink(list: MyCard[], explored: number[] = []): string {
   const m = list.map(({ c, w }) => (w ? `${c}~${w}` : c)).join('.');
   const e = explored.length ? `&e=${explored.join('.')}` : '';
-  return `${window.location.origin}${window.location.pathname}?m=${m}${e}`;
+  // The phone id that owns the cards: opening the link on another phone moves them there.
+  const k = phoneKeyParam();
+  return `${window.location.origin}${window.location.pathname}?m=${m}${e}${k ? `&k=${k}` : ''}`;
 }
 
 export function parseCollection(m: string): MyCard[] {
@@ -549,7 +553,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
     try {
       if ((await share(null, url, 'My RP SOI Collection')) === 'none') {
         await navigator.clipboard.writeText(url);
-        setLinkMsg('Link copied. Paste it somewhere safe, like a note or a message to yourself.');
+        setLinkMsg('Link copied. Keep it somewhere safe, like a note to yourself. Don\'t share it: it moves your cards to whoever opens it.');
       } else setLinkMsg('');
     } catch (err) {
       if (!(err instanceof DOMException && err.name === 'AbortError')) {
@@ -651,7 +655,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
         <div className="flex flex-col gap-3" role="tabpanel">
           <Milestones list={list} explored={explored} />
           <p className="text-[11px] text-slate-500 text-center leading-snug px-3">
-            Your cards are kept on this phone. <b className="text-slate-400">Save my link</b> brings them all back on any phone, even if this browser is cleared.
+            Your cards are kept on this phone. <b className="text-slate-400">Save my link</b> brings them all back on any phone, even if this browser is cleared. It moves them there, so keep the link to yourself.
           </p>
         </div>
       )}

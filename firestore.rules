@@ -10,6 +10,17 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email == 'toematoe@gmail.com';
     }
 
+    // One card, one phone. Each phone signs in anonymously (nothing personal) and makes a hidden
+    // phone id, phones/{p}, holding its sign-in and a secret key. A card's owner is a phone id.
+    function phoneUid(p) {
+      return get(/databases/$(database)/documents/phones/$(p)).data.uid;
+    }
+    function isPhoneOwner(p) {
+      return request.auth != null && p is string
+        && exists(/databases/$(database)/documents/phones/$(p))
+        && phoneUid(p) == request.auth.uid;
+    }
+
     // Phones may join the wall only from 8am to 8pm Singapore time (UTC+8), which is 00:00 to 11:59 UTC.
     function wallHours() {
       return request.time.hours() < 12;
@@ -58,6 +69,22 @@ service cloud.firestore {
         && request.resource.data.at == request.time;
     }
 
+    // A phone id. Only the phone that has it may read it. A phone may make one for itself, or take
+    // one onto itself with its secret key (the player's "Save my link" link, on a new phone).
+    match /phones/{p} {
+      allow get: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create: if request.auth != null && p.size() >= 16
+        && request.resource.data.keys().hasOnly(['uid', 'key', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.key is string && request.resource.data.key.size() >= 24
+        && request.resource.data.at == request.time;
+      allow update: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'key', 'at'])
+        && request.resource.data.key == resource.data.key
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.at == request.time;
+    }
+
     match /cards/{word} {
       // Anyone can look a card up and see the wall.
       allow get, list: if true;
@@ -77,14 +104,25 @@ service cloud.firestore {
         && request.resource.data.hidden == false
         && request.resource.data.createdAt == request.time;
 
-      // The booth may only take a card off the wall (or put it back).
+      // The booth may only take a card off the wall (or put it back), and free a collected card
+      // so it can be collected again (staff menu → Release card).
       allow update: if isBooth()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden'])
-        && request.resource.data.hidden is bool;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden', 'owner', 'ownedAt'])
+        && (!('hidden' in request.resource.data) || request.resource.data.hidden is bool)
+        && !('owner' in request.resource.data && request.resource.data.owner != resource.data.get('owner', null));
 
-      // A player may add a nickname once and put the card on the wall, during wall hours.
+      // A phone collects a card: the first phone to open it. (Or moves its own card to its other
+      // phone id, when a collection link arrives on a phone that already has cards.)
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owner', 'ownedAt'])
+        && isPhoneOwner(request.resource.data.owner)
+        && (!('owner' in resource.data) || isPhoneOwner(resource.data.owner))
+        && request.resource.data.ownedAt == request.time;
+
+      // A player may add a nickname once and put the card on the wall, during wall hours, from
+      // the phone that collected the card.
       allow update: if wallHours() && wallNotEnded()
         && !('claimedAt' in resource.data)
+        && (!('owner' in resource.data) || isPhoneOwner(resource.data.owner))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'showOnWall', 'claimedAt'])
         && request.resource.data.showOnWall == true
         && request.resource.data.nickname is string

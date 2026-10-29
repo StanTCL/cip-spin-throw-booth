@@ -1,20 +1,21 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { animate, utils } from 'animejs';
+import { animate, stagger, utils } from 'animejs';
 import { AUTO_COLORS } from '../../lib/segments';
 import { createLevelReader } from '../../lib/musicLevels';
 import { reducedMotion, useMusicPlaying } from './common';
 
 /**
- * Visualizer style "Halo": the start screen's dot wheel, wrapped around the real wheel. It sits
- * inside the wheel's box, so it moves and resizes with the wheel.
- *  - rings of glassy dots just outside the rim, in the wheel's colours, see-through at rest,
+ * Visualizer style "Halo": the start screen's dot wheel, wrapped around the real wheel, in the
+ * same flat 2D look (plain dots in the wheel's colours, no shading or glow). It sits inside the
+ * wheel's box, so it moves and resizes with the wheel.
+ *  - three rings of flat dots just outside the rim, faint at rest, turning slowly,
  *  - a band of light keeps running round the rings (faster when the music is louder),
- *  - dots swell and light up with the music (bass at the top and bottom, high notes at the
- *    sides; inner rings first, outer rings when it's loud),
- *  - on each beat a ripple of light spreads round the rings from the running light, a ring of
- *    light pulses out from the rim and sparks fly off,
- *  - a soft glow in the wheel's colours behind the wheel swells with the bass.
- * The rings turn slowly the whole time. With no music the light keeps running round gently.
+ *  - dots grow and light up with the music (bass at the top and bottom, high notes at the sides;
+ *    inner ring first, outer rings when it's loud),
+ *  - on each beat a ripple runs round the rings, a thin ring pulses out from the rim, small dots
+ *    fly off, and the floating shapes give a little jump,
+ *  - flat 2D shapes (rings, squares, triangles, pluses, dots) float around the wheel, like on
+ *    the start screen.
  */
 
 const SECTORS = 42; // two dots per wheel slice
@@ -42,36 +43,100 @@ const turnDist = (a: number, b: number) => {
   return d > 0.5 ? 1 - d : d;
 };
 
-const hexA = (hex: string, a: number) => {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+/** Flat 2D shapes floating around the wheel (as on the start screen). Size and place in % of the wheel. */
+type Kind = 'ring' | 'square' | 'triangle' | 'plus' | 'dot';
+const FLOATERS: { kind: Kind; colour: string; size: number; angle: number; dist: number }[] = [
+  { kind: 'ring', colour: '#f97316', size: 7, angle: 20, dist: 0.74 },
+  { kind: 'square', colour: '#ef4444', size: 4.5, angle: 62, dist: 0.8 },
+  { kind: 'plus', colour: '#a855f7', size: 4.5, angle: 118, dist: 0.76 },
+  { kind: 'triangle', colour: '#f59e0b', size: 5.5, angle: 160, dist: 0.79 },
+  { kind: 'dot', colour: '#14b8a6', size: 2.6, angle: 205, dist: 0.72 },
+  { kind: 'ring', colour: '#3b82f6', size: 4, angle: 238, dist: 0.8 },
+  { kind: 'square', colour: '#10b981', size: 3.6, angle: 282, dist: 0.75 },
+  { kind: 'triangle', colour: '#06b6d4', size: 4.2, angle: 318, dist: 0.79 },
+  { kind: 'plus', colour: '#ec4899', size: 3.8, angle: 345, dist: 0.73 },
+];
+
+const ShapeArt: React.FC<{ kind: Kind; colour: string }> = ({ kind, colour }) => {
+  if (kind === 'ring') return <div className="w-full h-full rounded-full" style={{ border: `max(3px, 0.6vmin) solid ${colour}` }} />;
+  if (kind === 'square') return <div className="w-full h-full rounded-[18%]" style={{ border: `max(3px, 0.5vmin) solid ${colour}` }} />;
+  if (kind === 'dot') return <div className="w-full h-full rounded-full" style={{ background: colour }} />;
+  if (kind === 'triangle')
+    return (
+      <svg viewBox="0 0 100 100" className="w-full h-full overflow-visible">
+        <polygon points="50,8 94,90 6,90" fill="none" stroke={colour} strokeWidth="11" strokeLinejoin="round" />
+      </svg>
+    );
+  return (
+    <svg viewBox="0 0 100 100" className="w-full h-full overflow-visible">
+      <path d="M50 10 V90 M10 50 H90" stroke={colour} strokeWidth="16" strokeLinecap="round" />
+    </svg>
+  );
 };
+
 
 const Halo: React.FC = () => {
   const root = useRef<HTMLDivElement>(null);
   const spinner = useRef<HTMLDivElement>(null);
-  const glow = useRef<HTMLDivElement>(null);
   const dots = useMemo(haloDots, []);
   const active = useMusicPlaying();
 
   // The rings and the glow turn slowly, always.
   useEffect(() => {
-    if (reducedMotion() || !spinner.current || !glow.current) return;
+    if (reducedMotion() || !spinner.current) return;
     const a = animate(spinner.current, { rotate: [{ from: 0, to: 360 }], duration: 70000, ease: 'linear', loop: true });
-    const b = animate(glow.current, { rotate: [{ from: 0, to: -360 }], duration: 90000, ease: 'linear', loop: true });
     return () => {
       a.pause();
-      b.pause();
+    };
+  }, []);
+
+  // The shapes pop in, then drift around (like the start screen).
+  useEffect(() => {
+    const el = root.current;
+    if (!el || reducedMotion()) return;
+    const shapes = Array.from(el.querySelectorAll<HTMLElement>('[data-float]'));
+    let alive = true;
+    const running: { pause: () => unknown }[] = [];
+    const drift = (sh: HTMLElement) => {
+      if (!alive) return;
+      const w = el.clientWidth || 500;
+      running.push(
+        animate(sh, {
+          x: (utils.random(-60, 60) / 1000) * w,
+          y: (utils.random(-60, 60) / 1000) * w,
+          rotate: utils.random(-160, 160),
+          duration: utils.random(4200, 7000),
+          ease: 'inOutSine',
+          onComplete: () => drift(sh),
+        }),
+      );
+    };
+    shapes.forEach((sh, i) =>
+      running.push(
+        animate(sh, {
+          scale: [0, 1],
+          opacity: [0, 0.85],
+          rotate: [-90, 0],
+          duration: 900,
+          delay: 300 + i * 120,
+          ease: 'outElastic(1, .6)',
+          onComplete: () => drift(sh),
+        }),
+      ),
+    );
+    return () => {
+      alive = false;
+      running.forEach((r) => r.pause());
     };
   }, []);
 
   useEffect(() => {
     const el = root.current;
-    const g = glow.current;
-    if (!el || !g) return;
+    if (!el) return;
     const dotEls = Array.from(el.querySelectorAll<HTMLElement>('[data-hdot]'));
     const rings = Array.from(el.querySelectorAll<HTMLElement>('[data-bring]'));
     const sparks = Array.from(el.querySelectorAll<HTMLElement>('[data-spark]'));
+    const floaters = Array.from(el.querySelectorAll<HTMLElement>('[data-bump]'));
     const running: { pause: () => unknown }[] = [];
     let alive = true;
     let raf = 0;
@@ -93,16 +158,20 @@ const Halo: React.FC = () => {
     let head = 0; // the running light's angle
     let last = performance.now();
     let energy = 0;
-    let glowLevel = 0.3;
     let ripple = { t: -1e9, a: 0, power: 0 };
     let nextIdleRipple = performance.now() + 2500;
 
     const beat = (strength: number, now: number) => {
       ripple = { t: now, a: head, power: 0.55 + strength * 0.45 };
+      running.push(
+        animate(floaters, {
+          scale: [{ to: 1.25 + strength * 0.3, duration: 120, ease: 'outQuad' }, { to: 1, duration: 600, ease: 'outElastic(1, .5)' }],
+          delay: stagger(25, { from: 'random' }),
+        }),
+      );
       const ring = rings[nextRing++ % rings.length];
       const c = AUTO_COLORS[utils.random(0, AUTO_COLORS.length - 1)];
-      ring.style.borderColor = hexA(c, 0.9);
-      ring.style.boxShadow = `0 0 16px 2px ${hexA(c, 0.8)}, inset 0 0 16px 2px ${hexA(c, 0.5)}`;
+      ring.style.borderColor = c;
       running.push(animate(ring, { scale: [{ from: 1, to: 1.16 + strength * 0.14 }], opacity: [{ from: 0.75, to: 0 }], duration: 950, ease: 'outExpo' }));
       const count = 2 + Math.round(strength * 4);
       for (let k = 0; k < count; k++) {
@@ -111,8 +180,7 @@ const Halo: React.FC = () => {
         const from = 0.6;
         const to = 0.68 + Math.random() * 0.1 + strength * 0.05;
         const sc = AUTO_COLORS[utils.random(0, AUTO_COLORS.length - 1)];
-        sp.style.background = `radial-gradient(circle at 35% 30%, #fff, ${sc} 55%, ${hexA(sc, 0.3)})`;
-        sp.style.boxShadow = `0 0 10px 2px ${hexA(sc, 0.8)}`;
+        sp.style.background = sc;
         running.push(
           animate(sp, {
             left: [{ from: `${50 + Math.sin(ang) * from * 100}%`, to: `${50 + Math.sin(ang) * to * 100}%` }],
@@ -131,11 +199,9 @@ const Halo: React.FC = () => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       let levels: Float32Array | null = null;
-      let bass = 0;
       if (read) {
         const f = read(now);
         levels = f.levels;
-        bass = f.bass;
         let sum = 0;
         for (let s = 0; s < SECTORS; s++) sum += levels[s];
         energy = energy * 0.9 + (sum / SECTORS) * 0.1;
@@ -167,8 +233,6 @@ const Halo: React.FC = () => {
         }
         paint(i, Math.min(1, Math.max(music * 0.9, chase, rip)));
       }
-      glowLevel = glowLevel * 0.85 + (read ? 0.24 + bass * 0.5 : 0.28 + Math.sin(now / 900) * 0.06) * 0.15;
-      g.style.opacity = glowLevel.toFixed(3);
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
@@ -179,11 +243,8 @@ const Halo: React.FC = () => {
     };
   }, [active, dots]);
 
-  const conic = `conic-gradient(${[...AUTO_COLORS, AUTO_COLORS[0]].join(', ')})`;
   return (
     <div ref={root} className="absolute inset-0 pointer-events-none" aria-hidden="true">
-      {/* Glow behind the wheel */}
-      <div ref={glow} className="absolute -inset-[10%] rounded-full" style={{ background: conic, filter: 'blur(48px)', opacity: 0.28, willChange: 'transform, opacity' }} />
       {/* Beat rings */}
       {Array.from({ length: BEAT_RINGS }, (_, i) => (
         <div key={i} data-bring className="absolute inset-[1%] rounded-full" style={{ border: '2px solid #fff', opacity: 0, willChange: 'transform, opacity' }} />
@@ -192,7 +253,7 @@ const Halo: React.FC = () => {
       <div ref={spinner} className="absolute inset-0">
         {dots.map((d, i) => {
           const c = AUTO_COLORS[Math.floor((d.s * AUTO_COLORS.length) / SECTORS) % AUTO_COLORS.length];
-          const size = 1.55 + d.r * 0.25; // % of the wheel
+          const size = 1.3 + d.r * 0.2; // % of the wheel
           return (
             <div
               key={i}
@@ -205,9 +266,7 @@ const Halo: React.FC = () => {
                 height: `${size}%`,
                 marginLeft: `${-size / 2}%`,
                 marginTop: `${-size / 2}%`,
-                // Glass bead: a bright highlight, the colour, and a see-through edge.
-                background: `radial-gradient(circle at 34% 30%, rgba(255,255,255,.9) 0 14%, ${hexA(c, 0.85)} 40%, ${hexA(c, 0.45)} 72%, ${hexA(c, 0.2)} 100%)`,
-                boxShadow: `0 0 10px 1px ${hexA(c, 0.65)}, inset 0 0 0 1px rgba(255,255,255,.28)`,
+                background: c, // flat, like the start screen
                 opacity: 0.22,
                 transform: 'scale(.72)',
                 willChange: 'transform, opacity',
@@ -216,9 +275,34 @@ const Halo: React.FC = () => {
           );
         })}
       </div>
+      {/* Flat shapes floating around the wheel */}
+      {FLOATERS.map((f, i) => {
+        const a = (f.angle * Math.PI) / 180;
+        return (
+          <div
+            key={i}
+            data-float
+            className="absolute"
+            style={{
+              left: `${50 + Math.sin(a) * f.dist * 100}%`,
+              top: `${50 - Math.cos(a) * f.dist * 100}%`,
+              width: `${f.size}%`,
+              height: `${f.size}%`,
+              marginLeft: `${-f.size / 2}%`,
+              marginTop: `${-f.size / 2}%`,
+              opacity: 0,
+              willChange: 'transform',
+            }}
+          >
+            <div data-bump className="w-full h-full">
+              <ShapeArt kind={f.kind} colour={f.colour} />
+            </div>
+          </div>
+        );
+      })}
       {/* Sparks */}
       {Array.from({ length: SPARKS }, (_, i) => (
-        <div key={i} data-spark className="absolute w-[2%] aspect-square -ml-[1%] -mt-[1%] rounded-full" style={{ opacity: 0, left: '50%', top: '50%' }} />
+        <div key={i} data-spark className="absolute w-[1.5%] aspect-square -ml-[0.75%] -mt-[0.75%] rounded-full" style={{ opacity: 0, left: '50%', top: '50%' }} />
       ))}
     </div>
   );

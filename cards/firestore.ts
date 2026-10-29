@@ -122,6 +122,31 @@ export function createFirestoreStore(config: Config): CardStore {
       else await setDoc(ref, { lastDay: day, closesAt: Timestamp.fromMillis(closesAtMs(day)) });
     },
 
+    async setTvMusic(m: { playing: boolean; pos: number; dur: number }) {
+      // firestore.rules: anyone may set exactly these fields (the TV isn't signed in).
+      await setDoc(doc(db, 'config', 'music'), {
+        playing: m.playing,
+        pos: Math.max(0, Math.min(3599, m.pos)),
+        dur: Math.max(1, Math.min(3599, m.dur)),
+        at: serverTimestamp(),
+      });
+    },
+
+    watchTvMusic(cb) {
+      return onSnapshot(
+        doc(db, 'config', 'music'),
+        { includeMetadataChanges: false },
+        (snap) => {
+          if (!snap.exists()) return cb(null);
+          const d = snap.data({ serverTimestamps: 'estimate' });
+          const at = ms(d.at);
+          if (at === null) return cb(null);
+          cb({ playing: !!d.playing, pos: +d.pos || 0, dur: +d.dur || 0, at, receivedAt: Date.now(), live: !snap.metadata.fromCache && !snap.metadata.hasPendingWrites });
+        },
+        () => cb(null),
+      );
+    },
+
     async highestSerial(lo: number, hi: number) {
       // One field only (range + order on serial): no extra index needed.
       const snap = await getDocs(query(cards, where('serial', '>=', lo), where('serial', '<=', hi), orderBy('serial', 'desc'), limit(1)));

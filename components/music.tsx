@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { animate, stagger, utils } from 'animejs';
-import { Play, Pause, Volume2, VolumeX, Music2, AudioLines } from 'lucide-react';
+import { Play, Pause, Volume2, VolumeX, Music2, AudioLines, Tv } from 'lucide-react';
 import { LyricLine } from '../types';
 import { trackMusic } from '../lib/musicBus';
-import { boothAudio, useBoothAudio } from '../lib/boothAudio';
+import { boothAudio, useBoothAudio, useFollowsTv } from '../lib/boothAudio';
 
 /**
  * The music player and lyrics, as pieces any booth screen can place (the wheel screen and the
@@ -35,6 +35,8 @@ export interface Song {
   volume: number;
   /** False when this station's sound is set to Effects only / Silent: play is switched off. */
   allowed: boolean;
+  /** The TV is playing the song: this player follows it (no sound here; play / pause are off). */
+  followsTv: boolean;
   toggle: () => void;
   seekTo: (fraction: number) => void;
   setVolume: (v: number) => void;
@@ -46,6 +48,8 @@ export interface Song {
  */
 export function useSong(ownUrl: string, allowed = true): Song {
   const shared = useBoothAudio();
+  const tvLeads = useFollowsTv();
+  const followsTv = !!shared && tvLeads;
   const [own, setOwn] = useState<HTMLAudioElement | null>(null);
   const el = shared ?? own;
   const [playing, setPlaying] = useState(false);
@@ -113,8 +117,9 @@ export function useSong(ownUrl: string, allowed = true): Song {
     duration,
     volume,
     allowed,
+    followsTv,
     toggle: () => {
-      if (!el || !allowed) return;
+      if (!el || !allowed || followsTv) return;
       if (el.paused) {
         boothAudio.userPaused = false;
         el.play().catch(() => setPlaying(false));
@@ -124,7 +129,7 @@ export function useSong(ownUrl: string, allowed = true): Song {
       }
     },
     seekTo: (f) => {
-      if (!el || !duration) return;
+      if (!el || !duration || followsTv) return;
       el.currentTime = Math.max(0, Math.min(1, f)) * duration;
     },
     setVolume: (v) => {
@@ -244,18 +249,27 @@ export const PlayerBody: React.FC<{
         data-music-control
         onMouseDown={(e) => e.stopPropagation()}
         onClick={song.toggle}
-        disabled={!song.allowed}
-        aria-label={song.playing ? 'Pause music' : 'Play music'}
-        title={song.allowed ? undefined : 'Music is off at this station (staff menu → Sound)'}
-        className="flex-shrink-0 w-10 h-10 md:w-12 md:h-12 bg-red-600 hover:bg-red-500 disabled:bg-slate-600 disabled:cursor-not-allowed rounded-full flex items-center justify-center text-white transition-all active:scale-90 shadow-lg shadow-red-600/20 cursor-pointer"
+        disabled={!song.allowed || song.followsTv}
+        aria-label={song.followsTv ? 'Playing on the TV' : song.playing ? 'Pause music' : 'Play music'}
+        title={song.followsTv ? 'The TV is playing the music; this laptop follows along quietly' : song.allowed ? undefined : 'Music is off at this station (staff menu → Sound)'}
+        className={`flex-shrink-0 w-10 h-10 md:w-12 md:h-12 rounded-full flex items-center justify-center text-white transition-all active:scale-90 shadow-lg cursor-pointer disabled:cursor-not-allowed ${
+          song.followsTv ? 'bg-red-600/80 shadow-red-600/20' : 'bg-red-600 hover:bg-red-500 disabled:bg-slate-600 shadow-red-600/20'
+        }`}
       >
-        {song.playing ? <Pause className="w-5 h-5 md:w-6 md:h-6 fill-current" /> : <Play className="w-5 h-5 md:w-6 md:h-6 fill-current translate-x-[1px]" />}
+        {song.followsTv ? (
+          <Tv className="w-5 h-5 md:w-6 md:h-6" />
+        ) : song.playing ? (
+          <Pause className="w-5 h-5 md:w-6 md:h-6 fill-current" />
+        ) : (
+          <Play className="w-5 h-5 md:w-6 md:h-6 fill-current translate-x-[1px]" />
+        )}
       </button>
 
       <div className="flex-1 flex flex-col gap-1.5 min-w-0 select-none">
         <div className="flex items-center gap-2 px-0.5">
           <MiniEq on={song.playing} />
           <span className={`text-[9px] md:text-[10px] font-black uppercase tracking-[0.2em] whitespace-nowrap ${muted}`}>CIP Theme Song</span>
+          {song.followsTv && <span className="text-[9px] md:text-[10px] font-black uppercase tracking-[0.15em] whitespace-nowrap text-red-500">· on the TV</span>}
         </div>
         <div className="flex items-center gap-2">
           {/* Progress: click to jump */}
@@ -271,8 +285,8 @@ export const PlayerBody: React.FC<{
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(progress)}
-            className="relative flex-1 h-3 flex items-center cursor-pointer group/seek"
-            title="Click to jump"
+            className={`relative flex-1 h-3 flex items-center group/seek ${song.followsTv ? '' : 'cursor-pointer'}`}
+            title={song.followsTv ? 'Following the TV' : 'Click to jump'}
           >
             <div className={`relative h-1.5 w-full rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-white/10'}`}>
               <div className="absolute inset-y-0 left-0 rounded-full bg-red-600" style={{ width: `${progress}%` }} />
@@ -300,7 +314,7 @@ export const PlayerBody: React.FC<{
         >
           <AudioLines className="w-3.5 h-3.5 md:w-4 md:h-4" />
         </button>
-        <div className="hidden sm:flex items-center gap-1.5 ml-1">
+        <div className={`${song.followsTv ? 'hidden' : 'hidden sm:flex'} items-center gap-1.5 ml-1`}>
           <button onClick={() => song.setVolume(song.volume > 0 ? 0 : 0.5)} className={`cursor-pointer ${muted} hover:text-red-500`} title="Mute">
             {song.volume > 0 ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>

@@ -268,7 +268,7 @@ The wheel screen has three separate music parts. Move and resize each one with s
 1. **Music player** (bottom right): play / pause, click the bar to jump in the song, volume. The ♪ button shows or hides the lyrics; the bars button shows or hides the visualizer.
 2. **Lyrics**: the line being sung, word by word, with a bar showing how long the line lasts and the next line underneath.
 3. **Music visualizer**: three styles to choose from in staff menu → **Wheel → Music visualizer** (switches straight away):
-   - **Wheel halo** (default): drawn behind and around the wheel itself, so it moves and resizes with the wheel. A soft glow in the wheel's colours sits behind it and swells with the bass; a ring of light rays just outside the rim stretches out with the music and turns slowly; on each beat a ring of light pulses out and sparks fly off. With no music the rays ripple round the wheel in a slow wave.
+   - **Halo** (default): the start screen's dot wheel wrapped around the real wheel, so it moves and resizes with it. Rings of glassy, see-through dots in the wheel's colours sit just outside the rim and turn slowly; a band of light keeps running round them (faster when the music is louder); dots swell and light up with the music; on each beat a ripple of light spreads round the rings, a ring of light pulses out and sparks fly off. A soft glow in the wheel's colours sits behind the wheel and swells with the bass.
    - **Dots**: a field of dots in the wheel's colours (bottom left); on each beat the columns jump in a wave and a colourful shape pops out and floats away.
    - **Bars**: classic bouncing bars in the wheel's colours (bottom left).
 

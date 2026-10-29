@@ -132,9 +132,11 @@ const Wheel: React.FC<WheelProps> = ({ rotation, segments, isSpinning, theme, id
       {/* Domed hub cap (stays upright) */}
       <div
         className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[30%] aspect-square rounded-full flex items-center justify-center z-20 ${
-          isLight ? 'bg-white' : 'bg-slate-900'
+          isLight ? 'bg-white' : ''
         }`}
         style={{
+          // Deep navy blue, so the orange CIP stands out (blue is orange's opposite).
+          background: isLight ? undefined : 'radial-gradient(circle at 42% 30%, #2547a8 0%, #1a2f7a 38%, #0f1d52 72%, #0a1438 100%)',
           boxShadow: `0 10px 30px rgba(0,0,0,.55), inset 0 -10px 22px rgba(0,0,0,.45), inset 0 8px 18px rgba(255,255,255,${isLight ? 0.9 : 0.18}), 0 0 0 6px ${frame.b}, 0 0 0 9px ${frame.edge}`,
         }}
       >

@@ -386,7 +386,29 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
         <div data-own="taken" className="w-full max-w-sm rounded-2xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-center">
           <p className="text-base font-black text-amber-200">🔒 Already collected</p>
           <p className="text-sm text-slate-300 mt-1">This card was collected on another phone first, so it can't be added to this one. You can still look at it.</p>
-          <p className="text-xs text-slate-400 mt-2">Is it your card? Ask at the booth. Want your own? Play Spin &amp; Throw at the CIP booth!</p>
+        </div>
+      )}
+      {taken && word && (
+        <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-white/5 px-4 py-3 flex flex-col gap-2">
+          <p className="text-sm font-black text-white">Is this your card?</p>
+          <ol className="text-sm text-slate-300 list-decimal pl-5 flex flex-col gap-1">
+            <li>Show this screen to the staff at the CIP booth.</li>
+            <li>
+              They free your card with its code:{' '}
+              <b className="text-white whitespace-nowrap" data-code="word">{displayWordCode(word)}</b>
+            </li>
+            <li>Then tap <b className="text-white">Try again</b> on this phone.</li>
+          </ol>
+          <button
+            onClick={() => {
+              setOwn('checking');
+              setTries((t) => t + 1);
+            }}
+            className="self-start mt-1 px-4 py-2 rounded-xl bg-red-600 active:bg-red-500 text-xs font-black uppercase tracking-wider"
+          >
+            Try again
+          </button>
+          <p className="text-xs text-slate-500">Not yours? Play Spin &amp; Throw at the CIP booth to win your own card!</p>
         </div>
       )}
       <div ref={wrap} className="relative flex items-center justify-center">

@@ -70,7 +70,7 @@ const Root: React.FC = () => {
   let screen: React.ReactNode;
   switch (session.stage) {
     case 'spin':
-      screen = <App onAnswered={onAnswered} onResultClosed={onResultClosed} visualizerStyle={config.visualizerStyle} />;
+      screen = <App onAnswered={onAnswered} onResultClosed={onResultClosed} visualizerStyle={config.visualizerStyle} musicAllowed={config.sound === 'full'} />;
       break;
     case 'attract':
       screen = (
@@ -112,7 +112,7 @@ const Root: React.FC = () => {
       break;
     case 'throw':
       screen = (
-        <ThrowTest dartsEarned={session.dartsEarned} zoneSize={config.playZone} onZoneChange={setZone} onContinue={throwDone} />
+        <ThrowTest dartsEarned={session.dartsEarned} zoneSize={config.playZone} onZoneChange={setZone} onContinue={throwDone} visualizerStyle={config.visualizerStyle} musicAllowed={config.sound === 'full'} />
       );
       break;
     case 'reveal':

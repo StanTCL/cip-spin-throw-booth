@@ -46,6 +46,18 @@ service cloud.firestore {
         && request.resource.data.at == request.time;
     }
 
+    // Cards unlocked on phones (career quiz, a new career from a card pack, a rarity upgrade), so
+    // the wall can count them. Phones aren't signed in, so anyone may add one, but only with
+    // these four fields and nothing personal. Anyone may count them. Nobody may change or delete.
+    match /unlocks/{id} {
+      allow get, list: if true;
+      allow create: if request.resource.data.keys().hasOnly(['day', 'kind', 'roleId', 'at'])
+        && request.resource.data.day is string && request.resource.data.day.size() == 10
+        && request.resource.data.kind in ['quiz', 'pack', 'upgrade']
+        && request.resource.data.roleId is int && request.resource.data.roleId >= 1 && request.resource.data.roleId <= 25
+        && request.resource.data.at == request.time;
+    }
+
     match /cards/{word} {
       // Anyone can look a card up and see the wall.
       allow get, list: if true;

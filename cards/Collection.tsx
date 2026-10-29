@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { toBlob } from 'html-to-image';
 import { Compass, Gem, Lightbulb, Star, Target, Trophy } from 'lucide-react';
 import Quest from './Quest';
+import { logPhoneUnlock } from './phoneStats';
 import Missions, { RankBadge } from './battle/Missions';
 import { loadProgress, totalStars } from './battle/progress';
 import { addExplorer, explorerCards, EXPLORER_STYLE, QUIZ_PER_DAY, quizUnlocksLeft, useQuizUnlock as countQuizUnlock } from './explorer';
@@ -462,8 +463,17 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   const [explored, setExplored] = useState<number[]>(explorerCards);
   const [, setMissionTick] = useState(0);
   const [quizLeft, setQuizLeft] = useState(quizUnlocksLeft);
+  // The career quiz: a random career you don't have yet (from the main button, or after a mission).
+  const notOwned = ROLES.filter((r) => !list.some(({ c }) => decodeCard(c)?.roleId === r.id) && !explored.includes(r.id));
+  const startQuiz = () => {
+    if (!notOwned.length || quizLeft <= 0) return;
+    setQuiz(notOwned[Math.floor(Math.random() * notOwned.length)].id);
+  };
   const unlocked = React.useCallback((roleId: number) => {
-    if (!explorerCards().includes(roleId)) countQuizUnlock();
+    if (!explorerCards().includes(roleId)) {
+      countQuizUnlock();
+      logPhoneUnlock('quiz', roleId);
+    }
     addExplorer([roleId]);
     setExplored(explorerCards());
     setQuizLeft(quizUnlocksLeft());
@@ -559,6 +569,24 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
     <div className="w-full flex flex-col gap-4 pb-24">
       <Title list={list} explored={explored} />
 
+      {/* The career quiz, right at the top */}
+      {notOwned.length > 0 && (
+        <button
+          onClick={startQuiz}
+          disabled={quizLeft <= 0}
+          className="rounded-2xl border border-cyan-300/50 bg-gradient-to-r from-cyan-500/20 to-cyan-400/5 px-3 py-2.5 text-left flex items-center gap-3 active:scale-[0.98] transition-transform disabled:opacity-60"
+        >
+          <span className="text-3xl">🧠</span>
+          <span className="flex-1 leading-snug">
+            <span className="block text-[15px] font-black text-cyan-100">Career quiz</span>
+            <span className="block text-[12px] font-bold text-slate-300">
+              {quizLeft > 0 ? `Answer 3 questions to unlock a new career · ${quizLeft} of ${QUIZ_PER_DAY} left today` : `All ${QUIZ_PER_DAY} quiz unlocks used today: more tomorrow!`}
+            </span>
+          </span>
+          {quizLeft > 0 && <span className="text-cyan-200 text-lg font-black">▸</span>}
+        </button>
+      )}
+
       <div role="tablist" className="sticky top-0 z-10 -mx-1 px-1 py-1.5 bg-slate-950/95 backdrop-blur">
         <div className="grid grid-cols-4 gap-1 rounded-2xl bg-white/5 p-1">
           {tabs.map((t) => (
@@ -628,11 +656,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
         </div>
       )}
 
-      {tab === 'missions' && <Missions list={list} explored={explored} onUnlockMore={() => {
-            setTab('cards');
-            setView('set');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }} onProgress={() => {
+      {tab === 'missions' && <Missions list={list} explored={explored} quiz={notOwned.length ? { left: quizLeft, open: startQuiz } : null} onUnlockMore={startQuiz} onProgress={() => {
             setMissionTick((n) => n + 1);
             setExplored(explorerCards());
           }} />}

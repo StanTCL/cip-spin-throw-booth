@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import { decodeCard } from "../code";
 import { addExplorer } from "../explorer";
+import { logPhoneUnlock } from "../phoneStats";
 import { randomRole, roleById } from "../roles";
 import type { MyCard } from "../Collection";
 import { Battle } from "./Battle";
@@ -63,11 +64,15 @@ import {
   recordShift,
   claimPack,
   claimPromotion,
+  saveUpgrade,
   starsOf,
   totalStars,
 } from "./progress";
 import { TYPES } from "./types";
 import { drawMission } from "./draw";
+import { RARITY_LADDER, readyCount, upgradeStatus } from "./upgrade";
+import { EDITION_STYLE, type Edition } from "../edition";
+import { EXPLORER_STYLE } from "../explorer";
 
 /**
  * Level Up: Missions. A single-player, turn-based card battle on the phone with the cards
@@ -130,6 +135,13 @@ function markSeen(f: Feature) {
   }
 }
 
+/** The career quiz, from the collection: how many unlocks are left today and how to open one. */
+export interface QuizEntry {
+  left: number;
+  open: () => void;
+}
+const QuizContext = React.createContext<QuizEntry | null>(null);
+
 const NewBadge: React.FC = () => (
   <span
     className="absolute -top-2 -right-1 z-10 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white shadow-lg"
@@ -146,7 +158,9 @@ export const Missions: React.FC<{
   explored: number[];
   onProgress?: () => void;
   onUnlockMore?: () => void;
-}> = ({ list, explored, onProgress, onUnlockMore }) => {
+  /** The career quiz (offered after an Intern win). */
+  quiz?: QuizEntry | null;
+}> = ({ list, explored, onProgress, onUnlockMore, quiz = null }) => {
   const [progress, setProgress] = useState<MissionProgress>(loadProgress);
   const [mode, setMode] = useState<Mode | null>(null);
   const [seen, setSeen] = useState<Feature[]>(seenFeatures);
@@ -167,6 +181,22 @@ export const Missions: React.FC<{
       ? progress.daily.streak
       : 0;
   const twist = modifierLabel(daily.modifier);
+  const [upgrading, setUpgrading] = useState(false);
+  const homeRoster = useMemo(() => buildRoster(list, explored, progress), [list, explored, progress]);
+  const canUpgrade = readyCount(homeRoster, progress);
+
+  if (upgrading)
+    return (
+      <Upgrades
+        roster={homeRoster}
+        progress={progress}
+        onChange={(p) => {
+          setProgress(p);
+          onProgress?.();
+        }}
+        onClose={() => setUpgrading(false)}
+      />
+    );
 
   return (
     <div className="flex flex-col gap-3" role="tabpanel">
@@ -192,6 +222,30 @@ export const Missions: React.FC<{
           )}
         </div>
       </div>
+
+      {/* Rarity upgrades: wins, duplicates and ranks raise a card one rarity at a time */}
+      {progress.wins > 0 && (
+        <button
+          onClick={() => setUpgrading(true)}
+          className={`relative rounded-2xl border px-3 py-2.5 text-left flex items-center gap-3 active:scale-[0.98] transition-transform ${
+            canUpgrade ? "border-amber-300/60 bg-amber-400/15" : "border-white/10 bg-white/5"
+          }`}
+        >
+          <span className="text-2xl">⬆️</span>
+          <span className="flex-1 leading-snug">
+            <span className={`block text-[14px] font-black ${canUpgrade ? "text-amber-100" : "text-slate-100"}`}>Upgrade card rarity</span>
+            <span className="block text-[12px] font-bold text-slate-400">
+              {canUpgrade ? `${canUpgrade} card${canUpgrade === 1 ? "" : "s"} ready to upgrade!` : "Win missions, collect duplicates, get promoted"}
+            </span>
+          </span>
+          {canUpgrade > 0 && (
+            <span className="w-7 h-7 rounded-full bg-amber-400 text-slate-950 text-sm font-black flex items-center justify-center" style={{ animation: "m-bounce 1.2s ease-in-out infinite" }}>
+              {canUpgrade}
+            </span>
+          )}
+          <span className="text-slate-300 font-black">▸</span>
+        </button>
+      )}
 
       {onUnlockMore &&
         new Set([...list.map(({ c }) => decodeCard(c)?.roleId), ...explored])
@@ -393,6 +447,7 @@ export const Missions: React.FC<{
       <MissionLog progress={progress} />
 
       {mode && (
+        <QuizContext.Provider value={quiz}>
         <Flow
           mode={mode}
           levelsOn={on.levels}
@@ -406,6 +461,7 @@ export const Missions: React.FC<{
           }}
           onRecorded={setProgress}
         />
+        </QuizContext.Provider>
       )}
     </div>
   );
@@ -598,6 +654,107 @@ interface Outcome {
   dailyFirst?: boolean;
 }
 
+// ---------- rarity upgrades ----------
+
+const rarityName = (r: Fighter["edition"]) =>
+  r === "explorer" ? EXPLORER_STYLE.name : r === "starter" ? "Starter" : EDITION_STYLE[r].name;
+const rarityColour = (r: Fighter["edition"]) =>
+  r === "explorer" ? EXPLORER_STYLE.colour : r === "starter" ? "#f97316" : EDITION_STYLE[r].colour;
+
+const Upgrades: React.FC<{
+  roster: Fighter[];
+  progress: MissionProgress;
+  onChange: (p: MissionProgress) => void;
+  onClose: () => void;
+}> = ({ roster, progress, onChange, onClose }) => {
+  const [flash, setFlash] = useState<number | null>(null);
+  const cards = roster
+    .filter((f) => f.roleId > 0)
+    .map((f) => ({ f, st: upgradeStatus(f, progress) }))
+    // Ready first, then the closest to the next step.
+    .sort((a, b) => Number(b.st.ready) - Number(a.st.ready) || RARITY_LADDER.indexOf(b.f.edition) - RARITY_LADDER.indexOf(a.f.edition));
+  const upgrade = (f: Fighter, to: Edition) => {
+    onChange(saveUpgrade(f.roleId, to));
+    logPhoneUnlock("upgrade", f.roleId);
+    setFlash(f.roleId);
+    buzz([20, 40, 20]);
+    confetti({ particleCount: 70, spread: 70, origin: { y: 0.4 }, colors: [rarityColour(to), "#ffffff", "#f59e0b"] });
+  };
+  const Bar: React.FC<{ icon: string; label: string; have: number; need: number }> = ({ icon, label, have, need }) =>
+    need <= 0 ? null : (
+      <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-black ${have >= need ? "bg-emerald-500/20 text-emerald-200" : "bg-white/10 text-slate-300"}`}>
+        {icon} {Math.min(have, need)}/{need} {label}
+      </span>
+    );
+  return (
+    <Overlay label="Upgrade card rarity" tint="#f59e0b">
+      <div className="flex items-center justify-between">
+        <button onClick={onClose} className="text-sm font-black text-slate-300 active:text-white">
+          ‹ Missions
+        </button>
+      </div>
+      <div className="text-center">
+        <h2 className="text-2xl font-black italic uppercase tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-400 to-red-500 pr-1">
+          Upgrade card rarity
+        </h2>
+        <p className="text-[12px] font-bold text-slate-400 leading-snug">
+          One step at a time, up to Legendary. Each step asks for more wins with that career, more duplicates from card packs and a higher rank. A rarer card is stronger in missions.
+        </p>
+      </div>
+      {cards.length === 0 && <p className="text-center text-sm text-slate-400">No cards yet.</p>}
+      <div className="flex flex-col gap-2">
+        {cards.map(({ f, st }) => (
+          <div
+            key={f.roleId}
+            className={`flex items-center gap-3 rounded-2xl p-2.5 border ${st.ready ? "border-amber-300/60 bg-amber-400/10" : "border-white/10 bg-white/5"}`}
+            style={flash === f.roleId ? { animation: "m-stamp 450ms ease-out both" } : undefined}
+          >
+            <Art f={f} className="w-14 shrink-0" />
+            <div className="flex-1 min-w-0 flex flex-col gap-1">
+              <span className="text-[14px] font-black leading-tight">{f.name}</span>
+              <span className="text-[12px] font-black">
+                <span style={{ color: rarityColour(st.from) }}>{rarityName(st.from)}</span>
+                {st.to && (
+                  <>
+                    <span className="text-slate-500"> ▸ </span>
+                    <span style={{ color: rarityColour(st.to) }}>{rarityName(st.to)}</span>
+                  </>
+                )}
+                {!st.to && <span className="text-slate-400"> · top rarity!</span>}
+              </span>
+              {st.need && (
+                <span className="flex flex-wrap gap-1">
+                  <Bar icon="🏆" label="wins" have={st.have.wins} need={st.need.wins} />
+                  <Bar icon="🃏" label="duplicates" have={st.have.duplicates} need={st.need.duplicates} />
+                  {st.need.rank > 0 && (
+                    <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-black ${st.have.rank >= st.need.rank ? "bg-emerald-500/20 text-emerald-200" : "bg-white/10 text-slate-300"}`}>
+                      ▲ {RANKS[st.need.rank]}
+                    </span>
+                  )}
+                </span>
+              )}
+            </div>
+            {st.ready && st.to && (
+              <button onClick={() => upgrade(f, st.to!)} className="shrink-0 rounded-xl bg-amber-400 active:bg-amber-300 text-slate-950 px-3 py-2 text-[12px] font-black uppercase">
+                Upgrade
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </Overlay>
+  );
+};
+
+/** Your team to pick from: the CIP Student plus your best version of each career you have. */
+function buildRoster(list: MyCard[], explored: number[], progress: MissionProgress): Fighter[] {
+  const booth = list
+    .map(({ c }) => decodeCard(c))
+    .filter((d): d is NonNullable<typeof d> => !!d)
+    .map((d) => ({ roleId: d.roleId, edition: d.edition }));
+  return [makeFighter(0, "starter", progress.ranks[0] ?? 0), ...rosterFrom(booth, explored, progress.ranks, progress.xp, progress.upgrades)];
+}
+
 const Flow: React.FC<{
   mode: Mode;
   levelsOn: boolean;
@@ -608,25 +765,12 @@ const Flow: React.FC<{
   onRecorded: (p: MissionProgress) => void;
 }> = ({ mode, levelsOn, list, explored, progress, onClose, onRecorded }) => {
   const [recruited, setRecruited] = useState<number[]>([]);
-  const roster = useMemo(() => {
-    const booth = list
-      .map(({ c }) => decodeCard(c))
-      .filter((d): d is NonNullable<typeof d> => !!d)
-      .map((d) => ({ roleId: d.roleId, edition: d.edition }));
-    return [
-      makeFighter(0, "starter", progress.ranks[0] ?? 0),
-      ...rosterFrom(
-        booth,
-        [...explored, ...recruited],
-        progress.ranks,
-        progress.xp,
-      ),
-    ];
-  }, [list, explored, recruited, progress]);
+  const roster = useMemo(() => buildRoster(list, [...explored, ...recruited], progress), [list, explored, recruited, progress]);
   const owned = useMemo(() => new Set(roster.map((f) => f.roleId)), [roster]);
   const onRecruit = (id: number, isNew: boolean) => {
     if (isNew) {
       addExplorer([id]);
+      logPhoneUnlock("pack", id);
       setRecruited((r) => [...r, id]);
     } else onRecorded(addXp(id));
   };
@@ -733,8 +877,8 @@ const MissionRun: React.FC<{
     const over = capped && isOverqualified(level, s.team);
     const stars = earnedStars(s);
     const boss = mission.id === BOSS_ID;
-    // Promoted once per level: replaying the boss doesn't keep raising the team's rank.
-    const promote = boss && won && !over && claimPromotion(level);
+    // Promoted once per level per day: replaying the boss the same day doesn't promote again.
+    const promote = boss && won && !over && claimPromotion(level, localDate());
     const after = recordResult(
       mission.id,
       level,
@@ -1525,6 +1669,7 @@ const Result: React.FC<{
 }) => {
   const { state: s, stars, before, after, pack, overqualified } = outcome;
   const won = s.status === "won";
+  const quiz = React.useContext(QuizContext);
   const m = s.mission;
   const level = LEVELS[s.level];
   const yours = new Set(s.team.map((f) => f.roleId));
@@ -1711,6 +1856,23 @@ const Result: React.FC<{
           )}
           <span>· tap in the green!</span>
         </div>
+      )}
+      {/* After an Intern win: grow the team with the career quiz */}
+      {won && s.level === "intern" && quiz && (
+        <button
+          onClick={quiz.open}
+          disabled={quiz.left <= 0}
+          className="rounded-2xl border border-cyan-300/50 bg-cyan-400/10 px-3 py-2.5 text-left flex items-center gap-3 active:scale-[0.98] transition-transform disabled:opacity-60"
+        >
+          <span className="text-2xl">🧠</span>
+          <span className="flex-1 leading-snug">
+            <span className="block text-[14px] font-black text-cyan-100">Unlock a new career with a quiz</span>
+            <span className="block text-[12px] font-bold text-slate-400">
+              {quiz.left > 0 ? `3 questions · ${quiz.left} left today · it joins your team` : "No quiz unlocks left today: back tomorrow!"}
+            </span>
+          </span>
+          {quiz.left > 0 && <span className="text-cyan-200 font-black">▸</span>}
+        </button>
       )}
       {won && !daily && m.track !== "boss" && (
         <p className="text-center text-[12px] font-bold text-slate-400">

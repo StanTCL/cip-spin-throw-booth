@@ -36,6 +36,10 @@ export interface WallCard {
   claimedAt?: number | null; // ms; null = just sent, not confirmed yet
 }
 
+/** What a phone unlocked: a career from the quiz, a new career from a card pack, or a rarity upgrade. */
+export type PhoneUnlock = 'quiz' | 'pack' | 'upgrade';
+export const PHONE_UNLOCKS: PhoneUnlock[] = ['quiz', 'pack', 'upgrade'];
+
 /** The TV's theme song, as the TV last reported it. */
 export interface TvMusic {
   playing: boolean;
@@ -70,6 +74,10 @@ export interface CardStore {
   wallLastDay(): Promise<string | null>;
   /** Booth: set or clear the last event day. */
   setWallLastDay(day: string | null): Promise<void>;
+  /** Phone: note that a card was unlocked on this phone (quiz, new career from a pack, or a rarity upgrade). */
+  logUnlock(kind: PhoneUnlock, roleId: number): Promise<void>;
+  /** Wall: cards unlocked on phones today, and on all days. */
+  countUnlocks(day: string): Promise<{ today: number; all: number }>;
   /** TV: tell the booth laptops whether the theme song is playing on the TV, and where. */
   setTvMusic(s: { playing: boolean; pos: number; dur: number }): Promise<void>;
   /** Booth: follow the TV's theme song (live). Returns a function that stops watching. */
@@ -161,6 +169,7 @@ const TEST_DB = 'cipTestDb';
 const TEST_AUTH = 'cipTestDbSignedIn';
 const TEST_WALL = 'cipTestDbWallLastDay';
 const TEST_MUSIC = 'cipTestDbTvMusic';
+const TEST_UNLOCKS = 'cipTestDbUnlocks';
 
 class TestStore implements CardStore {
   kind = 'test' as const;
@@ -268,6 +277,18 @@ class TestStore implements CardStore {
     if (!this.signedIn()) throw Object.assign(new Error('Booth not signed in'), { code: 'permission-denied' });
     if (day) localStorage.setItem(TEST_WALL, day);
     else localStorage.removeItem(TEST_WALL);
+  }
+
+  async logUnlock(kind: PhoneUnlock, roleId: number) {
+    const list = JSON.parse(localStorage.getItem(TEST_UNLOCKS) || '[]') as { day: string }[];
+    list.push({ day: today(), kind, roleId } as { day: string });
+    localStorage.setItem(TEST_UNLOCKS, JSON.stringify(list));
+    this.channel?.postMessage('changed');
+  }
+
+  async countUnlocks(day: string) {
+    const list = JSON.parse(localStorage.getItem(TEST_UNLOCKS) || '[]') as { day: string }[];
+    return { today: list.filter((x) => x.day === day).length, all: list.length };
   }
 
   async setTvMusic(m: { playing: boolean; pos: number; dur: number }) {

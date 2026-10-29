@@ -195,13 +195,17 @@ export function rosterFrom(
   explored: number[],
   ranks: Record<number, number> = {},
   xp: Record<number, number> = {},
+  upgrades: Record<number, Edition> = {},
 ): Fighter[] {
   const best = new Map<number, Fighter['edition']>();
-  for (const { roleId, edition } of booth) {
+  const keep = (roleId: number, edition: Edition) => {
     const had = best.get(roleId);
     if (!had || had === 'explorer' || EDITIONS.indexOf(edition) > EDITIONS.indexOf(had as Edition)) best.set(roleId, edition);
-  }
+  };
+  for (const { roleId, edition } of booth) keep(roleId, edition);
   for (const id of explored) if (!best.has(id)) best.set(id, 'explorer');
+  // Upgrades earned on this phone (only for careers you have).
+  for (const [id, ed] of Object.entries(upgrades)) if (best.has(Number(id))) keep(Number(id), ed);
   return [...best.entries()].sort((a, b) => a[0] - b[0]).map(([id, ed]) => makeFighter(id, ed, ranks[id] ?? 0, xp[id] ?? 0));
 }
 

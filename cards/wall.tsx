@@ -365,6 +365,8 @@ const Wall: React.FC = () => {
   const [cards, setCards] = useState<WallCard[] | null>(null);
   const [error, setError] = useState('');
   const [counts, setCounts] = useState<{ players: number; legendaries: number } | null>(null);
+  // Cards unlocked on phones (career quiz, card packs, rarity upgrades): today and in all.
+  const [phone, setPhone] = useState<{ today: number; all: number } | null>(null);
   // Players on earlier days (all cards minus today's), so "Players so far" = earlier + today
   // and stays up to date with today's count without counting every card again.
   const [earlier, setEarlier] = useState<number | null>(null);
@@ -383,6 +385,7 @@ const Wall: React.FC = () => {
       setCards(l);
       setCounts({ players: l.length, legendaries: l.filter((c) => c.edition === 'legendary').length });
       setEarlier(87);
+      setPhone({ today: 23, all: 61 });
     };
     show(list);
     seen.current = new Set(list.map((c) => c.word));
@@ -428,6 +431,7 @@ const Wall: React.FC = () => {
       function count() {
         // A new day (wall left open past midnight): recount the earlier days too.
         if (today() !== countedDay) return countAll();
+        store!.countUnlocks(today()).then(setPhone).catch(() => {});
         return store!
           .countDay(today())
           .then(setCounts)
@@ -435,6 +439,7 @@ const Wall: React.FC = () => {
       }
       function countAll() {
         countedDay = today();
+        store!.countUnlocks(today()).then(setPhone).catch(() => {});
         return Promise.all([store!.countAll(), store!.countDay(today())])
           .then(([all, day]) => {
             setEarlier(Math.max(0, all - day.players));
@@ -548,11 +553,13 @@ const Wall: React.FC = () => {
               ['Players today', counts?.players],
               ['Players so far', counts && earlier !== null ? earlier + counts.players : undefined],
               ['Legendary today', counts?.legendaries],
+              ['Unlocked on phones today', phone?.today],
             ] as const
           ).map(([label, n]) => (
             <div key={label} className="wall-stat">
               <b data-stat={label}>{n ?? '–'}</b>
               <span>{label}</span>
+              {label === 'Unlocked on phones today' && phone && <i className="wall-stat__sub">{phone.all} in all</i>}
             </div>
           ))}
         </Arrangeable>
@@ -620,6 +627,7 @@ const css = `
 .wall-stat { min-width: 108px; padding: 8px 14px; border-radius: 16px; text-align: center; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(6px); }
 .wall-stat b { display: block; font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; }
 .wall-stat span { font-size: 10px; font-weight: 900; letter-spacing: .2em; text-transform: uppercase; color: #94a3b8; }
+.wall-stat__sub { display: block; margin-top: 2px; font-style: normal; font-size: 11px; font-weight: 700; color: #94a3b8; letter-spacing: .04em; }
 
 .wall-main { position: relative; flex: 1 1 auto; min-height: 0; display: flex; }
 .wall-main > .wall-stage { flex: 1 1 auto; }

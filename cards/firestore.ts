@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import {
+  addDoc,
   and,
   collection,
   deleteDoc,
@@ -21,7 +22,7 @@ import {
 } from 'firebase/firestore';
 import { CardData } from './params';
 import { closesAtMs, DEFAULT_WALL_LAST_DAY, isDay } from './wallHours';
-import { BOOTH_EMAIL, CardStore, cardFields, toWallCard, WALL_LIMIT, WallCard } from './store';
+import { BOOTH_EMAIL, CardStore, cardFields, today, toWallCard, WALL_LIMIT, WallCard } from './store';
 
 /**
  * The card database on Firebase Firestore (free Spark plan). Loaded only when
@@ -120,6 +121,17 @@ export function createFirestoreStore(config: Config): CardStore {
       if (!day) await deleteDoc(ref);
       // closesAt (8pm Singapore that day) is what firestore.rules checks; lastDay is for display.
       else await setDoc(ref, { lastDay: day, closesAt: Timestamp.fromMillis(closesAtMs(day)) });
+    },
+
+    async logUnlock(kind, roleId) {
+      // firestore.rules: anyone may add one, with exactly these fields; nothing personal.
+      await addDoc(collection(db, 'unlocks'), { day: today(), kind, roleId, at: serverTimestamp() });
+    },
+
+    async countUnlocks(day: string) {
+      const unlocks = collection(db, 'unlocks');
+      const [d, all] = await Promise.all([getCountFromServer(query(unlocks, where('day', '==', day))), getCountFromServer(unlocks)]);
+      return { today: d.data().count, all: all.data().count };
     },
 
     async setTvMusic(m: { playing: boolean; pos: number; dur: number }) {

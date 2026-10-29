@@ -5,7 +5,7 @@ import { musicBus } from '../../lib/musicBus';
 import type { VisualizerStyle } from '../../session/settings';
 export type { VisualizerStyle };
 export const VISUALIZER_STYLES: { value: VisualizerStyle; label: string; hint: string }[] = [
-  { value: 'halo', label: 'Halo', hint: 'glassy dots running round the wheel, a glow behind it' },
+  { value: 'halo', label: 'Halo', hint: 'flat dots running round the wheel, with floating shapes' },
   { value: 'dots', label: 'Dots', hint: 'a field of dots, with shapes popping on the beat' },
   { value: 'bars', label: 'Bars', hint: 'classic bouncing bars' },
 ];

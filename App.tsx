@@ -433,7 +433,7 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
                 aria-label="Spin"
                 className="group/btn relative w-40 h-40 md:w-56 md:h-56 rounded-full disabled:cursor-not-allowed"
               >
-                <ArcadeFace colour="orange" depth={depth} finger={down} dim={disabled && !gameState.isSpinning} glow={!disabled} chrome={isLight ? '#cbd5e1' : '#475569'}>
+                <ArcadeFace plain colour="orange" depth={depth} finger={down} dim={disabled && !gameState.isSpinning} glow={!disabled} chrome={isLight ? '#cbd5e1' : '#475569'}>
                   {gameState.isSpinning ? (
                     <RotateCw className="w-12 h-12 md:w-16 md:h-16 animate-spin text-white/90" />
                   ) : (

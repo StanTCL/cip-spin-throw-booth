@@ -263,6 +263,8 @@ Pinned: `@mediapipe/tasks-vision` 1.1.1. Its WebAssembly files are copied into `
 
 ## Music on the wheel screen and the dart page
 
+**TV music and layout:** the TV has the same music player as the booth (play / pause, progress you can click to jump, time, lyrics on/off, volume) at the bottom left, and the lyrics come in word by word, big and white with no box, along the bottom. Press play once each morning. To move, resize and layer the TV's parts (Title, Counters, Cards, Diploma key, Lyrics, Music player), press **`** on the TV's keyboard: dashed boxes with − / + / ↺ and **⬇ L1–L6 ⬆** appear, like the booth's Arrange; press **`** again or **Done** to finish. Saved in the TV's browser. "Save for offline" is now at the bottom right.
+
 **TV background:** the TV shows the start screen's animation (dot wheel, floating shapes, spin and burst) big and dim behind the cards. Add `?bg=side` to the TV page's address to put it on the right instead, or `?bg=off` to turn it off.
 
 **The TV leads when it plays.** When the TV (wall page) plays the theme song, every booth laptop goes quiet and follows it: its song keeps running silently at the TV's place, so the lyrics, visualizer and player stay in step with the TV (the player shows a TV icon and "on the TV"; play, pause and volume are off). When the TV pauses, is closed, or loses its connection for longer than one song, the laptops play the music themselves again. With no TV, a laptop just plays the music out loud. This needs the internet (the TV notes in the database when it plays, pauses and starts the song over: a few small notes an hour) and the `config/music` rule in `firestore.rules`. Leave the laptops on **Sound → Full** for this.

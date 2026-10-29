@@ -1,11 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import settings from '../content/settings.json';
 import { loadStore, type CardStore } from './store';
+import { glassCard, LyricsBody, musicShown, PlayerBody, useMusicShown, useSong } from '../components/music';
+import { Arrangeable, useArrange } from '../screens/arrange';
 
 /**
- * The booth's theme song and its lyrics, played by the big screen (the wall) instead of every
- * game station, so several stations side by side don't clash. Browsers only allow sound after
- * a click, so staff click "Play booth music" once; it then loops. ?music=off hides the button.
+ * The booth's theme song on the big screen (the wall), with the same music player as the booth
+ * (play / pause, progress you can click to jump, time, lyrics on/off, volume) and the lyrics
+ * coming in word by word, big and white with no box behind them. Browsers only allow sound
+ * after a click, so staff press play once; it then loops. ?music=off hides the music.
+ *
+ * Both parts can be moved, resized and layered (press ` on the TV to arrange).
  *
  * While it plays, it tells the booth laptops (config/music in the database), so they go quiet
  * and only follow along: their lyrics, visualizer and player stay in step with the TV.
@@ -22,10 +27,11 @@ const LYRICS: Line[] = ((settings as { lyrics?: Line[] }).lyrics ?? []).filter((
 const OFF = new URLSearchParams(window.location.search).get('music') === 'off';
 
 export const WallMusic: React.FC<{ light?: boolean }> = ({ light }) => {
-  const audio = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [line, setLine] = useState('');
+  const [audio, setAudio] = useState<HTMLAudioElement | null>(null);
   const [failed, setFailed] = useState(false);
+  const song = useSong('', !failed, audio);
+  const show = useMusicShown();
+  const { arranging } = useArrange();
 
   useEffect(() => {
     if (!SONG || OFF) return;
@@ -33,14 +39,8 @@ export const WallMusic: React.FC<{ light?: boolean }> = ({ light }) => {
     a.loop = true;
     a.volume = 0.6;
     a.preload = 'auto';
-    a.addEventListener('timeupdate', () => {
-      const t = a.currentTime;
-      setLine(LYRICS.find((l) => t >= l.startTime && t <= l.endTime)?.text ?? '');
-    });
-    a.addEventListener('play', () => setPlaying(true));
-    a.addEventListener('pause', () => setPlaying(false));
     a.addEventListener('error', () => setFailed(true));
-    audio.current = a;
+    setAudio(a);
 
     // Tell the booth laptops (through the database) whether the song is playing here and where,
     // so they go quiet and follow along: on play, pause, a jump, and each time the song starts
@@ -85,41 +85,41 @@ export const WallMusic: React.FC<{ light?: boolean }> = ({ light }) => {
       window.clearTimeout(pending);
       bye();
       a.pause();
-      audio.current = null;
+      setAudio(null);
     };
   }, []);
 
   if (!SONG || OFF) return null;
-  const toggle = () => {
-    const a = audio.current;
-    if (!a) return;
-    if (a.paused) a.play().catch(() => setFailed(true));
-    else a.pause();
-  };
+  const hasLine = LYRICS.some((l) => song.time >= l.startTime && song.time <= l.endTime);
 
   return (
     <>
-      {playing && line && (
-        <div className="wall-lyrics" aria-live="off">
-          <span key={line}>{line}</span>
-        </div>
+      {/* Lyrics: big and white, no box, along the bottom */}
+      {((song.playing && show.lyrics && hasLine) || arranging) && (
+        <Arrangeable id="wall.lyrics" label="Lyrics" origin="bottom center" className={`absolute bottom-[64px] inset-x-0 mx-auto w-[min(1100px,80vw)] ${arranging ? '' : 'pointer-events-none'}`}>
+          <div className="px-6 py-2">
+            <LyricsBody lyrics={LYRICS} time={song.time} isLight={!!light} placeholder big />
+          </div>
+        </Arrangeable>
       )}
-      <button onClick={toggle} className={`wall-music ${playing ? 'wall-music--on' : ''} ${light ? 'wall-music--light' : ''}`} title="Booth music (the theme song and its lyrics)">
-        {failed ? '⚠️ Music unavailable' : playing ? '🔊 Music on' : '🔈 Play booth music'}
-      </button>
-      <style>{css}</style>
+
+      {/* Music player: bottom left */}
+      <Arrangeable id="wall.music" label="Music player" origin="bottom left" className="absolute left-5 bottom-[44px] w-[min(400px,30vw)]">
+        <div className={`rounded-2xl md:rounded-3xl p-3 flex items-center gap-3 ${glassCard(!!light)}`}>
+          <PlayerBody
+            song={song}
+            isLight={!!light}
+            showLyrics={show.lyrics}
+            onShowLyrics={(on) => musicShown.set({ lyrics: on })}
+            showViz={show.viz}
+            onShowViz={(on) => musicShown.set({ viz: on })}
+            noViz
+            problem={failed ? 'unavailable' : undefined}
+          />
+        </div>
+      </Arrangeable>
     </>
   );
 };
-
-const css = `
-.wall-music { position: absolute; left: 18px; bottom: 46px; z-index: 5; border-radius: 999px; padding: 6px 14px; font: 800 12px/1 Inter, system-ui, sans-serif; color: #cbd5e1; background: rgba(15,23,42,.75); border: 1px solid rgba(255,255,255,.12); cursor: pointer; opacity: .55; transition: opacity .2s; }
-.wall-music:hover, .wall-music--on { opacity: 1; }
-.wall-music--on { opacity: .35; }
-.wall-music--light { color: #334155; background: rgba(255,255,255,.8); border-color: rgba(15,23,42,.12); }
-.wall-lyrics { position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%); z-index: 4; max-width: 80%; text-align: center; pointer-events: none; }
-.wall-lyrics span { display: inline-block; padding: 8px 22px; border-radius: 16px; background: rgba(2,6,23,.65); backdrop-filter: blur(6px); font: 900 italic 28px/1.25 Inter, system-ui, sans-serif; letter-spacing: -0.01em; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.6); animation: wl-in .35s ease-out both; }
-@keyframes wl-in { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
-`;
 
 export default WallMusic;

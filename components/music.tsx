@@ -46,10 +46,12 @@ export interface Song {
  * The song a player shows. `ownUrl` is only used when there is no shared booth song (free-play).
  * `allowed`: this station may play music (staff menu → Sound → Full).
  */
-export function useSong(ownUrl: string, allowed = true): Song {
-  const shared = useBoothAudio();
+export function useSong(ownUrl: string, allowed = true, external?: HTMLAudioElement | null): Song {
+  const booth = useBoothAudio();
+  // The TV passes its own song (`external`); the booth screens use the booth's shared song.
+  const shared = external !== undefined ? external : booth;
   const tvLeads = useFollowsTv();
-  const followsTv = !!shared && tvLeads;
+  const followsTv = external === undefined && !!shared && tvLeads;
   const [own, setOwn] = useState<HTMLAudioElement | null>(null);
   const el = shared ?? own;
   const [playing, setPlaying] = useState(false);
@@ -59,7 +61,7 @@ export function useSong(ownUrl: string, allowed = true): Song {
 
   // Free-play: no booth song, so this player has its own.
   useEffect(() => {
-    if (shared || !ownUrl) {
+    if (shared || external !== undefined || !ownUrl) {
       setOwn(null);
       return;
     }
@@ -141,7 +143,7 @@ export function useSong(ownUrl: string, allowed = true): Song {
 
 // ---------------------------------------------------------------------------------------------
 /** Lyrics: the current line arrives word by word. */
-const LyricLineView: React.FC<{ line: LyricLine; next?: LyricLine; isLight: boolean }> = ({ line, next, isLight }) => {
+const LyricLineView: React.FC<{ line: LyricLine; next?: LyricLine; isLight: boolean; big?: boolean }> = ({ line, next, isLight, big }) => {
   const words = useRef<HTMLParagraphElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -167,22 +169,29 @@ const LyricLineView: React.FC<{ line: LyricLine; next?: LyricLine; isLight: bool
   }, [line]);
   return (
     <>
-      <p ref={words} className="text-base md:text-xl font-black italic tracking-tight leading-snug text-center select-none pointer-events-none">
+      <p ref={words} className={`${big ? 'text-3xl md:text-5xl' : 'text-base md:text-xl'} font-black italic tracking-tight leading-snug text-center select-none pointer-events-none`}>
         {line.text.split(/\s+/).map((w, i) => (
           <span
             key={`${line.startTime}-${i}`}
             data-w
             className={`inline-block mr-[0.3em] last:mr-0 ${isLight ? 'text-slate-900' : 'text-white'}`}
-            style={isLight ? undefined : { textShadow: '0 2px 10px rgba(0,0,0,.45)' }}
+            style={isLight ? undefined : { textShadow: big ? '0 2px 4px rgba(0,0,0,.6), 0 4px 24px rgba(0,0,0,.75)' : '0 2px 10px rgba(0,0,0,.45)' }}
           >
             {w}
           </span>
         ))}
       </p>
-      <div className={`mt-2 h-[3px] w-full rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-white/10'}`}>
+      <div className={`${big ? 'mt-3 h-1 max-w-[60%] mx-auto' : 'mt-2 h-[3px]'} w-full rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-white/10'}`}>
         <div ref={bar} className="h-full w-full origin-left rounded-full bg-red-600" style={{ transform: 'scaleX(0)' }} />
       </div>
-      {next && <p className={`mt-1.5 text-[11px] md:text-sm font-bold text-center truncate select-none ${isLight ? 'text-slate-400' : 'text-white/35'}`}>{next.text}</p>}
+      {next && (
+        <p
+          className={`${big ? 'mt-2 text-lg md:text-2xl' : 'mt-1.5 text-[11px] md:text-sm'} font-bold text-center truncate select-none ${isLight ? 'text-slate-400' : 'text-white/35'}`}
+          style={big && !isLight ? { textShadow: '0 2px 12px rgba(0,0,0,.8)' } : undefined}
+        >
+          {next.text}
+        </p>
+      )}
     </>
   );
 };
@@ -194,9 +203,9 @@ export function currentLine(lyrics: LyricLine[], time: number) {
 }
 
 /** The lyrics card's inside (the screen gives it its glass card and place). */
-export const LyricsBody: React.FC<{ lyrics: LyricLine[]; time: number; isLight: boolean; placeholder?: boolean }> = ({ lyrics, time, isLight, placeholder }) => {
+export const LyricsBody: React.FC<{ lyrics: LyricLine[]; time: number; isLight: boolean; placeholder?: boolean; big?: boolean }> = ({ lyrics, time, isLight, placeholder, big }) => {
   const { line, next } = currentLine(lyrics, time);
-  if (line) return <LyricLineView line={line} next={next} isLight={isLight} />;
+  if (line) return <LyricLineView line={line} next={next} isLight={isLight} big={big} />;
   return placeholder ? <p className="text-base md:text-xl font-black italic text-center opacity-50 select-none">Lyrics show here while the song plays</p> : null;
 };
 
@@ -240,7 +249,11 @@ export const PlayerBody: React.FC<{
   onShowLyrics: (on: boolean) => void;
   showViz: boolean;
   onShowViz: (on: boolean) => void;
-}> = ({ song, isLight, showLyrics, onShowLyrics, showViz, onShowViz }) => {
+  /** No visualizer on this screen (the TV): hide its button. */
+  noViz?: boolean;
+  /** Shown under the title when the song can't play (e.g. no internet). */
+  problem?: string;
+}> = ({ song, isLight, showLyrics, onShowLyrics, showViz, onShowViz, noViz, problem }) => {
   const progress = song.duration ? (song.time / song.duration) * 100 : 0;
   const muted = isLight ? 'text-slate-500' : 'text-slate-400';
   return (
@@ -269,6 +282,7 @@ export const PlayerBody: React.FC<{
         <div className="flex items-center gap-2 px-0.5">
           <MiniEq on={song.playing} />
           <span className={`text-[9px] md:text-[10px] font-black uppercase tracking-[0.2em] whitespace-nowrap ${muted}`}>CIP Theme Song</span>
+          {problem && <span className="text-[9px] md:text-[10px] font-bold whitespace-nowrap text-amber-400">· {problem}</span>}
           {song.followsTv && <span className="text-[9px] md:text-[10px] font-black uppercase tracking-[0.15em] whitespace-nowrap text-red-500">· on the TV</span>}
         </div>
         <div className="flex items-center gap-2">
@@ -307,13 +321,13 @@ export const PlayerBody: React.FC<{
         >
           <Music2 className="w-3.5 h-3.5 md:w-4 md:h-4" />
         </button>
-        <button
+        {!noViz && <button
           onClick={() => onShowViz(!showViz)}
           title={showViz ? 'Hide the music visualizer' : 'Show the music visualizer'}
           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${showViz ? 'text-red-500' : `${muted} hover:text-red-500`}`}
         >
           <AudioLines className="w-3.5 h-3.5 md:w-4 md:h-4" />
-        </button>
+        </button>}
         <div className={`${song.followsTv ? 'hidden' : 'hidden sm:flex'} items-center gap-1.5 ml-1`}>
           <button onClick={() => song.setVolume(song.volume > 0 ? 0 : 0.5)} className={`cursor-pointer ${muted} hover:text-red-500`} title="Mute">
             {song.volume > 0 ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}

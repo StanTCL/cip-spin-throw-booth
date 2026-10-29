@@ -33,6 +33,15 @@ describe('button mapping', () => {
   });
 });
 
+describe('left / right (choosing a quiz answer)', () => {
+  it('the arrow keys and a controller d-pad mean left / right', () => {
+    expect(actionForKey('ArrowLeft', DEFAULT_SETTINGS.buttons)).toBe('left');
+    expect(actionForKey('ArrowRight', DEFAULT_SETTINGS.buttons)).toBe('right');
+    expect(actionForPad(14, DEFAULT_SETTINGS.buttons)).toBe('left');
+    expect(actionForPad(15, DEFAULT_SETTINGS.buttons)).toBe('right');
+  });
+});
+
 describe('Debouncer', () => {
   it('lets one press through per 150 ms for each button', () => {
     const d = new Debouncer(150);

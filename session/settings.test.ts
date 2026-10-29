@@ -14,7 +14,8 @@ describe('booth settings', () => {
     });
     expect(s.questionsPerPlayer).toBe(3);
     expect(s.mode).toBe('freeplay');
-    expect(s.buttons).toEqual({ ok: { kind: 'key', key: 'ArrowUp' } });
+    // Saved buttons are kept; left / right (added later) get their defaults.
+    expect(s.buttons).toEqual({ ok: { kind: 'key', key: 'ArrowUp' }, left: { kind: 'pad', button: 14 }, right: { kind: 'pad', button: 15 } });
     expect(normalizeSettings(null)).toEqual(DEFAULT_SETTINGS);
   });
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { ArrowRight, SkipForward, ImageIcon, WifiOff, Move, Eye } from 'lucide-react';
 import { Question, QuestionType } from '../types';
 import { resolveMedia, isLocalMedia } from '../lib/media';
@@ -53,22 +53,63 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
     };
   }, []);
 
+  // Choosing an answer: ◀ / ▶ (or ▲ / ▼, a joystick, or the panel's left / right buttons) move
+  // the highlight; A–D jump to that answer; ENTER (the OK button) confirms the highlighted one.
+  // Nothing is highlighted at first, so a stray ENTER can't answer by accident.
+  const [sel, setSel] = useState<number | null>(null);
+  const [locked, setLocked] = useState<number | null>(null);
+  const optionCount = question.options?.length ?? 0;
+  // Fit: shrink the question and answers a step at a time until everything fits (down to 60%),
+  // so long answers never get cut off. Starts again for each question and when the window resizes.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(1);
+  useEffect(() => {
+    setFit(1);
+    const onResize = () => setFit(1);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [question.id, question.text, question.options]);
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el || fit <= 0.6) return;
+    if (el.scrollHeight > el.clientHeight + 2) setFit((f) => Math.max(0.6, +(f - 0.06).toFixed(2)));
+  });
+  useEffect(() => {
+    setSel(null);
+    setLocked(null);
+  }, [question.id]);
+  const confirm = (i: number) => {
+    if (isInline || locked !== null || !question.options?.[i]) return;
+    setSel(i);
+    setLocked(i);
+    // A short "locked in" flash, then the answer.
+    window.setTimeout(() => onAnswer(question.options![i]), 220);
+  };
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isInline || question.type !== QuestionType.MCQ || !question.options) return;
+      if (isInline || question.type !== QuestionType.MCQ || !optionCount || locked !== null) return;
       const key = e.key.toLowerCase();
+      const step = key === 'arrowright' || key === 'arrowdown' ? 1 : key === 'arrowleft' || key === 'arrowup' ? -1 : 0;
+      if (step) {
+        e.preventDefault();
+        setSel((v) => (v === null ? (step > 0 ? 0 : optionCount - 1) : (v + step + optionCount) % optionCount));
+        return;
+      }
       const keyMap: Record<string, number> = { a: 0, b: 1, c: 2, d: 3, e: 4, f: 5 };
-      if (key in keyMap) {
-        const index = keyMap[key];
-        if (question.options[index]) {
-          e.preventDefault();
-          onAnswer(question.options[index]);
-        }
+      if (key in keyMap && keyMap[key] < optionCount) {
+        e.preventDefault();
+        setSel(keyMap[key]);
+        return;
+      }
+      if (key === 'enter' && sel !== null) {
+        e.preventDefault();
+        e.stopPropagation();
+        confirm(sel);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [question, onAnswer, isInline]);
+  });
 
   // Drag Handlers for Image Positioning
   const handlePointerDown = (e: React.PointerEvent) => {
@@ -179,28 +220,53 @@ const QuestionModal: React.FC<QuestionModalProps> = ({
           </div>
 
           <div className="flex-1 flex flex-col min-h-0">
-            <h2 className={`text-xl md:text-4xl lg:text-5xl font-black mb-6 md:mb-8 tracking-tighter leading-[1.1] ${isLight ? 'text-slate-900' : 'text-white'} drop-shadow-sm`}>
+            <h2 style={{ fontSize: `calc(${fit} * clamp(1.25rem, 2.6vw, 2.25rem))` }} className={`font-black mb-4 md:mb-6 tracking-tight leading-snug ${isLight ? 'text-slate-900' : 'text-white'} drop-shadow-sm`}>
               {question.text || "New Question"}
             </h2>
 
-            <div className="flex-1 overflow-y-auto scrollbar-hide pb-8">
+            <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-hide pb-4 -mx-2">
               {question.type === QuestionType.MCQ ? (
-                <div className={`grid gap-3 md:gap-4 ${ (question.options?.length || 0) > 2 ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1' }`}>
-                  {(question.options || []).map((opt, idx) => (
+                <>
+                <div className={`grid gap-3 md:gap-4 p-2 ${optionCount > 2 ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'}`}>
+                  {(question.options || []).map((opt, idx) => {
+                    const on = sel === idx;
+                    const done = locked === idx;
+                    return (
                     <button
                       key={idx}
-                      onClick={() => !isInline && onAnswer(opt)}
-                      className={`group flex items-center gap-4 p-4 md:p-6 text-left rounded-2xl border-2 md:border-4 transition-all ${isInline ? 'cursor-default' : 'active:scale-[0.98] hover:-translate-y-1'} ${isLight ? 'bg-slate-50 border-slate-100 hover:border-red-500 hover:bg-white' : 'bg-white/5 border-white/5 hover:border-red-500 hover:bg-white/10'}`}
+                      ref={(el) => {
+                        // Keep the highlighted answer in view when there are many long ones.
+                        if (el && on) el.scrollIntoView({ block: 'nearest' });
+                      }}
+                      onClick={() => confirm(idx)}
+                      onMouseEnter={() => !isInline && locked === null && setSel(idx)}
+                      aria-pressed={on}
+                      style={{ padding: `${Math.round(12 + 8 * fit)}px` }} className={`group flex items-center gap-4 min-w-0 h-full text-left rounded-2xl border-2 md:border-4 transition-[background-color,border-color,box-shadow,transform] duration-150 ${isInline ? 'cursor-default' : 'active:scale-[0.98]'} ${
+                        done
+                          ? 'bg-red-600 border-red-500 shadow-[0_0_0_4px_rgba(239,68,68,.35)]'
+                          : on
+                            ? isLight ? 'bg-white border-red-500 shadow-[0_0_0_4px_rgba(239,68,68,.25)]' : 'bg-white/10 border-red-500 shadow-[0_0_0_4px_rgba(239,68,68,.3)]'
+                            : isLight ? 'bg-slate-50 border-slate-100' : 'bg-white/5 border-white/5'
+                      }`}
                     >
-                      <span className={`w-10 h-10 md:w-14 md:h-14 flex-shrink-0 rounded-full flex items-center justify-center font-black text-lg md:text-2xl border-2 md:border-4 transition-all ${isLight ? 'border-orange-300 text-orange-600 group-hover:bg-red-600 group-hover:border-red-600 group-hover:text-white' : 'border-orange-500/50 text-orange-300 bg-orange-500/10 group-hover:bg-red-600 group-hover:border-red-600 group-hover:text-white'}`}>
+                      <span className={`w-10 h-10 md:w-14 md:h-14 flex-shrink-0 rounded-full flex items-center justify-center font-black text-lg md:text-2xl border-2 md:border-4 transition-colors ${
+                        on || done ? 'bg-red-600 border-red-600 text-white' : isLight ? 'border-orange-300 text-orange-600' : 'border-orange-500/50 text-orange-300 bg-orange-500/10'
+                      }`}>
                         {String.fromCharCode(65 + idx)}
                       </span>
-                      <span className={`font-black text-lg md:text-xl lg:text-2xl tracking-tight leading-tight ${isLight ? 'text-slate-800' : 'text-slate-100'}`}>
+                      <span style={{ fontSize: `calc(${fit} * clamp(1.05rem, 1.75vw, 1.5rem))` }} className={`flex-1 min-w-0 break-words font-black tracking-tight leading-snug py-0.5 ${done ? 'text-white' : isLight ? 'text-slate-800' : 'text-slate-100'}`}>
                         {opt || `[Option ${String.fromCharCode(65 + idx)}]`}
                       </span>
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
+                {!isInline && (
+                  <p className={`mt-3 px-2 text-xs md:text-sm font-bold uppercase tracking-[0.2em] ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                    <span className="text-red-500">◀ ▶</span> choose · <span className="text-red-500">[ENTER]</span> {sel === null ? 'confirm' : `confirm ${String.fromCharCode(65 + sel)}`}
+                  </p>
+                )}
+                </>
               ) : (
                 <div className="space-y-6 md:space-y-8">
                    <div className="relative">

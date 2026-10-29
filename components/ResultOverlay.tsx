@@ -86,7 +86,8 @@ const ResultOverlay: React.FC<ResultOverlayProps> = ({ result, onContinue, theme
           </div>
         </div>
 
-        <div className="flex flex-col items-center gap-3">
+        {/* Room below and around for the button's raised edge, shadow and glow (else they get cut off). */}
+        <div className="flex flex-col items-center gap-3 pb-12 px-6">
           {/* Same CIP-orange arcade style as SPIN: it sinks when clicked or when [ENTER] is pressed. */}
           <button
             onClick={onContinue}
@@ -104,7 +105,7 @@ const ResultOverlay: React.FC<ResultOverlayProps> = ({ result, onContinue, theme
               textShadow: '0 2px 0 rgba(124,45,18,.7)',
             }}
           >
-            Continue
+            <span className="pr-[0.12em]">Continue</span>
             <ArrowRight className="w-4 h-4 md:w-8 md:h-8 group-hover:translate-x-2 transition-transform" />
             <span className="opacity-70 text-[10px] md:text-xs font-bold not-italic">[ENTER]</span>
           </button>

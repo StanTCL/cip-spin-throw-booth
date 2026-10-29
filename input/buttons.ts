@@ -3,7 +3,7 @@ import { ACTION_KEYS, Binding, BoothSettings, BUTTON_ACTIONS, ButtonAction } fro
 /**
  * Button input layer.
  *
- * The game's screens listen for the keys Enter and A-D. This layer sits in front of
+ * The game's screens listen for the keys Enter, A-D and the left / right arrows. This layer sits in front of
  * them and:
  *   - drops held-down repeats and bounces (a button firing twice within 150 ms),
  *     so one press can't answer twice;
@@ -17,7 +17,7 @@ export const DEBOUNCE_MS = 150;
 
 type Bindings = BoothSettings['buttons'];
 
-const CANONICAL: Record<string, ButtonAction> = { enter: 'ok', a: 'a', b: 'b', c: 'c', d: 'd' };
+const CANONICAL: Record<string, ButtonAction> = { enter: 'ok', a: 'a', b: 'b', c: 'c', d: 'd', arrowleft: 'left', arrowright: 'right' };
 
 /** Which action a key press stands for: a learned key first, then Enter / A-D. */
 export function actionForKey(key: string, bindings: Bindings): ButtonAction | null {
@@ -131,6 +131,7 @@ export function installButtonLayer(getBindings: () => Bindings): () => void {
 
   // Game-controller panels: poll the buttons and act on each new press.
   const wasDown = new Map<string, boolean>();
+  const wasDir = new Map<string, ButtonAction | null>();
   let raf = 0;
   const poll = () => {
     const pads = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
@@ -152,6 +153,13 @@ export function installButtonLayer(getBindings: () => Bindings): () => void {
         listeners.forEach((fn) => fn({ binding: { kind: 'pad', button: i }, action }));
         if (action && debounce.allow(action, performance.now())) fire(action);
       });
+      // A joystick (or a d-pad that reports as a stick): pushing it left or right.
+      const x = pad.axes[0] ?? 0;
+      const dir: ButtonAction | null = x < -0.6 ? 'left' : x > 0.6 ? 'right' : null;
+      const id = `${pad.index}:stick`;
+      const before = wasDir.get(id) ?? null;
+      wasDir.set(id, dir);
+      if (dir && dir !== before && !learner && debounce.allow(dir, performance.now())) fire(dir);
     }
     raf = requestAnimationFrame(poll);
   };

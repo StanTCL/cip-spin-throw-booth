@@ -44,13 +44,8 @@ const fmt = (s: number) => {
 
 const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-/** The glass card all three parts share. */
-const card = (isLight: boolean, isTransparent: boolean) =>
-  isLight
-    ? 'bg-white/85 border-slate-200 text-slate-900 shadow-xl'
-    : isTransparent
-      ? 'bg-slate-950/45 border-white/10 text-white'
-      : 'bg-slate-900/80 border-white/10 text-white';
+/** The liquid-glass card the player and lyrics share (styles.css → .cip-glass). */
+const card = (isLight: boolean) => (isLight ? 'cip-glass cip-glass--light text-slate-900' : 'cip-glass text-white');
 
 // ---------------------------------------------------------------------------------------------
 // 3. Music visualizer
@@ -347,7 +342,7 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
   const currentLyric = lineIndex >= 0 ? lyrics[lineIndex] : undefined;
   const nextLyric = lineIndex >= 0 ? lyrics[lineIndex + 1] : undefined;
   const progress = duration ? (currentTime / duration) * 100 : 0;
-  const glass = card(isLight, isTransparent);
+  const glass = card(isLight);
   const muted = isLight ? 'text-slate-500' : 'text-slate-400';
 
   return (
@@ -366,7 +361,7 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
       {(showViz || arranging) && (
         <div
           style={{ transform: `translate(${visualizerPos.x}px, ${visualizerPos.y}px) scale(${visualizerScale})`, transformOrigin: 'bottom left' }}
-          className={`fixed bottom-4 left-4 md:bottom-8 md:left-8 z-40 w-[min(360px,calc(100%-2rem))] h-16 md:h-20 rounded-2xl md:rounded-3xl border backdrop-blur-xl px-3 pt-3 pb-2.5 ${glass}`}
+          className={`fixed bottom-4 left-4 md:bottom-8 md:left-8 z-40 w-[min(360px,calc(100%-2rem))] h-16 md:h-20 rounded-2xl md:rounded-3xl px-3 pt-3 pb-2.5`}
           aria-label="Music visualizer"
         >
           {handles('visualizer', 'Music visualizer', visualizerPos, visualizerScale)}
@@ -378,7 +373,7 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
       {((showLyrics && currentLyric) || arranging) && (
         <div
           style={{ transform: `translate(${lyricsPos.x}px, ${lyricsPos.y}px) scale(${lyricsScale})`, transformOrigin: 'bottom right' }}
-          className={`fixed bottom-24 right-4 md:bottom-32 md:right-8 z-40 w-[calc(100%-2rem)] md:w-full max-w-[420px] border backdrop-blur-xl px-4 py-3 md:px-6 md:py-4 rounded-2xl md:rounded-3xl overflow-visible ${glass}`}
+          className={`fixed bottom-24 right-4 md:bottom-32 md:right-8 z-40 w-[calc(100%-2rem)] md:w-full max-w-[420px] px-4 py-3 md:px-6 md:py-4 rounded-2xl md:rounded-3xl overflow-visible ${glass}`}
         >
           {handles('lyrics', 'Lyrics', lyricsPos, lyricsScale)}
           {currentLyric ? (
@@ -392,7 +387,7 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
       {/* 1. Music player */}
       <div
         style={{ transform: `translate(${playerPos.x}px, ${playerPos.y}px) scale(${playerScale})`, transformOrigin: 'bottom right' }}
-        className={`fixed bottom-4 right-4 md:bottom-8 md:right-8 z-40 w-[calc(100%-2rem)] md:w-full max-w-[420px] border backdrop-blur-2xl rounded-2xl md:rounded-3xl p-3 md:p-4 flex items-center gap-3 md:gap-4 ${glass}`}
+        className={`fixed bottom-4 right-4 md:bottom-8 md:right-8 z-40 w-[calc(100%-2rem)] md:w-full max-w-[420px] rounded-2xl md:rounded-3xl p-3 md:p-4 flex items-center gap-3 md:gap-4 ${glass}`}
       >
         {handles('player', 'Music player', playerPos, playerScale)}
 

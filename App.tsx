@@ -448,7 +448,7 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
               </button>
             );
           })()}
-          <div className={`hidden sm:block text-xs font-bold uppercase tracking-[0.3em] text-center max-w-[250px] ${isLight ? 'bg-black/5 border-black/5 text-slate-600' : isTransparent ? 'bg-white/5 border-white/10 text-white/60' : 'bg-slate-900/40 border-white/5 text-slate-500'} p-3 rounded-full backdrop-blur-sm border`}>
+          <div className={`hidden sm:block text-xs font-bold uppercase tracking-[0.3em] text-center max-w-[250px] relative cip-glass ${isLight ? 'cip-glass--light text-slate-600' : 'text-white/70'} py-3 px-5 rounded-full`}>
             Press <span className="text-red-500">[ENTER]</span>
           </div>
         </div>

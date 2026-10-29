@@ -21,3 +21,38 @@ export function useCollected(word: string | null | undefined): boolean {
   }, [word]);
   return collected;
 }
+
+/** Booth: which of these cards have been collected on a phone (live). */
+export function useCollectedSet(words: string[]): Set<string> {
+  const [got, setGot] = useState<Set<string>>(() => new Set());
+  const key = words.join('|');
+  useEffect(() => {
+    setGot(new Set());
+    if (!words.length || storeKind() === 'none') return;
+    const stops: (() => void)[] = [];
+    let alive = true;
+    loadStore()
+      .then((s) => {
+        if (!s || !alive) return;
+        for (const w of words)
+          stops.push(
+            s.watchCard(w, (on) =>
+              setGot((prev) => {
+                if (prev.has(w) === on) return prev;
+                const next = new Set(prev);
+                if (on) next.add(w);
+                else next.delete(w);
+                return next;
+              }),
+            ),
+          );
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      stops.forEach((f) => f());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return got;
+}

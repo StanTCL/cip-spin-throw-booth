@@ -237,7 +237,7 @@ const LyricLineView: React.FC<{ line: LyricLine; next?: LyricLine; isLight: bool
         ))}
       </p>
       <div className={`mt-2 h-[3px] w-full rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-white/10'}`}>
-        <div ref={bar} className="h-full w-full origin-left rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-red-500" style={{ transform: 'scaleX(0)' }} />
+        <div ref={bar} className="h-full w-full origin-left rounded-full bg-red-600" style={{ transform: 'scaleX(0)' }} />
       </div>
       {next && <p className={`mt-1.5 text-[11px] md:text-sm font-bold text-center truncate select-none ${isLight ? 'text-slate-400' : 'text-white/35'}`}>{next.text}</p>}
     </>
@@ -270,7 +270,7 @@ const MiniEq: React.FC<{ on: boolean }> = ({ on }) => {
   return (
     <span ref={el} className="inline-flex items-end gap-[2px] h-3 w-4" aria-hidden="true">
       {[0, 1, 2, 3].map((i) => (
-        <i key={i} className="block flex-1 h-full rounded-sm origin-bottom bg-orange-400" style={{ transform: 'scaleY(.25)' }} />
+        <i key={i} className="block flex-1 h-full rounded-sm origin-bottom bg-red-500" style={{ transform: 'scaleY(.25)' }} />
       ))}
     </span>
   );
@@ -326,18 +326,6 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
     if (audioRef.current) audioRef.current.volume = volume;
   }, [volume]);
 
-  // A soft ring ripples out of the play button while the song plays.
-  useEffect(() => {
-    const b = playBtn.current;
-    if (!b || !isPlaying || reducedMotion()) return;
-    const r = b.querySelector<HTMLElement>('[data-ripple]');
-    if (!r) return;
-    const a = animate(r, { scale: [{ from: 1, to: 1.7 }], opacity: [{ from: 0.55, to: 0 }], duration: 1100, ease: 'outQuad', loop: true });
-    return () => {
-      a.pause();
-      r.style.opacity = '0';
-    };
-  }, [isPlaying]);
 
   const togglePlay = () => {
     const a = audioRef.current;
@@ -413,10 +401,8 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
           onMouseDown={(e) => e.stopPropagation()}
           onClick={togglePlay}
           aria-label={isPlaying ? 'Pause music' : 'Play music'}
-          className="relative flex-shrink-0 w-11 h-11 md:w-12 md:h-12 rounded-full flex items-center justify-center text-white transition-transform active:scale-90 cursor-pointer"
-          style={{ background: 'linear-gradient(180deg, #fb923c 0%, #f97316 45%, #dc2626 100%)', boxShadow: 'inset 0 2px 0 rgba(255,255,255,.35), inset 0 -3px 6px rgba(124,45,18,.5)' }}
+          className="flex-shrink-0 w-10 h-10 md:w-12 md:h-12 bg-red-600 hover:bg-red-500 rounded-full flex items-center justify-center text-white transition-all active:scale-90 shadow-lg shadow-red-600/20 cursor-pointer"
         >
-          <span data-ripple className="absolute inset-0 rounded-full border-2 border-orange-400 pointer-events-none" style={{ opacity: 0 }} />
           {isPlaying ? <Pause className="w-5 h-5 md:w-6 md:h-6 fill-current" /> : <Play className="w-5 h-5 md:w-6 md:h-6 fill-current translate-x-[1px]" />}
         </button>
 
@@ -429,9 +415,9 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
           <div className="flex items-center gap-2">
           <div onMouseDown={seek} role="slider" aria-label="Song position" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} className="relative flex-1 h-3 flex items-center cursor-pointer group/seek" title="Click to jump">
             <div className={`relative h-1.5 w-full rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-white/10'}`}>
-              <div className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-amber-400 via-orange-500 to-red-500" style={{ width: `${progress}%` }} />
+              <div className="absolute inset-y-0 left-0 rounded-full bg-red-600" style={{ width: `${progress}%` }} />
             </div>
-            <span className="absolute w-3 h-3 -ml-1.5 rounded-full bg-white shadow opacity-0 group-hover/seek:opacity-100 transition-opacity" style={{ left: `${progress}%`, boxShadow: '0 0 8px rgba(249,115,22,.8)' }} />
+            <span className="absolute w-3 h-3 -ml-1.5 rounded-full bg-white shadow opacity-0 group-hover/seek:opacity-100 transition-opacity" style={{ left: `${progress}%`, boxShadow: '0 0 8px rgba(220,38,38,.8)' }} />
           </div>
             <span className={`flex-shrink-0 text-[9px] md:text-[10px] font-bold tabular-nums whitespace-nowrap ${muted}`}>
               {fmt(currentTime)} / {fmt(duration)}
@@ -443,19 +429,19 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
           <button
             onClick={() => setShowLyrics((v) => !v)}
             title={showLyrics ? 'Hide the lyrics' : 'Show the lyrics'}
-            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${showLyrics ? 'text-orange-400 bg-orange-500/10' : `${muted} hover:text-orange-400`}`}
+            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${showLyrics ? 'text-red-500' : `${muted} hover:text-red-500`}`}
           >
             <Music2 className="w-3.5 h-3.5 md:w-4 md:h-4" />
           </button>
           <button
             onClick={() => setShowViz((v) => !v)}
             title={showViz ? 'Hide the music visualizer' : 'Show the music visualizer'}
-            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${showViz ? 'text-orange-400 bg-orange-500/10' : `${muted} hover:text-orange-400`}`}
+            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${showViz ? 'text-red-500' : `${muted} hover:text-red-500`}`}
           >
             <AudioLines className="w-3.5 h-3.5 md:w-4 md:h-4" />
           </button>
           <div className="hidden sm:flex items-center gap-1.5 ml-1">
-            <button onClick={() => setVolume((v) => (v > 0 ? 0 : 0.5))} className={`cursor-pointer ${muted} hover:text-orange-400`} title="Mute">
+            <button onClick={() => setVolume((v) => (v > 0 ? 0 : 0.5))} className={`cursor-pointer ${muted} hover:text-red-500`} title="Mute">
               {volume > 0 ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
             </button>
             <input
@@ -466,8 +452,8 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
               value={volume}
               onChange={(e) => setVolume(parseFloat(e.target.value))}
               aria-label="Volume"
-              className="w-14 md:w-16 h-1 rounded-full appearance-none cursor-pointer accent-orange-500"
-              style={{ background: `linear-gradient(90deg, #f97316 ${volume * 100}%, ${isLight ? '#e2e8f0' : 'rgba(255,255,255,.12)'} ${volume * 100}%)` }}
+              className="w-14 md:w-16 h-1 rounded-full appearance-none cursor-pointer accent-red-600"
+              style={{ background: `linear-gradient(90deg, #dc2626 ${volume * 100}%, ${isLight ? '#e2e8f0' : 'rgba(255,255,255,.12)'} ${volume * 100}%)` }}
             />
           </div>
         </div>

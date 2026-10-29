@@ -82,6 +82,10 @@ const Claim: React.FC<Props> = ({ card, siteUrl, seconds, onDone }) => {
             <h1 className="text-5xl font-black italic uppercase tracking-tighter leading-[0.95] pr-[0.15em] whitespace-nowrap text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 pb-1">
               Take it home!
             </h1>
+            <div className="mt-3 inline-flex flex-col gap-0.5 rounded-2xl border border-amber-400/25 bg-amber-400/10 px-4 py-2">
+              <p className="text-lg font-black italic uppercase tracking-wide text-amber-300">✦ An adventure awaits ✦</p>
+              <p className="text-sm font-semibold text-slate-300">On your phone: explore careers, reach goals and play Missions.</p>
+            </div>
           </div>
           <ol className="flex flex-col gap-3">
             <Step icon={<Camera className="w-5 h-5" />}>Open your phone camera and point it at the code.</Step>

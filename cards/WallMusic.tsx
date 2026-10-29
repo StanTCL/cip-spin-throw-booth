@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import settings from '../content/settings.json';
 import { loadStore, type CardStore } from './store';
 import { DEMO_COUNT } from './wallDemo';
+import { LOCAL_SONG, REMOTE_SONG } from './tvSong';
 import { glassCard, LyricsBody, musicShown, PlayerBody, useMusicShown, useSong } from '../components/music';
 import { Arrangeable, useArrange } from '../screens/arrange';
 
@@ -23,7 +24,7 @@ interface Line {
   text: string;
 }
 
-const SONG: string = (settings as { themeSongUrl?: string }).themeSongUrl ?? '';
+const SONG: string = REMOTE_SONG; // (the backup copy on the TV's website takes over if this can't be reached)
 const LYRICS: Line[] = ((settings as { lyrics?: Line[] }).lyrics ?? []).filter((l) => l && typeof l.text === 'string');
 const OFF = new URLSearchParams(window.location.search).get('music') === 'off';
 
@@ -36,11 +37,42 @@ export const WallMusic: React.FC<{ light?: boolean }> = ({ light }) => {
 
   useEffect(() => {
     if (!SONG || OFF) return;
-    const a = new Audio(SONG);
+    // The song's usual address (od.lk) first. If it can't be reached (no internet, or od.lk is
+    // down), switch to the backup copy on the TV's own website, carrying on from the same place
+    // (and playing on if it was playing). "Save for offline" keeps that backup copy.
+    let alive = true;
+    let cleanup = start(REMOTE_SONG, (old, wasPlaying) => {
+      const at = old.currentTime;
+      cleanup();
+      if (alive) cleanup = start(LOCAL_SONG, undefined, { at, play: wasPlaying });
+    });
+    return () => {
+      alive = false;
+      cleanup();
+    };
+  }, []);
+
+  /** Start the song from this address; returns the clean-up. `onFail` tries the backup instead. */
+  function start(
+    src: string,
+    onFail?: (a: HTMLAudioElement, wasPlaying: boolean) => void,
+    from?: { at: number; play: boolean },
+  ): () => void {
+    const a = new Audio(src);
     a.loop = true;
     a.volume = 0.6;
     a.preload = 'auto';
-    a.addEventListener('error', () => setFailed(true));
+    let wanted = false; // someone pressed play (and not pause)
+    a.addEventListener('play', () => (wanted = true));
+    a.addEventListener('pause', () => {
+      if (!a.error) wanted = false;
+    });
+    a.addEventListener('error', () => (onFail ? onFail(a, wanted) : setFailed(true)));
+    if (from) {
+      if (from.at > 0) a.addEventListener('loadedmetadata', () => (a.currentTime = Math.min(from.at, Math.max(0, a.duration - 1))), { once: true });
+      if (from.play) a.play().catch(() => {});
+    }
+    setFailed(false);
     setAudio(a);
 
     // Tell the booth laptops (through the database) whether the song is playing here and where,
@@ -89,7 +121,7 @@ export const WallMusic: React.FC<{ light?: boolean }> = ({ light }) => {
       a.pause();
       setAudio(null);
     };
-  }, []);
+  }
 
   if (!SONG || OFF) return null;
   const hasLine = LYRICS.some((l) => song.time >= l.startTime && song.time <= l.endTime);

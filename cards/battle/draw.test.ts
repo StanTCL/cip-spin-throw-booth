@@ -3,7 +3,7 @@ import { drawMission } from './draw';
 import { BOSS_ID, MISSIONS } from './missions';
 import type { MissionProgress } from './progress';
 
-const empty = (): MissionProgress => ({ stars: {}, ranks: {}, xp: {}, medals: {}, daily: { lastWon: '', streak: 0 }, shiftBest: 0, packs: {}, wins: 0 });
+const empty = (): MissionProgress => ({ stars: {}, ranks: {}, xp: {}, medals: {}, daily: { lastWon: '', streak: 0 }, shiftBest: 0, packs: {}, wins: 0, careerWins: {}, upgrades: {} });
 const seq = (n: number) => { let s = 7; return () => ((s = (s * 16807) % 2147483647) / 2147483647); };
 
 describe('random next mission', () => {
@@ -43,11 +43,13 @@ describe('random next mission', () => {
 
 import { claimPromotion } from './progress';
 describe('boss promotion', () => {
-  it('promotes once per level, not on every replay', () => {
+  it('promotes once per level per day, not on every replay', () => {
     const store: Record<string, string> = {};
     globalThis.localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => void (store[k] = v) } as Storage;
-    expect(claimPromotion('intern')).toBe(true);
-    expect(claimPromotion('intern')).toBe(false);
-    expect(claimPromotion('pro')).toBe(true);
+    expect(claimPromotion('intern', '2026-10-30')).toBe(true);
+    expect(claimPromotion('intern', '2026-10-30')).toBe(false);
+    expect(claimPromotion('pro', '2026-10-30')).toBe(true);
+    expect(claimPromotion('intern', '2026-10-31')).toBe(true); // a new day
+
   });
 });

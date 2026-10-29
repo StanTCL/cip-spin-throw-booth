@@ -35,7 +35,8 @@ export const EXPLORER_STYLE = { name: 'Explorer', colour: '#a5f3fc', colour2: '#
 export const QUIZ_PER_DAY = 5;
 const QUIZ_KEY = 'cipQuizUnlocks';
 
-const today = () => {
+/** This phone's date, YYYY-MM-DD. */
+export const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };

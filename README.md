@@ -275,6 +275,12 @@ Pinned: `@mediapipe/tasks-vision` 1.1.1. Its WebAssembly files are copied into `
 
 **Answering a wheel question:** **◀ / ▶** (the arrow keys, the button panel's left / right buttons, or a joystick) move a red highlight through the answers; **A–D** jump straight to an answer; **[ENTER]** (the OK button) confirms the highlighted one, which flashes and is locked in. Nothing is highlighted at first, so a stray ENTER can't answer by accident. Clicking an answer still answers it at once. Long questions and answers shrink to fit the box (down to 60%) instead of being cut off. Panel buttons for left / right can be learned in staff menu → Buttons (a controller's d-pad works without learning).
 
+**Phone card game extras:**
+- **Career quiz button** at the top of the phone collection (a random career you don't have yet; 5 unlocks a day), and offered again after every Intern mission win.
+- **Boss promotion**: once per level per day; come back tomorrow to promote again.
+- **Upgrade card rarity** (Missions → Upgrade card rarity): any card climbs one rarity at a time up to Legendary. Each step needs more wins with that career, more duplicates from card packs and (from Rare up) a higher rank: Common 2 wins · Uncommon 4 wins + 1 duplicate · Rare 8 + 2 + Junior · Epic 14 + 4 + Senior · Legendary 22 + 7 + Lead. A rarer card is stronger in missions.
+- **TV counter "Unlocked on phones today"** (with the total underneath): every quiz unlock, new career from a pack and rarity upgrade on a phone is noted in the card database (`unlocks`; nothing personal). Needs the `unlocks` rule in `firestore.rules`.
+
 **TV background:** the TV shows the start screen's animation (dot wheel, floating shapes, spin and burst) big and dim behind the cards. Add `?bg=side` to the TV page's address to put it on the right instead, or `?bg=off` to turn it off.
 
 **The TV leads when it plays.** When the TV (wall page) plays the theme song, every booth laptop goes quiet and follows it: its song keeps running silently at the TV's place, so the lyrics, visualizer and player stay in step with the TV (the player shows a TV icon and "on the TV"; play, pause and volume are off). When the TV pauses, is closed, or loses its connection for longer than one song, the laptops play the music themselves again. With no TV, a laptop just plays the music out loud. This needs the internet (the TV notes in the database when it plays, pauses and starts the song over: a few small notes an hour) and the `config/music` rule in `firestore.rules`. Leave the laptops on **Sound → Full** for this.

@@ -5,6 +5,7 @@
  * A few hundred bytes.
  */
 import { Level, LEVEL_ORDER, MAX_RANK } from './engine';
+import type { Edition } from '../edition';
 
 export interface DailyProgress {
   /** The last day the daily challenge was won (YYYY-MM-DD, phone's local date). */
@@ -27,11 +28,15 @@ export interface MissionProgress {
   /** Card packs already earned, by "missionId:level" (each gives a pack once). */
   packs: Record<string, boolean>;
   wins: number;
+  /** Missions won with each career in the team (counts toward rarity upgrades). */
+  careerWins: Record<number, number>;
+  /** Rarity each career has been upgraded to on this phone (beats a lower booth / explorer card). */
+  upgrades: Record<number, Edition>;
 }
 
 const KEY = 'cipMissions';
 
-const empty = (): MissionProgress => ({ stars: {}, ranks: {}, xp: {}, medals: {}, daily: { lastWon: '', streak: 0 }, shiftBest: 0, packs: {}, wins: 0 });
+const empty = (): MissionProgress => ({ stars: {}, ranks: {}, xp: {}, medals: {}, daily: { lastWon: '', streak: 0 }, shiftBest: 0, packs: {}, wins: 0, careerWins: {}, upgrades: {} });
 
 export function loadProgress(): MissionProgress {
   try {
@@ -49,6 +54,8 @@ export function loadProgress(): MissionProgress {
         shiftBest: Number(p.shiftBest) || 0,
         packs: p.packs ?? {},
         wins: Number(p.wins) || 0,
+        careerWins: p.careerWins ?? {},
+        upgrades: p.upgrades ?? {},
       };
     }
   } catch {
@@ -88,6 +95,7 @@ export function recordResult(missionId: string, level: Level, stars: number, rol
     p.stars[k] = Math.max(p.stars[k] ?? 0, stars);
     const medal = LEVEL_ORDER.indexOf(level) + 1;
     for (const id of roleIds) if (id > 0) p.medals[id] = Math.max(p.medals[id] ?? 0, medal);
+    for (const id of roleIds) if (id > 0) p.careerWins[id] = (p.careerWins[id] ?? 0) + 1;
     if (promote) for (const id of roleIds) p.ranks[id] = Math.min(MAX_RANK, (p.ranks[id] ?? 0) + 1);
   }
   save(p);
@@ -130,16 +138,25 @@ export function totalStars(p: MissionProgress): number {
 
 /** A card pack for this mission level, the first time only. True if it's new. */
 /**
- * Beating the boss promotes the team once per level (Intern, Pro, Expert): replaying the boss
- * on a level you've already beaten it on doesn't promote again. True the first time.
+ * Beating the boss promotes the team once per level per day (Intern, Pro, Expert): come back
+ * tomorrow to promote again. Replays on the same day still play, but don't promote. True the
+ * first time today. `day` is this phone's date (YYYY-MM-DD).
  */
-export function claimPromotion(level: Level): boolean {
+export function claimPromotion(level: Level, day: string): boolean {
   const p = loadProgress();
-  const k = `promoted:${level}`;
+  const k = `promoted:${level}:${day}`;
   if (p.packs[k]) return false;
   p.packs[k] = true;
   save(p);
   return true;
+}
+
+/** Upgrade a career's rarity on this phone. */
+export function saveUpgrade(roleId: number, edition: Edition): MissionProgress {
+  const p = loadProgress();
+  p.upgrades[roleId] = edition;
+  save(p);
+  return p;
 }
 
 export function claimPack(missionId: string, level: Level): boolean {

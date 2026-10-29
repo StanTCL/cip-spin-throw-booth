@@ -2,9 +2,9 @@ import React, { useState, useRef, useEffect } from 'react';
 import { animate, stagger, utils } from 'animejs';
 import { Play, Pause, Volume2, VolumeX, Music2, AudioLines } from 'lucide-react';
 import { LyricLine } from '../types';
-import { AUTO_COLORS } from '../lib/segments';
-import { musicBus, trackMusic } from '../lib/musicBus';
+import { trackMusic } from '../lib/musicBus';
 import { ArrangeHandles } from '../screens/arrange';
+import MusicVisualizer from './MusicVisualizer';
 
 /**
  * The wheel screen's music, as three separate parts. Each one can be dragged and resized on
@@ -34,6 +34,9 @@ interface MediaPlayerProps {
   /** Staff menu → Arrange the wheel screen: show the dashed outlines. */
   arranging?: boolean;
   onResetPart?: (type: MediaPart) => void;
+  /** Layers: each part's z-index, and its layer controls for Arrange. */
+  layers?: Record<MediaPart, number>;
+  layerInfo?: Record<MediaPart, { n: number; total: number; forward: () => void; backward: () => void }>;
 }
 
 const fmt = (s: number) => {
@@ -46,150 +49,6 @@ const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: redu
 
 /** The liquid-glass card the player and lyrics share (styles.css → .cip-glass). */
 const card = (isLight: boolean) => (isLight ? 'cip-glass cip-glass--light text-slate-900' : 'cip-glass text-white');
-
-// ---------------------------------------------------------------------------------------------
-// 3. Music visualizer
-const BARS = 29; // odd, so one bar sits in the middle
-const VisualizerBars: React.FC<{ isLight: boolean }> = ({ isLight }) => {
-  const wrap = useRef<HTMLDivElement>(null);
-  const ring = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(musicBus.isPlaying());
-
-  useEffect(() => musicBus.subscribe(() => setActive(musicBus.isPlaying())), []);
-
-  useEffect(() => {
-    const el = wrap.current;
-    const pulse = ring.current;
-    if (!el || !pulse) return;
-    const bars = Array.from(el.querySelectorAll<HTMLElement>('[data-bar]'));
-    const still = reducedMotion();
-    const running: { pause: () => unknown }[] = [];
-    let raf = 0;
-    let alive = true;
-
-    // A pulse that sweeps out on each beat (anime.js).
-    const beat = (strength: number) => {
-      running.push(
-        animate(pulse, {
-          scaleX: [{ from: 0.6, to: 1.25 }],
-          opacity: [{ from: Math.min(0.9, 0.35 + strength), to: 0 }],
-          duration: 520,
-          ease: 'outExpo',
-        }),
-      );
-      running.push(animate(bars, { filter: [{ from: 'brightness(1.6)', to: 'brightness(1)' }], duration: 380, ease: 'outQuad', delay: stagger(12, { from: 'center' }) }));
-    };
-
-    if (!active || still) {
-      // Resting: bars settle low from the middle out, then breathe gently.
-      running.push(
-        animate(bars, {
-          scaleY: 0.12,
-          duration: 700,
-          ease: 'outElastic(1, .7)',
-          delay: stagger(18, { from: 'center' }),
-          onComplete: () => {
-            if (!alive || still) return;
-            running.push(
-              animate(bars, {
-                scaleY: [{ to: 0.24 }, { to: 0.12 }],
-                opacity: [{ to: 1 }, { to: 0.6 }],
-                duration: 1400,
-                ease: 'inOutSine',
-                loop: true,
-                delay: stagger(70, { from: 'center' }),
-              }),
-            );
-          },
-        }),
-      );
-      return () => {
-        alive = false;
-        running.forEach((r) => r.pause());
-      };
-    }
-
-    // Playing: bars follow the music every frame; a beat sends a pulse.
-    const levels = new Float32Array(BARS);
-    let data: Uint8Array<ArrayBuffer> | null = null;
-    let bassAvg = 0;
-    let lastBeat = 0;
-    const t0 = performance.now();
-    bars.forEach((b) => (b.style.opacity = '1'));
-    const frame = (now: number) => {
-      if (!alive) return;
-      const an = musicBus.analyser();
-      const half = (BARS - 1) / 2;
-      let bass = 0;
-      if (an) {
-        if (!data || data.length !== an.frequencyBinCount) data = new Uint8Array(an.frequencyBinCount);
-        an.getByteFrequencyData(data);
-        const usable = Math.floor(data.length * 0.7); // the top end is mostly empty
-        for (let i = 0; i < BARS; i++) {
-          const d = Math.abs(i - half) / half; // 0 in the middle (bass) → 1 at the ends (treble)
-          const bin = Math.min(usable - 1, Math.floor(Math.pow(d, 1.6) * usable));
-          const v = data[bin] / 255;
-          levels[i] = levels[i] * 0.45 + Math.min(1, Math.max(0.08, Math.pow(v, 1.3) * (1 + d * 0.9))) * 0.55; // high notes are quieter: lift them
-        }
-        bass = (data[1] + data[2] + data[3]) / (3 * 255);
-      } else {
-        // No access to the sound (song from another website): a steady 120 bpm groove.
-        const t = (now - t0) / 1000;
-        const beatPhase = (t * 2) % 1;
-        const kick = Math.pow(1 - beatPhase, 3);
-        for (let i = 0; i < BARS; i++) {
-          const d = Math.abs(i - half) / half;
-          const wave = 0.5 + 0.5 * Math.sin(t * 5.3 + i * 0.7) * Math.cos(t * 2.1 - i * 0.33);
-          const target = 0.12 + kick * (1 - d) * 0.65 + wave * 0.35 * (0.4 + d * 0.6);
-          levels[i] = levels[i] * 0.6 + Math.min(1, target) * 0.4;
-        }
-        bass = kick;
-      }
-      for (let i = 0; i < BARS; i++) bars[i].style.transform = `scaleY(${levels[i].toFixed(3)})`;
-      // Beat: the low end jumps well above its recent average.
-      bassAvg = bassAvg * 0.92 + bass * 0.08;
-      if (bass > 0.35 && bass > bassAvg * 1.35 && now - lastBeat > 280) {
-        lastBeat = now;
-        beat(bass - bassAvg);
-      }
-      raf = requestAnimationFrame(frame);
-    };
-    raf = requestAnimationFrame(frame);
-    return () => {
-      alive = false;
-      cancelAnimationFrame(raf);
-      running.forEach((r) => r.pause());
-    };
-  }, [active]);
-
-  return (
-    <div ref={wrap} className="relative w-full h-full flex items-end justify-between gap-[3px] px-1">
-      {/* Beat pulse behind the bars */}
-      <div
-        ref={ring}
-        className="absolute left-[8%] right-[8%] bottom-0 h-2/3 rounded-[50%] pointer-events-none"
-        style={{ opacity: 0, background: 'radial-gradient(closest-side, rgba(249,115,22,.55), rgba(236,72,153,.25) 60%, transparent)', filter: 'blur(8px)' }}
-      />
-      {Array.from({ length: BARS }, (_, i) => {
-        const c = AUTO_COLORS[(i + 3) % AUTO_COLORS.length];
-        return (
-          <div
-            key={i}
-            data-bar
-            className="relative flex-1 h-full rounded-full origin-bottom"
-            style={{
-              transform: 'scaleY(.12)',
-              opacity: 0.6,
-              background: `linear-gradient(180deg, ${isLight ? c : '#fff'} 0%, ${c} 22%, ${c} 100%)`,
-              boxShadow: isLight ? 'none' : `0 0 10px ${c}66`,
-              willChange: 'transform',
-            }}
-          />
-        );
-      })}
-    </div>
-  );
-};
 
 // ---------------------------------------------------------------------------------------------
 // 2. Lyrics: the current line arrives word by word.
@@ -286,6 +145,8 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
   onUpdateScale,
   arranging = false,
   onResetPart,
+  layers,
+  layerInfo,
 }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -314,6 +175,7 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
         onMove={(x, y) => onUpdatePos(part, { x, y })}
         onScale={(sc) => onUpdateScale(part, sc)}
         onReset={() => onResetPart?.(part)}
+        layer={layerInfo?.[part]}
       />
     ) : null;
 
@@ -360,20 +222,20 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
       {/* 3. Music visualizer (bottom left, under the wheel, by default) */}
       {(showViz || arranging) && (
         <div
-          style={{ transform: `translate(${visualizerPos.x}px, ${visualizerPos.y}px) scale(${visualizerScale})`, transformOrigin: 'bottom left' }}
-          className={`fixed bottom-4 left-4 md:bottom-8 md:left-8 z-40 w-[min(360px,calc(100%-2rem))] h-16 md:h-20 rounded-2xl md:rounded-3xl px-3 pt-3 pb-2.5`}
+          style={{ zIndex: layers?.visualizer ?? 40, transform: `translate(${visualizerPos.x}px, ${visualizerPos.y}px) scale(${visualizerScale})`, transformOrigin: 'bottom left' }}
+          className={`fixed bottom-4 left-4 md:bottom-8 md:left-8 w-[min(360px,calc(100%-2rem))] h-16 md:h-20 rounded-2xl md:rounded-3xl px-3 pt-3 pb-2.5`}
           aria-label="Music visualizer"
         >
           {handles('visualizer', 'Music visualizer', visualizerPos, visualizerScale)}
-          <VisualizerBars isLight={isLight} />
+          <MusicVisualizer isLight={isLight} />
         </div>
       )}
 
       {/* 2. Lyrics */}
       {((showLyrics && currentLyric) || arranging) && (
         <div
-          style={{ transform: `translate(${lyricsPos.x}px, ${lyricsPos.y}px) scale(${lyricsScale})`, transformOrigin: 'bottom right' }}
-          className={`fixed bottom-24 right-4 md:bottom-32 md:right-8 z-40 w-[calc(100%-2rem)] md:w-full max-w-[420px] px-4 py-3 md:px-6 md:py-4 rounded-2xl md:rounded-3xl overflow-visible ${glass}`}
+          style={{ zIndex: layers?.lyrics ?? 40, transform: `translate(${lyricsPos.x}px, ${lyricsPos.y}px) scale(${lyricsScale})`, transformOrigin: 'bottom right' }}
+          className={`fixed bottom-24 right-4 md:bottom-32 md:right-8 w-[calc(100%-2rem)] md:w-full max-w-[420px] px-4 py-3 md:px-6 md:py-4 rounded-2xl md:rounded-3xl overflow-visible ${glass}`}
         >
           {handles('lyrics', 'Lyrics', lyricsPos, lyricsScale)}
           {currentLyric ? (
@@ -386,8 +248,8 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
 
       {/* 1. Music player */}
       <div
-        style={{ transform: `translate(${playerPos.x}px, ${playerPos.y}px) scale(${playerScale})`, transformOrigin: 'bottom right' }}
-        className={`fixed bottom-4 right-4 md:bottom-8 md:right-8 z-40 w-[calc(100%-2rem)] md:w-full max-w-[420px] rounded-2xl md:rounded-3xl p-3 md:p-4 flex items-center gap-3 md:gap-4 ${glass}`}
+        style={{ zIndex: layers?.player ?? 40, transform: `translate(${playerPos.x}px, ${playerPos.y}px) scale(${playerScale})`, transformOrigin: 'bottom right' }}
+        className={`fixed bottom-4 right-4 md:bottom-8 md:right-8 w-[calc(100%-2rem)] md:w-full max-w-[420px] rounded-2xl md:rounded-3xl p-3 md:p-4 flex items-center gap-3 md:gap-4 ${glass}`}
       >
         {handles('player', 'Music player', playerPos, playerScale)}
 

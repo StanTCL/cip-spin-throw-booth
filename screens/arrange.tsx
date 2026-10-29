@@ -129,6 +129,8 @@ export const ArrangeHandles: React.FC<{
   max?: number;
   /** Which top corner the label sits at (to keep it clear of other parts' labels). */
   align?: "left" | "right";
+  /** Layers, like PowerPoint: which layer this part is on (1 = at the back) and how to move it. */
+  layer?: { n: number; total: number; forward: () => void; backward: () => void };
 }> = ({
   label,
   x,
@@ -140,6 +142,7 @@ export const ArrangeHandles: React.FC<{
   min = 0.4,
   max = 2,
   align = "left",
+  layer,
 }) => {
   const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(
     null,
@@ -242,6 +245,35 @@ export const ArrangeHandles: React.FC<{
             >
               ↺
             </button>
+            {layer && (
+              <>
+                <span className="w-px h-4 bg-slate-950/25 mx-0.5" />
+                <button
+                  className="h-6 px-1.5 rounded bg-slate-950/15 hover:bg-slate-950/25 disabled:opacity-35"
+                  onClick={layer.backward}
+                  disabled={layer.n <= 1}
+                  title="Send backward (behind the part below it)"
+                  aria-label={`Send ${label} backward`}
+                >
+                  ⬇
+                </button>
+                <span
+                  className="tabular-nums text-center"
+                  title={`Layer ${layer.n} of ${layer.total} (1 = at the back)`}
+                >
+                  L{layer.n}
+                </span>
+                <button
+                  className="h-6 px-1.5 rounded bg-slate-950/15 hover:bg-slate-950/25 disabled:opacity-35"
+                  onClick={layer.forward}
+                  disabled={layer.n >= layer.total}
+                  title="Bring forward (in front of the part above it)"
+                  aria-label={`Bring ${label} forward`}
+                >
+                  ⬆
+                </button>
+              </>
+            )}
           </div>,
           document.body,
         )}

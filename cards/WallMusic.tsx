@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import settings from '../content/settings.json';
 import { loadStore, type CardStore } from './store';
+import { DEMO_COUNT } from './wallDemo';
 import { glassCard, LyricsBody, musicShown, PlayerBody, useMusicShown, useSong } from '../components/music';
 import { Arrangeable, useArrange } from '../screens/arrange';
 
@@ -60,7 +61,8 @@ export const WallMusic: React.FC<{ light?: boolean }> = ({ light }) => {
       lastSent = Date.now();
       store.setTvMusic({ playing: !a.paused, pos: a.currentTime, dur: a.duration }).catch(() => {});
     };
-    loadStore()
+    // (A demo wall, ?demo=…, never tells the laptops anything.)
+    (DEMO_COUNT === null ? loadStore() : Promise.resolve(null))
       .then((st) => {
         store = st;
         if (!a.paused) note();

@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { DEMO_COUNT, demoCard, demoCards } from './wallDemo';
 import { arrange, Arrangeable, ArrangeBar } from '../screens/arrange';
 import AnimeBackground from '../screens/AnimeBackground';
 import { WallMusic } from './WallMusic';
@@ -372,8 +373,31 @@ const Wall: React.FC = () => {
   const [queue, setQueue] = useState<string[]>([]);
   const vp = useViewport();
 
+  // Demo (?demo=30): made-up cards on this screen only; a new demo player joins every 25 s.
   useEffect(() => {
-    if (kind === 'none') return;
+    if (DEMO_COUNT === null) return;
+    let n = DEMO_COUNT;
+    const list = demoCards(n);
+    const show = (l: WallCard[]) => {
+      setCards(l);
+      setCounts({ players: l.length, legendaries: l.filter((c) => c.edition === 'legendary').length });
+      setEarlier(87);
+    };
+    show(list);
+    seen.current = new Set(list.map((c) => c.word));
+    const id = window.setInterval(() => {
+      const c = demoCard(n++);
+      c.claimedAt = c.createdAt = Date.now();
+      list.unshift(c);
+      seen.current?.add(c.word);
+      show([...list]);
+      setQueue((q) => [...q, c.word]);
+    }, 25_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (kind === 'none' || DEMO_COUNT !== null) return;
     let stop: (() => void) | undefined;
     let alive = true;
     loadStore().then((store) => {
@@ -492,7 +516,7 @@ const Wall: React.FC = () => {
   const narrow = vp.w < 820;
   const spotH = narrow ? Math.min(vp.h * 0.5, 420) : Math.min(vp.h * 0.6, (vp.w * 0.3) * CARD_RATIO);
 
-  if (kind === 'none')
+  if (kind === 'none' && DEMO_COUNT === null)
     return (
       <div className="h-full flex flex-col items-center justify-center gap-3 text-center px-6">
         <h1 className="text-3xl font-black italic uppercase">

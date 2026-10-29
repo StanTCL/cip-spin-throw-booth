@@ -1,8 +1,14 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import React, {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { createPortal } from "react-dom";
 
 /**
- * Moving and resizing parts of a booth screen to fit the screen at the venue (like the wheel's
- * own drag-and-resize). Staff turn on "Arrange" from the staff menu; each part then shows a
+ * Moving and resizing parts of a booth screen (start, wheel, throw) to fit the screen at the
+ * venue. Staff turn on "Arrange" from the staff menu; each part then shows a
  * dashed outline: drag it to move, use − / + to resize, ↺ to put it back. Saved on this laptop.
  */
 
@@ -13,10 +19,10 @@ export interface Place {
 }
 type Layout = Record<string, Place>;
 
-const KEY = 'cipScreenLayout_v1';
+const KEY = "cipScreenLayout_v1";
 let layout: Layout = (() => {
   try {
-    return JSON.parse(localStorage.getItem(KEY) || '{}');
+    return JSON.parse(localStorage.getItem(KEY) || "{}");
   } catch {
     return {};
   }
@@ -26,10 +32,10 @@ let arranging = false;
  * Layout lock: when on, nothing on the booth screens can be moved or resized (the throw screen's
  * parts, the wheel screen's parts and the screen size), so a nudge on the day can't undo the setup.
  */
-export const LOCK_KEY = 'cipLayoutLock_v1';
+export const LOCK_KEY = "cipLayoutLock_v1";
 let locked = (() => {
   try {
-    return localStorage.getItem(LOCK_KEY) === '1';
+    return localStorage.getItem(LOCK_KEY) === "1";
   } catch {
     return false;
   }
@@ -63,7 +69,7 @@ export const arrange = {
     locked = on;
     if (on) arranging = false;
     try {
-      if (on) localStorage.setItem(LOCK_KEY, '1');
+      if (on) localStorage.setItem(LOCK_KEY, "1");
       else localStorage.removeItem(LOCK_KEY);
     } catch {
       /* ignore */
@@ -82,7 +88,11 @@ export const arrange = {
   },
   reset(prefix?: string) {
     if (locked) return;
-    layout = prefix ? Object.fromEntries(Object.entries(layout).filter(([k]) => !k.startsWith(prefix))) : {};
+    layout = prefix
+      ? Object.fromEntries(
+          Object.entries(layout).filter(([k]) => !k.startsWith(prefix)),
+        )
+      : {};
     save();
     emit();
   },
@@ -91,103 +101,216 @@ export const arrange = {
 let snapshot = { arranging, layout, locked };
 export function useArrange() {
   return useSyncExternalStore(subscribe, () => {
-    if (snapshot.arranging !== arranging || snapshot.layout !== layout || snapshot.locked !== locked) snapshot = { arranging, layout, locked };
+    if (
+      snapshot.arranging !== arranging ||
+      snapshot.layout !== layout ||
+      snapshot.locked !== locked
+    )
+      snapshot = { arranging, layout, locked };
     return snapshot;
   });
 }
 
 const STEP = 0.05;
 
-/** A part of a screen that staff can move and resize. */
-export const Arrangeable: React.FC<{ id: string; label: string; className?: string; style?: React.CSSProperties; children: React.ReactNode; origin?: string }> = ({
-  id,
+/**
+ * The dashed outline and its label (✥ name, − %, +, ↺) drawn over a part while arranging.
+ * Shared by every screen; each screen says where it keeps the part's place and size.
+ */
+export const ArrangeHandles: React.FC<{
+  label: string;
+  x: number;
+  y: number;
+  s: number;
+  onMove: (x: number, y: number) => void;
+  onScale: (s: number) => void;
+  onReset: () => void;
+  min?: number;
+  max?: number;
+  /** Which top corner the label sits at (to keep it clear of other parts' labels). */
+  align?: "left" | "right";
+}> = ({
   label,
-  className = '',
-  style,
-  children,
-  origin = 'center',
+  x,
+  y,
+  s,
+  onMove,
+  onScale,
+  onReset,
+  min = 0.4,
+  max = 2,
+  align = "left",
 }) => {
-  const { arranging: on } = useArrange();
-  const p = arrange.place(id);
-  const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+  const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(
+    null,
+  );
   const [dragging, setDragging] = useState(false);
-  // The − / + label sits just above the box, so it doesn't cover small parts (inside if there's no room).
+  const moveRef = useRef(onMove);
+  moveRef.current = onMove;
+  // The label sits just above the box (inside it if there's no room), drawn on top of the whole
+  // screen so no other part can cover it. It follows the box as it moves.
   const box = useRef<HTMLDivElement>(null);
-  const [pillAbove, setPillAbove] = useState(true);
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   useEffect(() => {
-    if (!on) return;
-    const r = box.current?.getBoundingClientRect();
-    setPillAbove(!r || r.top > 34);
-  }, [on, p.x, p.y, p.s]);
+    let raf = 0;
+    const follow = () => {
+      const r = box.current?.getBoundingClientRect();
+      if (r) {
+        const top = Math.round(r.top > 34 ? r.top - 32 : r.top + 4);
+        const left = Math.round(align === "right" ? r.right - 4 : r.left + 4);
+        setAt((o) =>
+          o && o.left === left && o.top === top ? o : { left, top },
+        );
+      }
+      raf = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(raf);
+  }, [align]);
 
   useEffect(() => {
     if (!dragging) return;
     const move = (e: PointerEvent) => {
       const d = drag.current;
       if (!d) return;
-      arrange.update(id, { x: Math.round(d.px + e.clientX - d.x), y: Math.round(d.py + e.clientY - d.y) });
+      moveRef.current(
+        Math.round(d.px + e.clientX - d.x),
+        Math.round(d.py + e.clientY - d.y),
+      );
     };
     const up = () => {
       drag.current = null;
       setDragging(false);
-      document.body.style.userSelect = '';
+      document.body.style.userSelect = "";
     };
-    document.body.style.userSelect = 'none';
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
+    document.body.style.userSelect = "none";
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
     return () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
     };
-  }, [dragging, id]);
+  }, [dragging]);
 
-  const moved = p.x !== 0 || p.y !== 0 || p.s !== 1;
   return (
     <div
       ref={box}
+      className="absolute inset-0 z-[900] rounded-xl border-2 border-dashed border-amber-400/90 bg-amber-400/5 cursor-move select-none touch-none"
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        drag.current = { x: e.clientX, y: e.clientY, px: x, py: y };
+        setDragging(true);
+      }}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {at &&
+        createPortal(
+          <div
+            className="fixed z-[960] whitespace-nowrap flex items-center gap-1 rounded-lg bg-amber-400 px-1.5 py-1 text-slate-950 text-[11px] font-black shadow-lg"
+            style={{
+              left: at.left,
+              top: at.top,
+              transform: align === "right" ? "translateX(-100%)" : undefined,
+            }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <span className="px-1">✥ {label}</span>
+            <button
+              className="w-6 h-6 rounded bg-slate-950/15 hover:bg-slate-950/25"
+              onClick={() => onScale(Math.max(min, +(s - STEP).toFixed(2)))}
+              aria-label={`Smaller ${label}`}
+            >
+              −
+            </button>
+            <span className="tabular-nums w-9 text-center">
+              {Math.round(s * 100)}%
+            </span>
+            <button
+              className="w-6 h-6 rounded bg-slate-950/15 hover:bg-slate-950/25"
+              onClick={() => onScale(Math.min(max, +(s + STEP).toFixed(2)))}
+              aria-label={`Bigger ${label}`}
+            >
+              +
+            </button>
+            <button
+              className="w-6 h-6 rounded bg-slate-950/15 hover:bg-slate-950/25"
+              onClick={onReset}
+              aria-label={`Reset ${label}`}
+            >
+              ↺
+            </button>
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+};
+
+/** A part of a screen that staff can move and resize. */
+export const Arrangeable: React.FC<{
+  id: string;
+  label: string;
+  className?: string;
+  style?: React.CSSProperties;
+  children: React.ReactNode;
+  origin?: string;
+}> = ({ id, label, className = "", style, children, origin = "center" }) => {
+  const { arranging: on } = useArrange();
+  const p = arrange.place(id);
+  const moved = p.x !== 0 || p.y !== 0 || p.s !== 1;
+  return (
+    <div
       className={`relative ${className}`}
-      style={{ ...style, transform: moved ? `translate(${p.x}px, ${p.y}px) scale(${p.s})` : style?.transform, transformOrigin: origin }}
+      style={{
+        ...style,
+        transform: moved
+          ? `translate(${p.x}px, ${p.y}px) scale(${p.s})`
+          : style?.transform,
+        transformOrigin: origin,
+      }}
     >
       {children}
       {on && (
-        <div
-          className="absolute inset-0 z-[900] rounded-xl border-2 border-dashed border-amber-400/90 bg-amber-400/5 cursor-move select-none touch-none"
-          onPointerDown={(e) => {
-            e.preventDefault();
-            drag.current = { x: e.clientX, y: e.clientY, px: p.x, py: p.y };
-            setDragging(true);
-          }}
-        >
-          <div className={`absolute left-1 ${pillAbove ? '-top-8' : 'top-1'} whitespace-nowrap flex items-center gap-1 rounded-lg bg-amber-400 px-1.5 py-1 text-slate-950 text-[11px] font-black shadow-lg`} onPointerDown={(e) => e.stopPropagation()}>
-            <span className="px-1">✥ {label}</span>
-            <button className="w-6 h-6 rounded bg-slate-950/15 hover:bg-slate-950/25" onClick={() => arrange.update(id, { s: Math.max(0.4, +(p.s - STEP).toFixed(2)) })} aria-label={`Smaller ${label}`}>
-              −
-            </button>
-            <span className="tabular-nums w-9 text-center">{Math.round(p.s * 100)}%</span>
-            <button className="w-6 h-6 rounded bg-slate-950/15 hover:bg-slate-950/25" onClick={() => arrange.update(id, { s: Math.min(2, +(p.s + STEP).toFixed(2)) })} aria-label={`Bigger ${label}`}>
-              +
-            </button>
-            <button className="w-6 h-6 rounded bg-slate-950/15 hover:bg-slate-950/25" onClick={() => arrange.update(id, { x: 0, y: 0, s: 1 })} aria-label={`Reset ${label}`}>
-              ↺
-            </button>
-          </div>
-        </div>
+        <ArrangeHandles
+          label={label}
+          x={p.x}
+          y={p.y}
+          s={p.s}
+          onMove={(x, y) => arrange.update(id, { x, y })}
+          onScale={(s) => arrange.update(id, { s })}
+          onReset={() => arrange.update(id, { x: 0, y: 0, s: 1 })}
+        />
       )}
     </div>
   );
 };
 
 /** The banner shown while arranging, with a Done button. */
-export const ArrangeBar: React.FC<{ screen: string; prefix: string }> = ({ screen, prefix }) => {
+export const ArrangeBar: React.FC<{
+  screen: string;
+  prefix: string;
+  onResetAll?: () => void;
+}> = ({ screen, prefix, onResetAll }) => {
   const { arranging: on } = useArrange();
   if (!on) return null;
   return (
     <div className="fixed left-1/2 -translate-x-1/2 bottom-4 z-[950] flex items-center gap-2 rounded-2xl bg-amber-400 text-slate-950 px-4 py-2 shadow-2xl text-[13px] font-black">
       Arranging the {screen}: drag the dashed boxes, − / + to resize
-      <button onClick={() => arrange.reset(prefix)} className="rounded-lg bg-slate-950/15 hover:bg-slate-950/25 px-2 py-1">
+      <button
+        onClick={() =>
+          onResetAll ? !arrange.locked && onResetAll() : arrange.reset(prefix)
+        }
+        className="rounded-lg bg-slate-950/15 hover:bg-slate-950/25 px-2 py-1"
+      >
         Reset all
       </button>
-      <button onClick={() => arrange.set(false)} className="rounded-lg bg-slate-950 text-amber-300 px-3 py-1">
+      <button
+        onClick={() => arrange.set(false)}
+        className="rounded-lg bg-slate-950 text-amber-300 px-3 py-1"
+      >
         Done
       </button>
     </div>

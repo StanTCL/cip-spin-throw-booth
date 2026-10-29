@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { RotateCw, ChevronRight, Move, Plus, Minus } from 'lucide-react';
+import { RotateCw, ChevronRight } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { GameContent, GameState } from './types';
 import { INITIAL_CONTENT, STORAGE_KEY, DEFAULT_LOGO_URL } from './constants';
@@ -11,8 +11,10 @@ import ResultOverlay from './components/ResultOverlay';
 import MediaPlayer from './components/MediaPlayer';
 import Background from './components/Background';
 import ArcadeFace from './components/ArcadeFace';
+import { arrange, useArrange, ArrangeHandles, ArrangeBar } from './screens/arrange';
 
-type DraggableId = 'wheel' | 'logo' | 'title' | 'subtitle' | 'settings' | 'spin';
+type WheelPart = 'logo' | 'title' | 'subtitle' | 'wheel' | 'spin' | 'musicPlayer' | 'lyrics' | 'visualizer';
+const WHEEL_PARTS: WheelPart[] = ['logo', 'title', 'subtitle', 'wheel', 'spin', 'musicPlayer', 'lyrics', 'visualizer'];
 
 interface AppProps {
   /** Called once per answered question (used by the session controller). */
@@ -91,66 +93,51 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
   const [rotation, setRotation] = useState(0);
   const audioContextRef = useRef<AudioContext | null>(null);
 
-  // --- Universal Dragging Controller ---
-  const [activeDrag, setActiveDrag] = useState<DraggableId | null>(null);
-  const dragStartRef = useRef({ x: 0, y: 0 });
-  const initialPosRef = useRef({ x: 0, y: 0 });
-
-  const startDragging = (e: React.MouseEvent | React.TouchEvent, type: DraggableId) => {
-    if (gameState.isSpinning) return;
-    setActiveDrag(type);
-    const clientX = 'touches' in e ? (e as React.TouchEvent).touches[0].clientX : (e as React.MouseEvent).clientX;
-    const clientY = 'touches' in e ? (e as React.TouchEvent).touches[0].clientY : (e as React.MouseEvent).clientY;
-    dragStartRef.current = { x: clientX, y: clientY };
-    
-    const pos = content[`${type}Position` as keyof GameContent] as { x: number, y: number } | undefined;
-    initialPosRef.current = pos || { x: 0, y: 0 };
+  // --- Moving and resizing the parts (staff menu → Arrange the wheel screen) ---
+  const { arranging } = useArrange();
+  const partKeys = (id: WheelPart) => [`${id}Position`, `${id}Scale`] as const;
+  const partOf = (id: WheelPart) => {
+    const [pk, sk] = partKeys(id);
+    const pos = (content[pk as keyof GameContent] as { x: number; y: number } | undefined) ?? { x: 0, y: 0 };
+    return { x: pos.x, y: pos.y, s: (content[sk as keyof GameContent] as number) || 1 };
   };
-
-  const handleDrag = useCallback((e: MouseEvent | TouchEvent) => {
-    if (!activeDrag) return;
-    const clientX = 'touches' in e ? (e as TouchEvent).touches[0].clientX : (e as MouseEvent).clientX;
-    const clientY = 'touches' in e ? (e as TouchEvent).touches[0].clientY : (e as MouseEvent).clientY;
-    const dx = clientX - dragStartRef.current.x;
-    const dy = clientY - dragStartRef.current.y;
-
-    const posKey = `${activeDrag}Position` as keyof GameContent;
-    setContent(prev => ({
-      ...prev,
-      [posKey]: { x: initialPosRef.current.x + dx, y: initialPosRef.current.y + dy }
-    }));
-  }, [activeDrag]);
-
-  const stopDragging = useCallback(() => setActiveDrag(null), []);
-
-  useEffect(() => {
-    if (activeDrag) {
-      window.addEventListener('mousemove', handleDrag);
-      window.addEventListener('mouseup', stopDragging);
-      window.addEventListener('touchmove', handleDrag, { passive: false });
-      window.addEventListener('touchend', stopDragging);
-    } else {
-      window.removeEventListener('mousemove', handleDrag);
-      window.removeEventListener('mouseup', stopDragging);
-      window.removeEventListener('touchmove', handleDrag);
-      window.removeEventListener('touchend', stopDragging);
-    }
-    return () => {
-      window.removeEventListener('mousemove', handleDrag);
-      window.removeEventListener('mouseup', stopDragging);
-      window.removeEventListener('touchmove', handleDrag);
-      window.removeEventListener('touchend', stopDragging);
-    };
-  }, [activeDrag, handleDrag, stopDragging]);
-
-  const adjustScale = (type: DraggableId | 'musicPlayer' | 'lyrics', delta: number) => {
-    const scaleKey = `${type}Scale` as keyof GameContent;
-    setContent(prev => ({
-      ...prev,
-      [scaleKey]: Math.max(0.3, Math.min(4.0, ((prev[scaleKey] as number) || 1) + delta))
-    }));
+  const setPart = (id: WheelPart, p: { x?: number; y?: number; s?: number }) => {
+    if (arrange.locked) return;
+    const [pk, sk] = partKeys(id);
+    setContent((prev) => {
+      const old = (prev[pk as keyof GameContent] as { x: number; y: number } | undefined) ?? { x: 0, y: 0 };
+      const next: Record<string, unknown> = { ...prev };
+      if (p.x !== undefined || p.y !== undefined) next[pk] = { x: p.x ?? old.x, y: p.y ?? old.y };
+      if (p.s !== undefined) next[sk] = p.s;
+      return next as unknown as GameContent;
+    });
   };
-
+  const resetPart = (id: WheelPart) => {
+    const [pk, sk] = partKeys(id);
+    const d = INITIAL_CONTENT as unknown as Record<string, unknown>;
+    const pos = (d[pk] as { x: number; y: number } | undefined) ?? { x: 0, y: 0 };
+    setPart(id, { x: pos.x, y: pos.y, s: (d[sk] as number) || 1 });
+  };
+  const resetAllParts = () => WHEEL_PARTS.forEach(resetPart);
+  /** The dashed outline and label while arranging (same as the other screens). */
+  const handles = (id: WheelPart, label: string, align: 'left' | 'right' = 'left') => {
+    if (!arranging) return null;
+    const p = partOf(id);
+    return (
+      <ArrangeHandles
+        label={label}
+        x={p.x}
+        y={p.y}
+        s={p.s}
+        min={0.3}
+        max={4}
+        onMove={(x, y) => setPart(id, { x, y })}
+        onScale={(s) => setPart(id, { s })}
+        onReset={() => resetPart(id)}
+        align={align}
+      />
+    );
+  };
 
   const initAudio = () => {
     if (!audioContextRef.current) {
@@ -216,6 +203,7 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
 
   const spinWheel = useCallback(() => {
     if (gameState.isSpinning || gameState.currentQuestion || gameState.lastResult || gameState.isAdminOpen) return;
+    if (arrange.on) return; // staff are arranging the screen
     // The SPIN button dips as if pressed, whether by mouse, touch or [ENTER] / the OK button.
     setSpinPressed(true);
     window.setTimeout(() => setSpinPressed(false), 170);
@@ -339,37 +327,13 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
   const isLight = content.theme === 'light';
   const isTransparent = content.theme === 'transparent';
 
-  const ControlOverlay = ({ id, isLeft = false }: { id: DraggableId, isLeft?: boolean }) => (
-    <div className={`absolute -top-12 ${isLeft ? 'left-0' : 'right-0'} opacity-0 group-hover:opacity-100 transition-all bg-red-600 rounded-full p-1.5 flex items-center gap-1.5 shadow-xl border border-white/20 z-[100] pointer-events-auto`}>
-      <button 
-        onMouseDown={(e) => { e.stopPropagation(); adjustScale(id, -0.1); }} 
-        className="p-1.5 hover:bg-white/20 rounded-full text-white transition-colors"
-      >
-        <Minus className="w-3 h-3" strokeWidth={3} />
-      </button>
-      <div className="w-[1px] h-3 bg-white/20" />
-      <div className="p-1 rounded-full text-white">
-        <Move className="w-3 h-3" strokeWidth={3} />
-      </div>
-      <div className="w-[1px] h-3 bg-white/20" />
-      <button 
-        onMouseDown={(e) => { e.stopPropagation(); adjustScale(id, 0.1); }} 
-        className="p-1.5 hover:bg-white/20 rounded-full text-white transition-colors"
-      >
-        <Plus className="w-3 h-3" strokeWidth={3} />
-      </button>
-    </div>
-  );
-
   return (
     <div className={`relative w-screen h-screen overflow-hidden flex flex-col transition-colors duration-500 ${isLight ? 'bg-slate-50 text-slate-900' : 'bg-slate-950 text-white'} selection:bg-red-500/30`}>
       <Background videoUrl={resolveMedia(content.backgroundVideoUrl) || ''} customBg={content.customBackground} theme={content.theme} />
 
       {/* 1. Draggable Logo */}
-      <div 
-        onMouseDown={(e) => startDragging(e, 'logo')}
-        onTouchStart={(e) => startDragging(e, 'logo')}
-        className="fixed z-40 cursor-grab active:cursor-grabbing group p-4 rounded-3xl hover:bg-white/5 transition-all"
+      <div
+        className="fixed z-40 p-4 rounded-3xl"
         style={{ 
           left: content.logoPosition?.x, 
           top: content.logoPosition?.y,
@@ -377,7 +341,7 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
           transformOrigin: 'top left'
         }}
       >
-        <ControlOverlay id="logo" />
+        {handles('logo', 'Logo')}
         <img 
           src={resolveMedia(content.logoUrl || DEFAULT_LOGO_URL)}
           alt="SOI Logo" 
@@ -386,10 +350,8 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
       </div>
 
       {/* 2. Draggable Title */}
-      <div 
-        onMouseDown={(e) => startDragging(e, 'title')}
-        onTouchStart={(e) => startDragging(e, 'title')}
-        className="fixed z-40 cursor-grab active:cursor-grabbing group p-4 rounded-3xl hover:bg-white/5 transition-all"
+      <div
+        className="fixed z-40 p-4 rounded-3xl"
         style={{ 
           left: content.titlePosition?.x, 
           top: content.titlePosition?.y,
@@ -397,17 +359,15 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
           transformOrigin: 'top left'
         }}
       >
-        <ControlOverlay id="title" />
+        {handles('title', 'Title')}
         <h1 className="text-2xl md:text-4xl font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 leading-none select-none pointer-events-none">
           Common ICT Programme
         </h1>
       </div>
 
       {/* 3. Draggable Subtitle */}
-      <div 
-        onMouseDown={(e) => startDragging(e, 'subtitle')}
-        onTouchStart={(e) => startDragging(e, 'subtitle')}
-        className="fixed z-40 cursor-grab active:cursor-grabbing group p-4 rounded-3xl hover:bg-white/5 transition-all"
+      <div
+        className="fixed z-40 p-4 rounded-3xl"
         style={{ 
           left: content.subtitlePosition?.x, 
           top: content.subtitlePosition?.y,
@@ -415,7 +375,7 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
           transformOrigin: 'top left'
         }}
       >
-        <ControlOverlay id="subtitle" />
+        {handles('subtitle', 'Subtitle')}
         <div className="flex items-center gap-2 select-none pointer-events-none">
            <div className="h-[2px] w-8 bg-red-600 rounded-full" />
            <p className={`${isLight ? 'text-slate-600' : 'text-slate-400'} font-bold tracking-[0.3em] uppercase text-[9px] md:text-[10px]`}>
@@ -430,16 +390,13 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
       {/* Main Gameplay Content */}
       <main className="relative flex-1 w-full flex flex-col lg:flex-row items-center justify-center p-4 md:p-12 z-10 gap-8 lg:gap-24 overflow-hidden">
         <div className="relative flex-1 w-full max-w-[min(90vw,70vh)] aspect-square flex justify-center items-center pointer-events-none">
-          <div 
-            onMouseDown={(e) => startDragging(e, 'wheel')}
-            onTouchStart={(e) => startDragging(e, 'wheel')}
-            className={`w-full h-full relative touch-none pointer-events-auto cursor-grab active:cursor-grabbing group`}
-            style={{ 
+          <div
+            className="w-full h-full relative touch-none pointer-events-auto"
+            style={{
               transform: `translate(${content.wheelPosition?.x || 0}px, ${content.wheelPosition?.y || 0}px) scale(${content.wheelScale || 1})`,
-              transition: activeDrag === 'wheel' ? 'none' : 'transform 0.1s ease-out'
             }}
           >
-             <ControlOverlay id="wheel" />
+             {handles('wheel', 'Wheel', 'right')}
              <Wheel rotation={rotation} segments={content.segments} isSpinning={gameState.isSpinning} theme={content.theme} />
              <div className="absolute -top-[5%] left-1/2 -translate-x-1/2 z-10 flex flex-col items-center origin-bottom scale-75 md:scale-100 pointer-events-none">
                <div className="w-10 md:w-12 h-14 md:h-16 bg-red-600 rounded-b-3xl shadow-2xl shadow-red-600/50 flex items-center justify-center border-t-4 border-white/20">
@@ -451,15 +408,13 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
         </div>
 
         {/* 5. Draggable Spin Unit */}
-        <div 
-          onMouseDown={(e) => startDragging(e, 'spin')}
-          onTouchStart={(e) => startDragging(e, 'spin')}
-          className="flex flex-col items-center gap-6 md:gap-8 flex-shrink-0 z-20 cursor-grab active:cursor-grabbing group p-6 rounded-full hover:bg-white/5 transition-all"
+        <div
+          className="relative flex flex-col items-center gap-6 md:gap-8 flex-shrink-0 z-20 p-6 rounded-full"
           style={{ 
             transform: `translate(${content.spinPosition?.x || 0}px, ${content.spinPosition?.y || 0}px) scale(${content.spinScale || 1})`
           }}
         >
-          <ControlOverlay id="spin" />
+          {handles('spin', 'SPIN button')}
           {/* Arcade-style SPIN button: a concave (dished) cap in a black bezel, like an arcade A/B
               button, that sinks when pressed. */}
           {(() => {
@@ -513,7 +468,9 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
       )}
       {gameState.lastResult && <ResultOverlay result={gameState.lastResult} onContinue={closeResult} theme={content.theme} />}
       
-      {/* Draggable Media Components */}
+      <ArrangeBar screen="wheel screen" prefix="wheel." onResetAll={resetAllParts} />
+
+      {/* Music: player, lyrics, visualizer */}
       <MediaPlayer 
         lyrics={content.lyrics} 
         audioUrl={resolveMedia(content.themeSongUrl) || ''}
@@ -524,8 +481,10 @@ const App: React.FC<AppProps> = ({ onAnswered, onResultClosed }) => {
         lyricsScale={content.lyricsScale || 1}
         visualizerPos={content.visualizerPosition || { x: 0, y: 0 }}
         visualizerScale={content.visualizerScale || 1}
-        onUpdatePos={(type, pos) => setContent(prev => ({ ...prev, [type === 'player' ? 'musicPlayerPosition' : type === 'lyrics' ? 'lyricsPosition' : 'visualizerPosition']: pos }))}
-        onUpdateScale={(type, scale) => setContent(prev => ({ ...prev, [type === 'player' ? 'musicPlayerScale' : type === 'lyrics' ? 'lyricsScale' : 'visualizerScale']: scale }))}
+        arranging={arranging}
+        onResetPart={(type) => resetPart(type === 'player' ? 'musicPlayer' : type)}
+        onUpdatePos={(type, pos) => setPart(type === 'player' ? 'musicPlayer' : type, pos)}
+        onUpdateScale={(type, scale) => setPart(type === 'player' ? 'musicPlayer' : type, { s: scale })}
       />
     </div>
   );

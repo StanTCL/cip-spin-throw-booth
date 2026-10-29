@@ -200,7 +200,7 @@ const StaffMenu: React.FC = () => {
       </div>
 
       <Section title="Wheel">
-        <WheelAdminButton onGoToWheel={() => { setOpen(false); dispatch({ type: 'goto', stage: 'spin' }); }} />
+        <WheelAdminButton onGoToWheel={() => { setOpen(false); dispatch({ type: 'goto', stage: 'spin' }); arrange.set(true); }} />
       </Section>
 
       <Section title="Screen size and layout">
@@ -255,6 +255,7 @@ const StaffMenu: React.FC = () => {
                 onClick={() => {
                   setOpen(false);
                   dispatch({ type: 'goto', stage: 'spin' });
+                  arrange.set(true);
                 }}
                 className={small}
               >
@@ -262,7 +263,7 @@ const StaffMenu: React.FC = () => {
               </button>
             </div>
             <p className="text-[11px] text-slate-500 leading-snug">
-              Throw screen: drag the dashed boxes (title, dartboard, side panel) and use − / + to resize; press Done. Wheel screen: drag and resize its parts on the wheel itself, as before.
+              Each screen works the same way: drag the dashed boxes, use − / + to resize, ↺ to put one back, then press Done. Unlock the layout first.
             </p>
           </div>
         </div>

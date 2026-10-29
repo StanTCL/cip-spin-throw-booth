@@ -19,7 +19,6 @@ import { setSoundsEnabled } from './throw/sfx';
 import SoundGuard from './screens/SoundGuard';
 import { startBoothDb } from './cards/outbox';
 import { setStation } from './cards/booth';
-import { installWheelLock } from './screens/wheelLock';
 import { startAutoBackup } from './session/stationBackup';
 
 /**
@@ -41,7 +40,6 @@ const Root: React.FC = () => {
   useEffect(() => setSoundsEnabled(config.sounds && config.sound !== 'silent'), [config.sounds, config.sound]);
   useEffect(() => setStation(config.station), [config.station]);
   // Layout lock on the wheel screen (from outside the wheel), and the station backup file.
-  useEffect(() => installWheelLock(), []);
   useEffect(() => startAutoBackup(), []);
   // The card database (word codes and the wall), when one is set up; does nothing otherwise.
   useEffect(() => startBoothDb(), []);

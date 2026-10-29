@@ -183,7 +183,7 @@ export const WheelAdminButton: React.FC<{ onGoToWheel: () => void }> = ({
           Arrange the wheel screen
         </button>
         <span className="text-[11px] text-slate-500">
-          drag the logo, title, wheel and music player on the wheel itself
+          logo, title, wheel, SPIN, music player, lyrics, visualizer
         </span>
       </div>
       {content &&

@@ -1,13 +1,14 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { animate, stagger, utils } from 'animejs';
-import { Play, Pause, Volume2, VolumeX, Music2, AudioLines, Move, Plus, Minus } from 'lucide-react';
+import { Play, Pause, Volume2, VolumeX, Music2, AudioLines } from 'lucide-react';
 import { LyricLine } from '../types';
 import { AUTO_COLORS } from '../lib/segments';
 import { musicBus, trackMusic } from '../lib/musicBus';
+import { ArrangeHandles } from '../screens/arrange';
 
 /**
  * The wheel screen's music, as three separate parts. Each one can be dragged and resized on
- * its own (hover it for the − ✥ + pill), and all three follow the layout lock:
+ * its own (staff menu → Arrange the wheel screen), like the other screens' parts:
  *  1. Music player: play / pause, song progress (click to jump), time, volume.
  *  2. Lyrics: the line being sung, word by word, with a bar showing how long the line lasts
  *     and the next line waiting underneath.
@@ -30,6 +31,9 @@ interface MediaPlayerProps {
   visualizerScale?: number;
   onUpdatePos: (type: MediaPart, pos: { x: number; y: number }) => void;
   onUpdateScale: (type: MediaPart, scale: number) => void;
+  /** Staff menu → Arrange the wheel screen: show the dashed outlines. */
+  arranging?: boolean;
+  onResetPart?: (type: MediaPart) => void;
 }
 
 const fmt = (s: number) => {
@@ -47,25 +51,6 @@ const card = (isLight: boolean, isTransparent: boolean) =>
     : isTransparent
       ? 'bg-slate-950/45 border-white/10 text-white'
       : 'bg-slate-900/80 border-white/10 text-white';
-
-// ---------------------------------------------------------------------------------------------
-// The − ✥ + pill shown on hover (same look and class names as the wheel's others, so the layout
-// lock hides it).
-const ControlOverlay: React.FC<{ scale: number; onScale: (s: number) => void }> = ({ scale, onScale }) => (
-  <div className="absolute -top-12 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-all bg-red-600 rounded-full p-1.5 flex items-center gap-1.5 shadow-xl border border-white/20 z-[100] pointer-events-auto">
-    <button onMouseDown={(e) => { e.stopPropagation(); onScale(Math.max(0.3, +(scale - 0.1).toFixed(2))); }} className="p-1.5 hover:bg-white/20 rounded-full text-white transition-colors cursor-pointer">
-      <Minus className="w-3 h-3" strokeWidth={3} />
-    </button>
-    <div className="w-[1px] h-3 bg-white/20" />
-    <div className="p-1 rounded-full text-white">
-      <Move className="w-3 h-3" strokeWidth={3} />
-    </div>
-    <div className="w-[1px] h-3 bg-white/20" />
-    <button onMouseDown={(e) => { e.stopPropagation(); onScale(Math.min(4, +(scale + 0.1).toFixed(2))); }} className="p-1.5 hover:bg-white/20 rounded-full text-white transition-colors cursor-pointer">
-      <Plus className="w-3 h-3" strokeWidth={3} />
-    </button>
-  </div>
-);
 
 // ---------------------------------------------------------------------------------------------
 // 3. Music visualizer
@@ -304,6 +289,8 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
   visualizerScale = 1,
   onUpdatePos,
   onUpdateScale,
+  arranging = false,
+  onResetPart,
 }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -320,45 +307,20 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
   // Report to the visualizer when this player plays.
   useEffect(() => (audioRef.current ? trackMusic(audioRef.current) : undefined), []);
 
-  // ---- dragging (same as before) ----
-  const [activeDrag, setActiveDrag] = useState<MediaPart | null>(null);
-  const dragStartRef = useRef({ x: 0, y: 0 });
-  const initialPosRef = useRef({ x: 0, y: 0 });
-  const posOf = (t: MediaPart) => (t === 'player' ? playerPos : t === 'lyrics' ? lyricsPos : visualizerPos);
-
-  const startDragging = (e: React.MouseEvent | React.TouchEvent, type: MediaPart) => {
-    setActiveDrag(type);
-    const p = 'touches' in e ? e.touches[0] : (e as React.MouseEvent);
-    dragStartRef.current = { x: p.clientX, y: p.clientY };
-    initialPosRef.current = posOf(type);
-  };
-
-  const handleDrag = useCallback(
-    (e: MouseEvent | TouchEvent) => {
-      if (!activeDrag) return;
-      const p = 'touches' in e ? e.touches[0] : e;
-      onUpdatePos(activeDrag, {
-        x: initialPosRef.current.x + (p.clientX - dragStartRef.current.x),
-        y: initialPosRef.current.y + (p.clientY - dragStartRef.current.y),
-      });
-    },
-    [activeDrag, onUpdatePos],
-  );
-  const stopDragging = useCallback(() => setActiveDrag(null), []);
-
-  useEffect(() => {
-    if (!activeDrag) return;
-    window.addEventListener('mousemove', handleDrag);
-    window.addEventListener('mouseup', stopDragging);
-    window.addEventListener('touchmove', handleDrag, { passive: false });
-    window.addEventListener('touchend', stopDragging);
-    return () => {
-      window.removeEventListener('mousemove', handleDrag);
-      window.removeEventListener('mouseup', stopDragging);
-      window.removeEventListener('touchmove', handleDrag);
-      window.removeEventListener('touchend', stopDragging);
-    };
-  }, [activeDrag, handleDrag, stopDragging]);
+  const handles = (part: MediaPart, label: string, pos: { x: number; y: number }, scale: number) =>
+    arranging ? (
+      <ArrangeHandles
+        label={label}
+        x={pos.x}
+        y={pos.y}
+        s={scale}
+        min={0.3}
+        max={4}
+        onMove={(x, y) => onUpdatePos(part, { x, y })}
+        onScale={(sc) => onUpdateScale(part, sc)}
+        onReset={() => onResetPart?.(part)}
+      />
+    ) : null;
 
   useEffect(() => {
     if (audioRef.current) audioRef.current.volume = volume;
@@ -413,40 +375,38 @@ const MediaPlayer: React.FC<MediaPlayerProps> = ({
       />
 
       {/* 3. Music visualizer (bottom left, under the wheel, by default) */}
-      {showViz && (
+      {(showViz || arranging) && (
         <div
-          onMouseDown={(e) => startDragging(e, 'visualizer')}
-          onTouchStart={(e) => startDragging(e, 'visualizer')}
           style={{ transform: `translate(${visualizerPos.x}px, ${visualizerPos.y}px) scale(${visualizerScale})`, transformOrigin: 'bottom left' }}
-          className={`fixed bottom-4 left-4 md:bottom-8 md:left-8 z-40 w-[min(360px,calc(100%-2rem))] h-16 md:h-20 rounded-2xl md:rounded-3xl border backdrop-blur-xl px-3 pt-3 pb-2.5 cursor-grab active:cursor-grabbing group ${glass}`}
+          className={`fixed bottom-4 left-4 md:bottom-8 md:left-8 z-40 w-[min(360px,calc(100%-2rem))] h-16 md:h-20 rounded-2xl md:rounded-3xl border backdrop-blur-xl px-3 pt-3 pb-2.5 ${glass}`}
           aria-label="Music visualizer"
         >
-          <ControlOverlay scale={visualizerScale} onScale={(s) => onUpdateScale('visualizer', s)} />
+          {handles('visualizer', 'Music visualizer', visualizerPos, visualizerScale)}
           <VisualizerBars isLight={isLight} />
         </div>
       )}
 
       {/* 2. Lyrics */}
-      {showLyrics && currentLyric && (
+      {((showLyrics && currentLyric) || arranging) && (
         <div
-          onMouseDown={(e) => startDragging(e, 'lyrics')}
-          onTouchStart={(e) => startDragging(e, 'lyrics')}
           style={{ transform: `translate(${lyricsPos.x}px, ${lyricsPos.y}px) scale(${lyricsScale})`, transformOrigin: 'bottom right' }}
-          className={`fixed bottom-24 right-4 md:bottom-32 md:right-8 z-40 w-[calc(100%-2rem)] md:w-full max-w-[420px] border backdrop-blur-xl px-4 py-3 md:px-6 md:py-4 rounded-2xl md:rounded-3xl cursor-grab active:cursor-grabbing group overflow-visible ${glass}`}
+          className={`fixed bottom-24 right-4 md:bottom-32 md:right-8 z-40 w-[calc(100%-2rem)] md:w-full max-w-[420px] border backdrop-blur-xl px-4 py-3 md:px-6 md:py-4 rounded-2xl md:rounded-3xl overflow-visible ${glass}`}
         >
-          <ControlOverlay scale={lyricsScale} onScale={(s) => onUpdateScale('lyrics', s)} />
-          <LyricLineView line={currentLyric} next={nextLyric} isLight={isLight} />
+          {handles('lyrics', 'Lyrics', lyricsPos, lyricsScale)}
+          {currentLyric ? (
+            <LyricLineView line={currentLyric} next={nextLyric} isLight={isLight} />
+          ) : (
+            <p className="text-base md:text-xl font-black italic text-center opacity-50 select-none">Lyrics show here while the song plays</p>
+          )}
         </div>
       )}
 
       {/* 1. Music player */}
       <div
-        onMouseDown={(e) => startDragging(e, 'player')}
-        onTouchStart={(e) => startDragging(e, 'player')}
         style={{ transform: `translate(${playerPos.x}px, ${playerPos.y}px) scale(${playerScale})`, transformOrigin: 'bottom right' }}
-        className={`fixed bottom-4 right-4 md:bottom-8 md:right-8 z-40 w-[calc(100%-2rem)] md:w-full max-w-[420px] border backdrop-blur-2xl rounded-2xl md:rounded-3xl p-3 md:p-4 flex items-center gap-3 md:gap-4 cursor-grab active:cursor-grabbing group ${glass}`}
+        className={`fixed bottom-4 right-4 md:bottom-8 md:right-8 z-40 w-[calc(100%-2rem)] md:w-full max-w-[420px] border backdrop-blur-2xl rounded-2xl md:rounded-3xl p-3 md:p-4 flex items-center gap-3 md:gap-4 ${glass}`}
       >
-        <ControlOverlay scale={playerScale} onScale={(s) => onUpdateScale('player', s)} />
+        {handles('player', 'Music player', playerPos, playerScale)}
 
         <button
           ref={playBtn}

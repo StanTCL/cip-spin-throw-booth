@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import settings from '../content/settings.json';
+import { LOCAL_SONG, REMOTE_SONG } from './tvSong';
 
 /**
  * "Save for offline" on the wall: keeps a copy of the wall page, its code, every card picture
@@ -7,7 +7,7 @@ import settings from '../content/settings.json';
  * plays music if the venue Wi-Fi drops. Live cards from the booth still need internet.
  */
 
-const SONG: string = (settings as { themeSongUrl?: string }).themeSongUrl ?? '';
+
 
 function wallUrls(): string[] {
   const here = new URL('.', window.location.href);
@@ -27,7 +27,9 @@ function wallUrls(): string[] {
     for (const f of [`${n}.webp`, `${n}-thumb.webp`, `${n}.png`]) urls.add(abs(`cards/${f}`));
   }
   for (const f of ['back.webp', 'back.png']) urls.add(abs(`cards/${f}`));
-  if (SONG) urls.add(SONG);
+  // The theme song: the website's own copy (plays offline) and its usual address.
+  urls.add(LOCAL_SONG);
+  if (REMOTE_SONG) urls.add(REMOTE_SONG);
   return [...urls];
 }
 

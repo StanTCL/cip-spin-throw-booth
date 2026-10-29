@@ -184,6 +184,52 @@ export function useArrange() {
 const STEP = 0.05;
 
 /**
+ * The selected part (click a dashed box): the arrow keys nudge it 1 px, or 10 px with Shift.
+ * Works on every screen that uses Arrange (start, wheel, dart page and TV).
+ */
+type Selected = { token: symbol; nudge: (dx: number, dy: number) => void };
+let selected: Selected | null = null;
+const selSubs = new Set<() => void>();
+const setSelected = (v: Selected | null) => {
+  selected = v;
+  selSubs.forEach((f) => f());
+};
+function useIsSelected(token: symbol): boolean {
+  return useSyncExternalStore(
+    (f) => {
+      selSubs.add(f);
+      return () => selSubs.delete(f);
+    },
+    () => selected?.token === token,
+  );
+}
+// Leaving Arrange clears the selection.
+subs.add(() => {
+  if (!arranging && selected) setSelected(null);
+});
+if (typeof window !== "undefined") {
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (!arranging || !selected) return;
+      if (e.key === "Escape") {
+        setSelected(null);
+        return;
+      }
+      const step = e.shiftKey ? 10 : 1;
+      const d =
+        e.key === "ArrowLeft" ? [-step, 0] : e.key === "ArrowRight" ? [step, 0] : e.key === "ArrowUp" ? [0, -step] : e.key === "ArrowDown" ? [0, step] : null;
+      if (!d) return;
+      // The arrows move the part, not the page (or anything else listening).
+      e.preventDefault();
+      e.stopPropagation();
+      selected.nudge(d[0], d[1]);
+    },
+    true,
+  );
+}
+
+/**
  * The dashed outline and its label (✥ name, − %, +, ↺) drawn over a part while arranging.
  * Shared by every screen; each screen says where it keeps the part's place and size.
  */
@@ -220,6 +266,26 @@ export const ArrangeHandles: React.FC<{
   const [dragging, setDragging] = useState(false);
   const moveRef = useRef(onMove);
   moveRef.current = onMove;
+  // Arrow-key nudging: this part's token, and where it is now (kept up to date between renders).
+  const token = useRef(Symbol(label)).current;
+  const pos = useRef({ x, y });
+  pos.current = { x, y };
+  const isSelected = useIsSelected(token);
+  const select = () =>
+    setSelected({
+      token,
+      nudge: (dx, dy) => {
+        if (locked) return;
+        pos.current = { x: pos.current.x + dx, y: pos.current.y + dy };
+        moveRef.current(pos.current.x, pos.current.y);
+      },
+    });
+  useEffect(
+    () => () => {
+      if (selected?.token === token) setSelected(null);
+    },
+    [token],
+  );
   // The label sits just above the box (inside it if there's no room), drawn on top of the whole
   // screen so no other part can cover it. It follows the box as it moves.
   const box = useRef<HTMLDivElement>(null);
@@ -268,10 +334,13 @@ export const ArrangeHandles: React.FC<{
   return (
     <div
       ref={box}
-      className="absolute inset-0 z-[900] rounded-xl border-2 border-dashed border-amber-400/90 bg-amber-400/5 cursor-move select-none touch-none"
+      className={`absolute inset-0 z-[900] rounded-xl border-2 cursor-move select-none touch-none ${
+        isSelected ? "border-solid border-amber-300 bg-amber-400/15 ring-4 ring-amber-400/30" : "border-dashed border-amber-400/90 bg-amber-400/5"
+      }`}
       onPointerDown={(e) => {
         e.preventDefault();
         e.stopPropagation();
+        select();
         drag.current = { x: e.clientX, y: e.clientY, px: x, py: y };
         setDragging(true);
       }}
@@ -290,7 +359,10 @@ export const ArrangeHandles: React.FC<{
             onPointerDown={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
           >
-            <span className="px-1">✥ {label}</span>
+            <span className="px-1" onClick={select} title="Select, then use the arrow keys to nudge (Shift = 10 px)">
+              ✥ {label}
+              {isSelected && <span className="ml-1 font-bold opacity-70">· arrows to nudge</span>}
+            </span>
             <button
               className="w-6 h-6 rounded bg-slate-950/15 hover:bg-slate-950/25"
               onClick={() => onScale(Math.max(min, +(s - STEP).toFixed(2)))}
@@ -405,7 +477,7 @@ export const ArrangeBar: React.FC<{
   if (!on) return null;
   return (
     <div className="fixed left-1/2 -translate-x-1/2 bottom-4 z-[950] flex items-center gap-2 rounded-2xl bg-amber-400 text-slate-950 px-4 py-2 shadow-2xl text-[13px] font-black">
-      Arranging the {screen}: drag the dashed boxes, − / + to resize
+      Arranging the {screen}: drag the dashed boxes, − / + to resize, click one and use the arrow keys to nudge (Shift = 10 px)
       <button
         onClick={() =>
           onResetAll ? !arrange.locked && onResetAll() : arrange.reset(prefix)

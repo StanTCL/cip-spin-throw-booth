@@ -59,7 +59,12 @@ const ShapeArt: React.FC<{ s: Shape }> = ({ s }) => {
   );
 };
 
-const AnimeBackground: React.FC = () => {
+const AnimeBackground: React.FC<{
+  /** Where the dot wheel sits: on the right (start screen) or big in the middle (behind content). */
+  placement?: 'right' | 'centre';
+  /** How strong the whole effect is, 0–1 (lower = quieter, behind busy content). */
+  strength?: number;
+}> = ({ placement = 'right', strength = 1 }) => {
   const root = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const spinRef = useRef<HTMLDivElement>(null);
@@ -201,9 +206,13 @@ const AnimeBackground: React.FC = () => {
   }, [dots]);
 
   return (
-    <div ref={root} className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
-      {/* The dot wheel on the right */}
-      <div ref={boardRef} className="absolute top-1/2 -translate-y-1/2 aspect-square" style={{ right: '6%', width: 'min(42vw, 80vh)' }}>
+    <div ref={root} className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true" style={{ opacity: strength }}>
+      {/* The dot wheel: on the right, or big in the middle */}
+      <div
+        ref={boardRef}
+        className={`absolute top-1/2 -translate-y-1/2 aspect-square ${placement === 'centre' ? 'left-1/2 -translate-x-1/2' : ''}`}
+        style={placement === 'centre' ? { width: 'min(78vw, 118vh)' } : { right: '6%', width: 'min(42vw, 80vh)' }}
+      >
         <div ref={spinRef} className="absolute inset-0" style={{ willChange: 'transform' }}>
           {dots.map((d, i) => (
             <div

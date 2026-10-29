@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import AnimeBackground from '../screens/AnimeBackground';
 import { WallMusic } from './WallMusic';
 import { WallOffline } from './WallOffline';
 import { createRoot } from 'react-dom/client';
@@ -37,6 +38,14 @@ const WALL_SUBTITLE_EMPTY = `Who will you be? ${ROLES.length} careers to discove
 
 /** ?theme=light: white background (for a brightly lit hall). */
 const LIGHT = new URLSearchParams(window.location.search).get('theme') === 'light';
+/**
+ * The start screen's animation behind the cards: big and dim in the middle (the default),
+ * ?bg=side puts it on the right like the start screen, ?bg=off turns it off.
+ */
+const BG = (() => {
+  const v = new URLSearchParams(window.location.search).get('bg');
+  return v === 'off' ? null : v === 'side' ? 'side' : 'centre';
+})();
 
 const NEW_MS = 12000; // a card that just joined stays in the spotlight this long
 const PATH_EVERY_MS = 150_000; // how often the Pathway of Light scene comes round
@@ -489,6 +498,8 @@ const Wall: React.FC = () => {
   return (
     <div className={`wall-root ${LIGHT ? 'wall-root--light' : ''}`}>
       <div className="wall-sky" />
+      {/* The start screen's animation behind the cards (?bg=side / ?bg=off) */}
+      {BG && <AnimeBackground placement={BG === 'centre' ? 'centre' : 'right'} strength={BG === 'centre' ? 0.55 : 0.8} />}
       <header className="wall-head">
         <div className="min-w-0">
           <p className="wall-brand">./level_upIT · School of Infocomm</p>

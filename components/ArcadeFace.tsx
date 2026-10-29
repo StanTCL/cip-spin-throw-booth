@@ -46,32 +46,40 @@ export const ArcadeFace: React.FC<{
   dim?: boolean;
   glow?: boolean;
   chrome?: string;
+  /** Just the button: no black ring or grey edge around it. */
+  plain?: boolean;
   children?: React.ReactNode;
-}> = ({ colour, depth, unit = 1, finger = false, dim = false, glow = false, chrome = '#475569', children }) => {
+}> = ({ colour, depth, unit = 1, finger = false, dim = false, glow = false, chrome = '#475569', plain = false, children }) => {
   const c = PALETTE[colour];
   const max = 11 * unit;
   const d = depth * unit;
   return (
     <>
-      {glow && <span className="absolute -inset-3 rounded-full animate-pulse pointer-events-none" style={{ boxShadow: `0 0 ${60 * unit}px ${6 * unit}px ${c.glow}` }} />}
+      {glow &&
+        (plain ? (
+          // A soft halo behind the button (no dark middle).
+          <span className="absolute -inset-[18%] rounded-full animate-pulse pointer-events-none" style={{ background: `radial-gradient(closest-side, ${c.glow}, transparent)` }} />
+        ) : (
+          <span className="absolute -inset-3 rounded-full animate-pulse pointer-events-none" style={{ boxShadow: `0 0 ${60 * unit}px ${6 * unit}px ${c.glow}` }} />
+        ))}
       {/* Bezel: glossy black plastic with a thin chrome edge */}
-      <span
+      {!plain && <span
         className="absolute inset-0 rounded-full"
         style={{
           background: 'radial-gradient(circle at 50% 35%, #2a3345 0%, #0b1220 55%, #02050d 100%)',
           boxShadow: `inset 0 2px 0 rgba(255,255,255,.18), 0 0 0 ${Math.max(2, 3 * unit)}px ${chrome}`,
         }}
-      />
+      />}
       {/* The hole the cap sits in */}
-      <span className="absolute inset-[9%] rounded-full" style={{ background: '#000', boxShadow: `inset 0 ${8 * unit}px ${14 * unit}px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.12)` }} />
+      {!plain && <span className="absolute inset-[9%] rounded-full" style={{ background: '#000', boxShadow: `inset 0 ${8 * unit}px ${14 * unit}px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.12)` }} />}
       {/* The cap */}
       <span
-        className="absolute inset-[12%] rounded-full"
+        className={`absolute ${plain ? 'inset-[6%]' : 'inset-[12%]'} rounded-full`}
         style={{
           transform: `translateY(${max - d}px)`,
           transition: 'transform 80ms ease-out, box-shadow 80ms ease-out, filter .2s',
           background: c.lip,
-          boxShadow: `0 ${d}px 0 ${c.side}, 0 ${d + 1}px 0 ${c.side2}, 0 ${d + 6 * unit}px ${d + 8 * unit}px rgba(0,0,0,.6)`,
+          boxShadow: plain ? `0 ${d}px 0 ${c.side}, 0 ${d + 1}px 0 ${c.side2}` : `0 ${d}px 0 ${c.side}, 0 ${d + 1}px 0 ${c.side2}, 0 ${d + 6 * unit}px ${d + 8 * unit}px rgba(0,0,0,.6)`,
           filter: dim ? 'grayscale(.75) brightness(.55)' : finger ? 'brightness(.88)' : 'none',
         }}
       >
@@ -101,7 +109,7 @@ export const ArcadeFace: React.FC<{
         </span>
       </span>
       {/* ...and the rest of the finger's shadow falls on the bezel, down and to the right */}
-      <span
+      {!plain && <span
         className="absolute inset-0 rounded-full pointer-events-none"
         style={{
           background: 'radial-gradient(55% 40% at 66% 70%, rgba(0,0,0,.5), transparent 70%)',
@@ -109,7 +117,7 @@ export const ArcadeFace: React.FC<{
           opacity: finger ? 1 : 0,
           transition: 'opacity 90ms ease-out',
         }}
-      />
+      />}
     </>
   );
 };

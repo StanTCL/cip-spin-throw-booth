@@ -6,7 +6,8 @@ import { logPhoneUnlock } from "../phoneStats";
 import { randomRole, roleById } from "../roles";
 import type { MyCard } from "../Collection";
 import { Battle } from "./Battle";
-import { CardPack, XpBonus } from "./Pack";
+import { CardPack, XpBonus, type PackRarity } from "./Pack";
+import { claimDaily, dailyStatus, dailyTick, untilMidnight, type DailyDone, type Open } from "./dailyMissions";
 import {
   Daily,
   dailyFor,
@@ -184,6 +185,26 @@ export const Missions: React.FC<{
   const [upgrading, setUpgrading] = useState(false);
   const homeRoster = useMemo(() => buildRoster(list, explored, progress), [list, explored, progress]);
   const canUpgrade = readyCount(homeRoster, progress);
+  // Daily missions: three small goals a day, a card pack for all three.
+  const [dailyOpen, setDailyOpen] = useState(false);
+  const open: Open = { played: progress.wins > 0, dailyChallenge: on.daily, shift: on.shift, quiz: !!quiz && quiz.left > 0 };
+  const dm = dailyStatus(open);
+
+  if (dailyOpen)
+    return (
+      <DailyMissions
+        open={open}
+        owned={ownedMap(homeRoster)}
+        onGot={(id, isNew) => {
+          if (isNew) {
+            addExplorer([id]);
+            logPhoneUnlock("pack", id);
+          } else setProgress(addXp(id));
+          onProgress?.();
+        }}
+        onClose={() => setDailyOpen(false)}
+      />
+    );
 
   if (upgrading)
     return (
@@ -222,6 +243,35 @@ export const Missions: React.FC<{
           )}
         </div>
       </div>
+
+      {/* Daily missions */}
+      <button
+        data-daily-missions
+        onClick={() => setDailyOpen(true)}
+        className={`relative rounded-2xl border px-3 py-2.5 text-left flex items-center gap-3 active:scale-[0.98] transition-transform ${
+          dm.allDone && !dm.claimed ? "border-emerald-300/60 bg-emerald-400/15" : "border-sky-300/30 bg-sky-400/10"
+        }`}
+      >
+        <span className="text-2xl">📋</span>
+        <span className="flex-1 leading-snug min-w-0">
+          <span className="block text-[14px] font-black text-sky-100">Daily missions</span>
+          <span className="flex items-center gap-2 mt-1">
+            <span className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+              <span className="block h-full rounded-full bg-gradient-to-r from-emerald-400 to-sky-400" style={{ width: `${(dm.doneCount / 3) * 100}%` }} />
+            </span>
+            <span className="text-[11px] font-black text-slate-300 tabular-nums">{dm.doneCount}/3</span>
+          </span>
+          <span className="block text-[11px] font-bold text-slate-400 mt-0.5">
+            {dm.claimed ? `✓ Done today · new ones in ${untilMidnight()}` : dm.allDone ? "All done! Claim your card pack 🎁" : `Finish all 3 for a card pack · ${untilMidnight()} left`}
+          </span>
+        </span>
+        {dm.allDone && !dm.claimed && (
+          <span className="w-7 h-7 rounded-full bg-emerald-400 text-slate-950 text-sm font-black flex items-center justify-center" style={{ animation: "m-bounce 1.2s ease-in-out infinite" }}>
+            🎁
+          </span>
+        )}
+        <span className="text-slate-300 font-black">▸</span>
+      </button>
 
       {/* Rarity upgrades: wins, duplicates and ranks raise a card one rarity at a time */}
       {progress.wins > 0 && (
@@ -746,6 +796,139 @@ const Upgrades: React.FC<{
   );
 };
 
+// ---------- daily missions ----------
+
+const DailyMissions: React.FC<{
+  open: Open;
+  owned: Owned;
+  onGot: (roleId: number, isNew: boolean) => void;
+  onClose: () => void;
+}> = ({ open, owned, onGot, onClose }) => {
+  const [st, setSt] = useState(() => dailyStatus(open));
+  const [pack, setPack] = useState(false);
+  // A goal finished while this is open: show it at once.
+  useEffect(() => {
+    const on = () => setSt(dailyStatus(open));
+    window.addEventListener("cip-daily-done", on);
+    return () => window.removeEventListener("cip-daily-done", on);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const claim = () => {
+    if (!claimDaily()) return;
+    buzz([30, 50, 30, 50, 100]);
+    confetti({ particleCount: 90, spread: 80, origin: { y: 0.35 }, colors: ["#34d399", "#38bdf8", "#ffffff", "#f59e0b"] });
+    setSt(dailyStatus(open));
+    setPack(true);
+  };
+  return (
+    <Overlay label="Daily missions" tint="#38bdf8">
+      <div className="flex items-center justify-between">
+        <button onClick={onClose} className="text-sm font-black text-slate-300 active:text-white">
+          ‹ Missions
+        </button>
+        <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-black text-slate-300">🕒 {untilMidnight()}</span>
+      </div>
+      <div className="text-center">
+        <h2 className="text-2xl font-black italic uppercase tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-cyan-300 to-emerald-300 pr-1">
+          Daily missions
+        </h2>
+        <p className="text-[12px] font-bold text-slate-400">Three new ones every day. Finish all three for a card pack!</p>
+        <div className="mt-3 flex items-center gap-2">
+          <span className="flex-1 h-2.5 rounded-full bg-white/10 overflow-hidden">
+            <span className="block h-full rounded-full bg-gradient-to-r from-emerald-400 to-sky-400 transition-all duration-700" style={{ width: `${(st.doneCount / 3) * 100}%` }} />
+          </span>
+          <span className="text-[12px] font-black tabular-nums">{st.doneCount}/3</span>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        {st.goals.map((g) => (
+          <div
+            key={g.id}
+            data-goal={g.id}
+            className={`rounded-2xl border p-3 flex items-center gap-3 ${g.done ? "border-emerald-300/50 bg-emerald-400/10" : "border-white/10 bg-white/5"}`}
+          >
+            <span className="w-11 h-11 shrink-0 rounded-xl bg-white/10 flex items-center justify-center text-2xl">{g.icon}</span>
+            <div className="flex-1 min-w-0">
+              <p className={`text-[15px] font-black leading-tight ${g.done ? "text-emerald-100" : "text-white"}`}>{g.text}</p>
+              <div className="mt-1.5 flex items-center gap-2">
+                <span className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                  <span className="block h-full rounded-full bg-emerald-400" style={{ width: `${(g.have / g.need) * 100}%` }} />
+                </span>
+                <span className="text-[12px] font-black tabular-nums text-slate-300">
+                  {g.have}/{g.need}
+                </span>
+              </div>
+            </div>
+            {g.done && <span className="w-7 h-7 shrink-0 rounded-full bg-emerald-400 text-slate-950 font-black flex items-center justify-center">✓</span>}
+          </div>
+        ))}
+      </div>
+
+      {pack ? (
+        <RewardPack owned={owned} dailyMissions onGot={onGot} />
+      ) : st.claimed ? (
+        <p className="text-center text-[13px] font-black text-emerald-200 rounded-2xl bg-emerald-400/10 border border-emerald-300/30 px-3 py-3">
+          ✓ Reward claimed. New daily missions in {untilMidnight()}!
+        </p>
+      ) : st.allDone ? (
+        <button
+          data-claim
+          onClick={claim}
+          className="rounded-2xl bg-gradient-to-r from-emerald-400 to-sky-400 text-slate-950 px-4 py-3.5 text-base font-black uppercase tracking-wide active:scale-[0.98] transition-transform shadow-lg shadow-emerald-500/30"
+          style={{ animation: "m-bounce 1.4s ease-in-out infinite" }}
+        >
+          🎁 Claim your card pack
+        </button>
+      ) : (
+        <div className="rounded-2xl border border-dashed border-white/15 px-3 py-3 flex items-center gap-3">
+          <span className="text-3xl opacity-60">🎁</span>
+          <p className="text-[12px] font-bold text-slate-400 leading-snug">
+            Reward: <b className="text-slate-200">1 card pack</b>. Could be a new career, or a duplicate that powers up one you have.
+          </p>
+        </div>
+      )}
+    </Overlay>
+  );
+};
+
+/** "Daily mission done!": a small pop-up at the top when a goal finishes. Mount once (the collection). */
+export const DailyToast: React.FC = () => {
+  const [msg, setMsg] = useState<DailyDone | null>(null);
+  useEffect(() => {
+    let t: number | undefined;
+    const on = (e: Event) => {
+      setMsg((e as CustomEvent<DailyDone>).detail);
+      buzz([20, 40, 20]);
+      window.clearTimeout(t);
+      t = window.setTimeout(() => setMsg(null), 3200);
+    };
+    window.addEventListener("cip-daily-done", on);
+    return () => {
+      window.removeEventListener("cip-daily-done", on);
+      window.clearTimeout(t);
+    };
+  }, []);
+  if (!msg) return null;
+  return (
+    <div className="fixed inset-x-0 top-3 z-[70] flex justify-center px-4 pointer-events-none" data-daily-toast>
+      <style>{CSS}</style>
+      <div className="max-w-sm w-full rounded-2xl bg-slate-900/95 border border-emerald-300/40 shadow-2xl shadow-black/50 px-3 py-2.5 flex items-center gap-3" style={{ animation: "m-stamp 450ms ease-out both" }}>
+        <span className="w-10 h-10 shrink-0 rounded-xl bg-emerald-400/15 flex items-center justify-center text-xl">{msg.icon}</span>
+        <div className="flex-1 min-w-0">
+          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-emerald-300">📋 Daily mission done!</p>
+          <p className="text-[14px] font-black text-white leading-tight">{msg.text}</p>
+          {msg.all && <p className="text-[11px] font-bold text-amber-200">All 3 done: claim your card pack in Missions 🎁</p>}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/** The careers you have, with your best rarity of each (for a card pack's reveal). */
+type Owned = ReadonlyMap<number, PackRarity>;
+const ownedMap = (roster: Fighter[]): Owned =>
+  new Map(roster.filter((f) => f.edition !== "starter").map((f) => [f.roleId, f.edition as PackRarity]));
+
 /** Your team to pick from: the CIP Student plus your best version of each career you have. */
 function buildRoster(list: MyCard[], explored: number[], progress: MissionProgress): Fighter[] {
   const booth = list
@@ -766,7 +949,7 @@ const Flow: React.FC<{
 }> = ({ mode, levelsOn, list, explored, progress, onClose, onRecorded }) => {
   const [recruited, setRecruited] = useState<number[]>([]);
   const roster = useMemo(() => buildRoster(list, [...explored, ...recruited], progress), [list, explored, recruited, progress]);
-  const owned = useMemo(() => new Set(roster.map((f) => f.roleId)), [roster]);
+  const owned = useMemo(() => ownedMap(roster), [roster]);
   const onRecruit = (id: number, isNew: boolean) => {
     if (isNew) {
       addExplorer([id]);
@@ -813,7 +996,7 @@ const MissionRun: React.FC<{
   modifier?: Modifier;
   levelsOn: boolean;
   roster: Fighter[];
-  owned: Set<number>;
+  owned: Owned;
   progress: MissionProgress;
   onRecruit: (id: number, isNew: boolean) => void;
   onRecorded: (p: MissionProgress) => void;
@@ -859,6 +1042,12 @@ const MissionRun: React.FC<{
   const finished = (s: BattleState) => {
     const before = loadProgress();
     const won = s.status === "won";
+    // Daily missions: count what was done.
+    dailyTick("play");
+    if (won) dailyTick("win");
+    if (won && (isDaily ? starsFor(s) : earnedStars(s)) === 3) dailyTick("three");
+    if (won && isDaily) dailyTick("daily");
+    if (won && !isDaily && level !== "intern") dailyTick("hard");
     if (isDaily) {
       const first = won && before.daily.lastWon !== daily!.date;
       const after = won ? recordDaily(daily!.date, yesterdayOf()) : before;
@@ -1378,6 +1567,7 @@ const ShiftRun: React.FC<{
     const fixed = run!.stage - 1;
     const prevBest = loadProgress().shiftBest;
     const { best } = recordShift(fixed);
+    dailyTick("shift");
     setOver({ fixed, best, prevBest, last: s.mission });
     setPhase("over");
   };
@@ -1650,7 +1840,7 @@ const Promotion: React.FC<{ outcome: Outcome; onDone: () => void }> = ({
 
 const Result: React.FC<{
   outcome: Outcome;
-  owned: Set<number>;
+  owned: Owned;
   daily?: Daily;
   onRecruit: (roleId: number, isNew: boolean) => void;
   onAgain: () => void;
@@ -1930,18 +2120,20 @@ const Result: React.FC<{
  * becomes +1 experience for that career.
  */
 const RewardPack: React.FC<{
-  owned: Set<number>;
+  owned: Owned;
   boss?: boolean;
   daily?: boolean;
+  /** From finishing the day's three daily missions. */
+  dailyMissions?: boolean;
   onGot: (roleId: number, isNew: boolean) => void;
-}> = ({ owned, boss, daily, onGot }) => {
+}> = ({ owned, boss, daily, dailyMissions, onGot }) => {
   const [got] = useState(() => {
     const roleId = randomRole().id;
     const isNew = !owned.has(roleId);
     const xpBefore = loadProgress().xp[roleId] ?? 0;
     return {
       roleId,
-      result: { isNew, xpBefore, xpAfter: isNew ? xpBefore : xpBefore + 1 },
+      result: { isNew, rarity: owned.get(roleId), xpBefore, xpAfter: isNew ? xpBefore : xpBefore + 1 },
     };
   });
   // The card is yours as soon as the pack appears (opening it is the show). Once only, even if
@@ -1962,14 +2154,16 @@ const RewardPack: React.FC<{
       >
         {boss
           ? "🏆 Boss reward pack!"
-          : daily
+          : dailyMissions
+            ? "📋 Daily missions pack!"
+            : daily
             ? "📅 Daily reward pack!"
             : "🎁 You earned a card pack!"}
       </p>
       <CardPack
         roleId={got.roleId}
         result={got.result}
-        label={boss ? "Boss pack" : daily ? "Daily pack" : "Career pack"}
+        label={boss ? "Boss pack" : dailyMissions ? "Daily missions" : daily ? "Daily pack" : "Career pack"}
       />
     </div>
   );

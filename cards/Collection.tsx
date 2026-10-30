@@ -3,7 +3,8 @@ import { toBlob } from 'html-to-image';
 import { Compass, Gem, Lightbulb, Star, Target, Trophy } from 'lucide-react';
 import Quest from './Quest';
 import { logPhoneUnlock } from './phoneStats';
-import Missions, { RankBadge } from './battle/Missions';
+import { dailyTick } from './battle/dailyMissions';
+import Missions, { DailyToast, RankBadge } from './battle/Missions';
 import { loadProgress, totalStars } from './battle/progress';
 import { addExplorer, explorerCards, EXPLORER_STYLE, QUIZ_PER_DAY, quizUnlocksLeft, useQuizUnlock as countQuizUnlock } from './explorer';
 import { thumbSources } from './HoloCard';
@@ -477,6 +478,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
     if (!explorerCards().includes(roleId)) {
       countQuizUnlock();
       logPhoneUnlock('quiz', roleId);
+      dailyTick('quiz');
     }
     addExplorer([roleId]);
     setExplored(explorerCards());
@@ -665,6 +667,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
             setExplored(explorerCards());
           }} />}
 
+      <DailyToast />
       {exporting && <ExportSheet ref={sheet} list={list} explored={explored} />}
       {peek !== null && (
         <CareerPeek

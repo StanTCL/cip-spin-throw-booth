@@ -5,6 +5,7 @@ import Quest from './Quest';
 import { logPhoneUnlock } from './phoneStats';
 import { dailyTick } from './battle/dailyMissions';
 import { IconTile } from './battle/polish';
+import { BadgeCelebrations, BadgeShelf } from './Badges';
 import Missions, { DailyToast, RankBadge } from './battle/Missions';
 import { loadProgress, totalStars } from './battle/progress';
 import { addExplorer, explorerCards, EXPLORER_STYLE, QUIZ_PER_DAY, quizUnlocksLeft, useQuizUnlock as countQuizUnlock } from './explorer';
@@ -650,7 +651,8 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
       )}
       {tab === 'diplomas' && (
         <div className="flex flex-col gap-2" role="tabpanel">
-          <p className="text-xs font-semibold text-slate-400 px-2">Tap a diploma to see its five careers and what each one does.</p>
+          <BadgeShelf list={list} explored={explored} />
+          <p className="text-xs font-semibold text-slate-400 px-2 mt-1">Tap a diploma to see its five careers and what each one does.</p>
           <DiplomaMap list={list} explored={explored} />
         </div>
       )}
@@ -669,6 +671,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
           }} />}
 
       <DailyToast />
+      <BadgeCelebrations list={list} explored={explored} />
       {exporting && <ExportSheet ref={sheet} list={list} explored={explored} />}
       {peek !== null && (
         <CareerPeek

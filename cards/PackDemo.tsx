@@ -19,7 +19,8 @@ const RARITIES: { v: PackRarity | 'random'; label: string; colour: string }[] = 
 ];
 const PACKS = [
   { tag: undefined, title: 'Career pack', label: 'Career' },
-  { tag: undefined, title: 'Boss booster pack', label: 'Booster (3 cards)', booster: true },
+  { tag: undefined, title: 'Boss booster pack', label: 'Booster: 2 cards (Pro)', booster: 2 },
+  { tag: undefined, title: 'Boss booster pack', label: 'Booster: 3 cards (Expert)', booster: 3 },
   { tag: 'Boss', title: 'Boss reward pack', label: 'Boss' },
   { tag: 'Daily', title: 'Daily challenge pack', label: 'Daily' },
   { tag: 'Daily missions', title: 'Daily missions pack', label: 'Daily missions' },
@@ -33,7 +34,7 @@ export const PackDemo: React.FC = () => {
 
   const open = () => {
     const pool: PackRarity[] = ['explorer', 'common', 'uncommon', 'rare', 'epic', 'legendary'];
-    const n = PACKS[pack].booster ? 3 : 1;
+    const n = PACKS[pack].booster ?? 1;
     const cards = Array.from({ length: n }, () => ({
       roleId: ROLES[Math.floor(Math.random() * ROLES.length)].id,
       r: rarity === 'random' ? pool[Math.floor(Math.random() * pool.length)] : rarity,

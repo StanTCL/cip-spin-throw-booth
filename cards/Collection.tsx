@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { toBlob } from 'html-to-image';
-import { Compass, Gem, Lightbulb, Star, Target, Trophy } from 'lucide-react';
+import { Brain, Compass, Gem, Lightbulb, Star, Target, Trophy } from 'lucide-react';
 import Quest from './Quest';
 import { logPhoneUnlock } from './phoneStats';
 import { dailyTick } from './battle/dailyMissions';
+import { IconTile } from './battle/polish';
 import Missions, { DailyToast, RankBadge } from './battle/Missions';
 import { loadProgress, totalStars } from './battle/progress';
 import { addExplorer, explorerCards, EXPLORER_STYLE, QUIZ_PER_DAY, quizUnlocksLeft, useQuizUnlock as countQuizUnlock } from './explorer';
@@ -582,7 +583,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
           disabled={quizLeft <= 0}
           className="rounded-2xl border border-cyan-300/50 bg-gradient-to-r from-cyan-500/20 to-cyan-400/5 px-3 py-2.5 text-left flex items-center gap-3 active:scale-[0.98] transition-transform disabled:opacity-60"
         >
-          <span className="text-3xl">🧠</span>
+          <IconTile Icon={Brain} colour="#22d3ee" size={44} />
           <span className="flex-1 leading-snug">
             <span className="block text-[15px] font-black text-cyan-100">Career quiz</span>
             <span className="block text-[12px] font-bold text-slate-300">

@@ -1,5 +1,6 @@
 import React from "react";
-import { Brain, CalendarCheck, Flame, Gamepad2, Infinity as InfinityIcon, Star, Trophy, type LucideIcon } from "lucide-react";
+import { Brain, CalendarCheck, Crown, Flame, Gamepad2, Infinity as InfinityIcon, Sprout, Star, Trophy, Zap, type LucideIcon } from "lucide-react";
+import type { Level } from "./engine";
 import type { GoalId } from "./dailyMissions";
 
 /**
@@ -111,4 +112,39 @@ export const Ribbon: React.FC<{ children: React.ReactNode; from?: string; to?: s
       {children}
     </div>
   </div>
+);
+
+/** The three levels' marks (instead of coloured-circle emoji). */
+export const LEVEL_LOOK: Record<Level, { Icon: LucideIcon; colour: string }> = {
+  intern: { Icon: Sprout, colour: "#22c55e" },
+  pro: { Icon: Zap, colour: "#f97316" },
+  expert: { Icon: Crown, colour: "#ef4444" },
+};
+
+/** A level's round mark: a glowing coin with its icon. */
+export const LevelMark: React.FC<{ level: Level; size?: number; dim?: boolean }> = ({ level, size = 18, dim }) => {
+  const { Icon, colour } = LEVEL_LOOK[level];
+  return (
+    <span
+      className="shrink-0 inline-flex items-center justify-center rounded-full"
+      style={{
+        width: size,
+        height: size,
+        background: `radial-gradient(circle at 35% 30%, ${colour}, ${colour}88 60%, ${colour}44)`,
+        boxShadow: dim ? undefined : `0 0 ${size / 2}px -2px ${colour}`,
+        opacity: dim ? 0.45 : 1,
+      }}
+    >
+      <Icon style={{ width: size * 0.58, height: size * 0.58, color: "#fff" }} strokeWidth={2.6} />
+    </span>
+  );
+};
+
+/** Little stars: n of 3 filled. */
+export const StarRow: React.FC<{ n: number; of?: number; size?: number }> = ({ n, of = 3, size = 11 }) => (
+  <span className="inline-flex gap-[1px]">
+    {Array.from({ length: of }, (_, i) => (
+      <Star key={i} style={{ width: size, height: size }} className={i < n ? "text-amber-300 fill-amber-300" : "text-white/20"} strokeWidth={2.4} />
+    ))}
+  </span>
 );

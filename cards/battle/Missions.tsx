@@ -7,8 +7,8 @@ import { randomRole, roleById } from "../roles";
 import type { MyCard } from "../Collection";
 import { Battle } from "./Battle";
 import { CardPack, XpBonus, type PackRarity } from "./Pack";
-import { GOAL_LOOK, IconTile, MiniPack, Ribbon, Ring } from "./polish";
-import { ChevronsUp, Clock, Gift } from "lucide-react";
+import { GOAL_LOOK, IconTile, LevelMark, MiniPack, Ribbon, Ring, StarRow } from "./polish";
+import { BookOpen, Brain, CalendarCheck, ChevronsUp, Clock, Dices, Flame, Gift, Infinity as InfinityIcon, Lock, LockOpen, Play, Skull, Star, TriangleAlert } from "lucide-react";
 import { claimDaily, dailyStatus, dailyTick, untilMidnight, type DailyDone, type Open } from "./dailyMissions";
 import {
   Daily,
@@ -145,9 +145,17 @@ export interface QuizEntry {
 }
 const QuizContext = React.createContext<QuizEntry | null>(null);
 
+/** "Next: …" hint, with a lock. */
+const NextUp: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <p className="self-center inline-flex items-center gap-1.5 rounded-full bg-white/5 px-3 py-1.5 text-[12px] font-black text-slate-400" style={{ boxShadow: "inset 0 0 0 1px rgba(255,255,255,.08)" }}>
+    <Lock className="w-3.5 h-3.5 shrink-0" strokeWidth={2.6} />
+    <span>{children}</span>
+  </p>
+);
+
 const NewBadge: React.FC = () => (
   <span
-    className="absolute -top-2 -right-1 z-10 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white shadow-lg"
+    className="absolute -top-2 -right-1 z-10 rounded-full bg-gradient-to-r from-pink-500 to-rose-500 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white shadow-lg shadow-pink-500/40"
     style={{ animation: "m-bounce 1s ease-in-out infinite" }}
   >
     New!
@@ -316,7 +324,7 @@ export const Missions: React.FC<{
             onClick={onUnlockMore}
             className="rounded-2xl border border-cyan-300/40 bg-cyan-400/10 px-3 py-2.5 text-left flex items-center gap-3 active:scale-[0.98] transition-transform"
           >
-            <span className="text-2xl">🧠</span>
+            <IconTile Icon={Brain} colour="#22d3ee" size={40} />
             <span className="flex-1 text-[13px] font-black leading-snug text-cyan-100">
               Need a bigger team? Unlock more careers with the quiz
             </span>
@@ -326,50 +334,62 @@ export const Missions: React.FC<{
 
       {/* What unlocks next (one line) */}
       {!on.levels && (
-        <p className="text-center text-[12px] font-black text-slate-400">
-          🎯 Win a mission to unlock 🟢🟠🔴 levels
-        </p>
+        <NextUp>
+          Win a mission to unlock levels
+          <span className="inline-flex gap-1 ml-1 align-middle">
+            {LEVEL_ORDER.map((l) => <LevelMark key={l} level={l} size={16} />)}
+          </span>
+        </NextUp>
       )}
       {on.levels && !on.daily && (
-        <p className="text-center text-[12px] font-black text-slate-400">
-          🔒 Next: 📅 Daily challenge · clear {DAILY_UNLOCK} missions ({cleared}
-          /{DAILY_UNLOCK})
-        </p>
+        <NextUp>
+          Next: <b className="text-slate-200">Daily challenge</b> · clear {DAILY_UNLOCK} missions ({cleared}/{DAILY_UNLOCK})
+        </NextUp>
       )}
       {on.daily && !on.shift && (
-        <p className="text-center text-[12px] font-black text-slate-400">
-          🔒 Next: ♾️ Endless shift · beat the boss
-        </p>
+        <NextUp>
+          Next: <b className="text-slate-200">Endless shift</b> · beat the boss
+        </NextUp>
       )}
       {isNew("levels") && (
         <button
           onClick={() => see("levels")}
           aria-label="Levels unlocked. Tap to close."
-          className="relative rounded-2xl border-2 border-orange-400/60 bg-gradient-to-b from-orange-500/20 to-transparent px-3 pt-3 pb-2 flex flex-col items-center gap-2"
-          style={{ animation: "m-stamp 450ms ease-out both" }}
+          className="relative rounded-3xl px-3 pt-3.5 pb-2.5 flex flex-col items-center gap-2.5"
+          style={{
+            animation: "m-stamp 450ms ease-out both",
+            background: "linear-gradient(165deg, rgba(249,115,22,.22), rgba(239,68,68,.08) 55%, rgba(2,6,23,.4))",
+            boxShadow: "inset 0 0 0 1.5px rgba(251,146,60,.55), 0 0 28px -10px #f97316",
+          }}
         >
           <NewBadge />
-          <span className="text-[17px] font-black italic uppercase tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-orange-400 to-amber-300 pr-1">
-            🔓 Levels unlocked!
+          <span className="flex items-center gap-2 text-[17px] font-black italic uppercase tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-red-400 via-orange-300 to-amber-200 pr-1">
+            <LockOpen className="w-5 h-5 text-orange-300" strokeWidth={2.6} /> Levels unlocked!
           </span>
           <span className="grid grid-cols-3 gap-2 w-full">
             {LEVEL_ORDER.map((l, i) => (
               <span
                 key={l}
-                className="rounded-xl py-2 flex flex-col items-center gap-0.5"
+                className="rounded-2xl py-2.5 flex flex-col items-center gap-1.5"
                 style={{
-                  background: `${LEVELS[l].colour}22`,
-                  boxShadow: `inset 0 0 0 1.5px ${LEVELS[l].colour}88`,
+                  background: `linear-gradient(180deg, ${LEVELS[l].colour}2e, ${LEVELS[l].colour}0a)`,
+                  boxShadow: `inset 0 0 0 1.5px ${LEVELS[l].colour}77`,
                   animation: `m-star 450ms ${200 + i * 150}ms cubic-bezier(.2,.9,.3,1.3) both`,
                 }}
               >
-                <span className="text-2xl leading-none">{LEVELS[l].icon}</span>
-                <span className="text-[12px] font-black uppercase" style={{ color: LEVELS[l].colour, filter: "brightness(1.3)" }}>
+                <LevelMark level={l} size={34} />
+                <span className="text-[12px] font-black uppercase" style={{ color: LEVELS[l].colour, filter: "brightness(1.35)" }}>
                   {LEVELS[l].name}
                 </span>
-                <span className="text-[13px] leading-none">{l === "intern" ? "⭐" : "⭐ 🎁"}</span>
+                <span className="flex items-center gap-1.5 h-5">
+                  <StarRow n={3} size={10} />
+                  {l !== "intern" && <MiniPack size={18} />}
+                </span>
               </span>
             ))}
+          </span>
+          <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1.5">
+            ★★★ on Pro or Expert earns a <MiniPack size={14} /> card pack
           </span>
           <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Tap to close</span>
         </button>
@@ -382,15 +402,19 @@ export const Missions: React.FC<{
             see("daily");
             setMode({ kind: "daily", daily });
           }}
-          className="relative text-left rounded-2xl border-2 border-cyan-300/50 bg-gradient-to-r from-cyan-500/20 via-sky-500/10 to-fuchsia-500/15 px-3 py-3 flex items-center gap-3 active:scale-[0.98] transition-transform"
+          className="relative text-left rounded-3xl px-3 py-3 flex items-center gap-3 active:scale-[0.98] transition-transform"
+          style={{
+            background: "linear-gradient(120deg, rgba(34,211,238,.2), rgba(14,165,233,.08) 50%, rgba(217,70,239,.14))",
+            boxShadow: dailyDone ? "inset 0 0 0 1px rgba(103,232,249,.3)" : "inset 0 0 0 1.5px rgba(103,232,249,.6), 0 0 26px -10px #22d3ee",
+          }}
         >
           <ProblemIcon m={daily.mission} size={52} />
           <span className="flex-1 min-w-0">
-            <span className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-cyan-200">
-              📅 Daily challenge
+            <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-cyan-200">
+              <CalendarCheck className="w-3.5 h-3.5" strokeWidth={2.6} /> Daily challenge
               {streak > 0 && (
-                <span className="rounded-full bg-orange-500/25 text-orange-200 px-1.5 tracking-normal">
-                  🔥 {streak}
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-orange-500/25 text-orange-200 px-1.5 py-[1px] tracking-normal">
+                  <Flame className="w-3 h-3 fill-orange-400 text-orange-400" /> {streak}
                 </span>
               )}
             </span>
@@ -403,16 +427,16 @@ export const Missions: React.FC<{
           </span>
           <span className="shrink-0 text-center">
             {dailyDone ? (
-              <span className="block text-[11px] font-black text-emerald-300">
-                ✓ Done
+              <span className="flex flex-col items-center gap-1 text-[10px] font-bold text-slate-400 leading-tight">
+                <span className="w-8 h-8 rounded-full bg-emerald-400 text-slate-950 flex items-center justify-center text-base font-black">✓</span>
+                new one
                 <br />
-                <span className="text-slate-400 font-bold">
-                  new one tomorrow
-                </span>
+                tomorrow
               </span>
             ) : (
-              <span className="block rounded-xl bg-cyan-300 text-slate-950 px-2.5 py-1.5 text-[11px] font-black uppercase">
-                🎁 Play
+              <span className="flex flex-col items-center gap-1">
+                <MiniPack size={26} glow />
+                <span className="rounded-full bg-cyan-300 text-slate-950 px-3 py-1 text-[11px] font-black uppercase">Play</span>
               </span>
             )}
           </span>
@@ -427,11 +451,10 @@ export const Missions: React.FC<{
             see("shift");
             setMode({ kind: "shift" });
           }}
-          className="relative text-left rounded-2xl border border-fuchsia-400/40 bg-gradient-to-r from-fuchsia-600/20 to-violet-600/10 px-3 py-2.5 flex items-center gap-3 active:scale-[0.98] transition-transform"
+          className="relative text-left rounded-3xl px-3 py-2.5 flex items-center gap-3 active:scale-[0.98] transition-transform"
+          style={{ background: "linear-gradient(120deg, rgba(192,38,211,.22), rgba(124,58,237,.08))", boxShadow: "inset 0 0 0 1px rgba(232,121,249,.4)" }}
         >
-          <span className="w-[52px] h-[52px] shrink-0 rounded-full bg-fuchsia-500/20 flex items-center justify-center text-3xl">
-            ♾️
-          </span>
+          <IconTile Icon={InfinityIcon} colour="#e879f9" size={52} />
           <span className="flex-1 min-w-0">
             <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-fuchsia-200">
               Endless shift
@@ -462,10 +485,8 @@ export const Missions: React.FC<{
         const boss = MISSIONS.find((m) => m.id === BOSS_ID)!;
         if (!bossOpen)
           return (
-            <div className="rounded-2xl border border-dashed border-red-500/40 bg-red-950/20 px-3 py-2.5 flex items-center gap-3">
-              <span className="w-[52px] h-[52px] shrink-0 rounded-full bg-black/40 flex items-center justify-center text-3xl" style={{ filter: "grayscale(1) brightness(.6)" }}>
-                ❓
-              </span>
+            <div className="rounded-3xl border border-dashed border-red-500/40 bg-red-950/20 px-3 py-2.5 flex items-center gap-3">
+              <IconTile Icon={Skull} colour="#7f1d1d" size={52} />
               <span className="flex-1 min-w-0">
                 <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-red-300/80">Something big is coming…</span>
                 <span className="mt-1 flex items-center gap-1">
@@ -477,7 +498,7 @@ export const Missions: React.FC<{
                   </span>
                 </span>
               </span>
-              <span className="text-xl">🔒</span>
+              <Lock className="w-5 h-5 text-red-300/70" strokeWidth={2.6} />
             </div>
           );
         const fresh = isNew("boss");
@@ -487,13 +508,13 @@ export const Missions: React.FC<{
               see("boss");
               setMode({ kind: "mission", mission: boss });
             }}
-            className="relative text-left rounded-2xl border-2 border-red-500/70 bg-gradient-to-r from-red-600/30 to-orange-500/10 px-3 py-3 flex items-center gap-3 active:scale-[0.98] transition-transform"
+            className="relative text-left rounded-3xl border-2 border-red-500/70 bg-gradient-to-r from-red-600/30 to-orange-500/10 px-3 py-3 flex items-center gap-3 active:scale-[0.98] transition-transform"
             style={fresh ? { animation: "m-stamp 500ms ease-out both, m-glow 1.6s 500ms ease-in-out infinite" } : undefined}
           >
             <ProblemIcon m={boss} size={58} anim={fresh ? "m-bounce 1.2s ease-in-out infinite" : undefined} />
             <span className="flex-1 min-w-0">
-              <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-red-300">
-                {fresh ? "⚠️ Boss revealed!" : "⚠️ Boss"}
+              <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-[0.2em] text-red-300">
+                <TriangleAlert className="w-3.5 h-3.5" strokeWidth={2.6} /> {fresh ? "Boss revealed!" : "Boss"}
               </span>
               <span className="block text-[16px] font-black leading-tight truncate">{shortName(boss)}</span>
               <span className="mt-1 block">
@@ -539,19 +560,12 @@ const LevelChips: React.FC<{ progress: MissionProgress; m: Mission }> = ({ progr
       return (
         <span
           key={l}
-          className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${open ? "" : "opacity-40"}`}
-          style={{ background: `${LEVELS[l].colour}22`, color: LEVELS[l].colour, filter: "brightness(1.25)" }}
+          className={`inline-flex items-center gap-1 rounded-full pl-0.5 pr-1.5 py-0.5 ${open ? "" : "opacity-45"}`}
+          style={{ background: `${LEVELS[l].colour}22`, boxShadow: `inset 0 0 0 1px ${LEVELS[l].colour}55` }}
           title={`${LEVELS[l].name}: ${st} stars`}
         >
-          {open ? (
-            <>
-              {LEVELS[l].icon}
-              {"★".repeat(st)}
-              <span className="opacity-30">{"★".repeat(3 - st)}</span>
-            </>
-          ) : (
-            <>{LEVELS[l].icon}🔒</>
-          )}
+          <LevelMark level={l} size={16} dim={!open} />
+          {open ? <StarRow n={st} size={10} /> : <Lock className="w-3 h-3 text-slate-400" strokeWidth={2.6} />}
         </span>
       );
     })}
@@ -606,7 +620,8 @@ const MissionDraw: React.FC<{
     return (
       <button
         onClick={roll}
-        className="relative rounded-3xl border-2 border-orange-400/60 bg-gradient-to-br from-red-600/30 via-orange-500/15 to-amber-400/10 px-4 py-5 flex flex-col items-center gap-2 active:scale-[0.97] transition-transform"
+        className="relative rounded-3xl px-4 py-5 flex flex-col items-center gap-2 active:scale-[0.97] transition-transform"
+        style={{ background: "linear-gradient(150deg, rgba(220,38,38,.3), rgba(249,115,22,.14) 50%, rgba(251,191,36,.08))", boxShadow: "inset 0 0 0 1.5px rgba(251,146,60,.6), 0 0 30px -12px #f97316" }}
       >
         <span className="flex -space-x-3">
           {pool.slice(0, 5).map((x, i) => (
@@ -616,7 +631,7 @@ const MissionDraw: React.FC<{
           ))}
         </span>
         <span className="flex items-center gap-2">
-          <span className="text-[24px] leading-none">🎲</span>
+          <Dices className="w-6 h-6 text-orange-300" strokeWidth={2.4} />
           <span className="text-[22px] font-black italic uppercase tracking-tight leading-none pr-1 text-transparent bg-clip-text bg-gradient-to-r from-red-400 via-orange-300 to-amber-200">
             Next mission
           </span>
@@ -658,14 +673,14 @@ const MissionDraw: React.FC<{
               onClick={() => onPlay(m)}
               className="rounded-2xl bg-gradient-to-r from-red-600 to-orange-500 py-3 text-[15px] font-black uppercase tracking-wider active:scale-[0.97] transition-transform"
             >
-              ▶ Take it on
+              <span className="inline-flex items-center gap-2"><Play className="w-4 h-4 fill-white" /> Take it on</span>
             </button>
             <button
               onClick={roll}
-              className="rounded-2xl bg-white/10 px-4 py-3 text-[20px] leading-none active:scale-[0.97] transition-transform"
+              className="rounded-2xl bg-white/10 px-4 py-3 active:scale-[0.97] transition-transform"
               aria-label="Draw another mission"
             >
-              🎲
+              <Dices className="w-5 h-5 text-slate-200" strokeWidth={2.4} />
             </button>
           </span>
         </>
@@ -679,10 +694,17 @@ const MissionLog: React.FC<{ progress: MissionProgress }> = ({ progress }) => {
   const list = MISSIONS.filter((m) => m.id !== BOSS_ID);
   const done = list.filter((m) => missionStars(progress, m.id) > 0).length;
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2.5">
-      <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-2">
-        Mission log · {done}/{list.length} solved
-      </p>
+    <div className="rounded-3xl px-3 py-3" style={{ background: "rgba(255,255,255,.04)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,.08)" }}>
+      <div className="flex items-center gap-2 mb-2.5">
+        <BookOpen className="w-4 h-4 text-slate-400" strokeWidth={2.4} />
+        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Mission log</p>
+        <span className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+          <span className="block h-full rounded-full bg-gradient-to-r from-orange-500 to-amber-300" style={{ width: `${(done / list.length) * 100}%` }} />
+        </span>
+        <span className="text-[11px] font-black text-slate-300 tabular-nums">
+          {done}/{list.length}
+        </span>
+      </div>
       <div className="grid grid-cols-5 gap-2">
         {list.map((m) => {
           const st = missionStars(progress, m.id);
@@ -691,9 +713,18 @@ const MissionLog: React.FC<{ progress: MissionProgress }> = ({ progress }) => {
               {st ? (
                 <ProblemIcon m={m} size={40} />
               ) : (
-                <span className="w-10 h-10 rounded-full bg-black/30 ring-1 ring-white/10 flex items-center justify-center text-lg font-black text-slate-600">?</span>
+                <span className="w-10 h-10 rounded-full border-2 border-dashed border-white/15 flex items-center justify-center text-base font-black text-slate-600">?</span>
               )}
-              <span className={`text-[9px] font-black ${st ? "text-amber-300" : "text-slate-600"}`}>{st ? `★${st}` : "–"}</span>
+              <span className={`inline-flex items-center gap-0.5 text-[10px] font-black ${st ? "text-amber-300" : "text-slate-600"}`}>
+                {st ? (
+                  <>
+                    <Star className="w-2.5 h-2.5 fill-amber-300" strokeWidth={2.4} />
+                    {st}
+                  </>
+                ) : (
+                  "–"
+                )}
+              </span>
             </span>
           );
         })}

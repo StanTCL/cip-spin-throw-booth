@@ -18,6 +18,8 @@ import {
   localDate,
   modifierLabel,
   shiftHp,
+  shiftLevel,
+  shiftPlan,
   shiftMission,
   yesterdayOf,
 } from "./daily";
@@ -1769,10 +1771,7 @@ const ShiftRun: React.FC<{
   const play = (seed: number, stage: number) => {
     setRun({ seed, stage });
     setBattle(
-      startBattle(shiftMission(seed, stage), fighters, {
-        level: "intern",
-        hpMult: shiftHp(stage),
-      }),
+      startBattle(shiftMission(seed, stage), fighters, shiftPlan(stage)),
     );
     setPhase("battle");
   };
@@ -1833,8 +1832,18 @@ const ShiftRun: React.FC<{
             />
             <p className="text-lg font-black">{shortName(next)}</p>
             <p className="text-[12px] font-bold text-red-300">
-              Bigger than the last one!
+              Life bar {Math.round((shiftHp(run.stage + 1) / shiftHp(run.stage) - 1) * 100)}% bigger than the last one!
             </p>
+            {shiftLevel(run.stage + 1) !== shiftLevel(run.stage) && (
+              <p
+                data-shift-level
+                className="mt-1 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[13px] font-black"
+                style={{ background: `${LEVELS[shiftLevel(run.stage + 1)].colour}33`, boxShadow: `inset 0 0 0 1.5px ${LEVELS[shiftLevel(run.stage + 1)].colour}`, animation: "m-stamp 450ms ease-out both" }}
+              >
+                <LevelMark level={shiftLevel(run.stage + 1)} size={18} />
+                {shiftLevel(run.stage + 1) === "pro" ? "Now Pro rules: problems grow faster!" : "Now Expert rules: one round less, double glitches!"}
+              </p>
+            )}
           </div>
           <button
             onClick={() => play(run.seed, run.stage + 1)}
@@ -1892,8 +1901,9 @@ const ShiftRun: React.FC<{
             How many can you fix?
           </h2>
           <p className="text-[13px] text-slate-300 leading-snug px-2">
-            Random problems, one after another, each a bit bigger. One team for
-            the whole shift. Your best: {progress.shiftBest}
+            Random problems, one after another, each with a bigger life bar.
+            Pro rules from problem 4, Expert from 7. One team for the whole
+            shift. Your best: {progress.shiftBest}
           </p>
           <ShiftBoard compact />
         </div>

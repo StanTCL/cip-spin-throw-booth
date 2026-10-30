@@ -252,6 +252,12 @@ describe('levels, daily challenge and endless shift', () => {
   it('the endless shift gets harder every problem', async () => {
     const { shiftHp } = await import('./daily');
     expect(shiftHp(1)).toBeLessThan(shiftHp(5));
+    const { shiftPlan, shiftLevel } = await import('./daily');
+    const { LEVELS } = await import('./engine');
+    expect([1, 3, 4, 6, 7, 20].map(shiftLevel)).toEqual(['intern', 'intern', 'pro', 'pro', 'expert', 'expert']);
+    // The life bar grows by the same steps, even when the rules change level.
+    const bar = (n: number) => shiftPlan(n).hpMult * LEVELS[shiftPlan(n).level].hp;
+    for (let n = 1; n < 15; n++) expect(bar(n + 1) - bar(n)).toBeCloseTo(0.15, 5);
   });
   it('stars are kept per level; medals and promotions are recorded', async () => {
     const store: Record<string, string> = {};

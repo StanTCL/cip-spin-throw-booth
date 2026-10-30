@@ -21,6 +21,7 @@ import { addExplorer, explorerCards } from './explorer';
 import { ROLES } from './roles';
 import { prettyDay, wallOpen } from './wallHours';
 import { collect, queueRestore, type Own } from './ownership';
+import { seedDemoProgress } from './battle/progress';
 
 /**
  * The card website (the QR code's target). A static page: the card itself comes from the
@@ -123,6 +124,8 @@ function importCollection(): number {
   if (explored.length) addExplorer(explored);
   // The phone id that owns these cards: it moves to this phone (and the cards with it).
   queueRestore(q.get('k'));
+  // The demo phone: Missions already played (staff showing the game).
+  if (q.get('demo') === '1') seedDemoProgress();
   window.history.replaceState(null, '', window.location.pathname);
   return list.length;
 }

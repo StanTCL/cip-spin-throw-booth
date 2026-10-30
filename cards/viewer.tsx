@@ -22,6 +22,7 @@ import { ROLES } from './roles';
 import { prettyDay, wallOpen } from './wallHours';
 import { collect, queueRestore, type Own } from './ownership';
 import { seedDemoProgress } from './battle/progress';
+import { PackDemo } from './PackDemo';
 
 /**
  * The card website (the QR code's target). A static page: the card itself comes from the
@@ -668,6 +669,13 @@ const WordLookup: React.FC<{ word: string }> = ({ word }) => {
 };
 
 const App: React.FC = () => {
+  // The pack opening demo: ?demo=pack
+  if (new URLSearchParams(window.location.search).get('demo') === 'pack')
+    return (
+      <div className="min-h-[100dvh] w-full overflow-x-hidden bg-slate-950 text-white flex flex-col items-center justify-start px-4 pt-6 pb-10">
+        <PackDemo />
+      </div>
+    );
   const x = Number(new URLSearchParams(window.location.search).get('x'));
   if (ROLES.some((r) => r.id === x))
     return (

@@ -23,7 +23,7 @@ import {
 } from 'firebase/firestore';
 import { CardData } from './params';
 import { closesAtMs, DEFAULT_WALL_LAST_DAY, isDay } from './wallHours';
-import { BOOTH_EMAIL, CardStore, cardFields, today, toWallCard, WALL_LIMIT, WallCard } from './store';
+import { BOOTH_EMAIL, CardStore, cardFields, shiftKey, ShiftEntry, today, toShift, toWallCard, WALL_LIMIT, WallCard } from './store';
 
 /**
  * The card database on Firebase Firestore (free Spark plan). Loaded only when
@@ -201,6 +201,36 @@ export function createFirestoreStore(config: Config): CardStore {
         (snap) => cb(snap.exists() && typeof snap.get('owner') === 'string'),
         () => cb(false),
       );
+    },
+
+    // ---- Endless shift leaderboard (firestore.rules: shifts/{day}_{phone id})
+    async submitShift(day: string, p: string, name: string, best: number) {
+      const ref = doc(db, 'shifts', `${day}_${p}`);
+      // Raise an existing entry (never touching "hidden", which only staff set); else add one.
+      try {
+        await updateDoc(ref, { name, best, key: shiftKey(day, best), at: serverTimestamp() });
+      } catch (e) {
+        if (!String((e as { code?: string })?.code).includes('not-found')) throw e;
+        await setDoc(ref, { day, p, name, best, key: shiftKey(day, best), at: serverTimestamp(), hidden: false });
+      }
+    },
+
+    async topShifts(day: string, n: number) {
+      // One field (key) for the range and the order: no extra index needed.
+      const snap = await getDocs(query(collection(db, 'shifts'), where('key', '>=', `${day}#`), where('key', '<', `${day}#~`), orderBy('key', 'desc'), limit(n)));
+      return snap.docs.map((d) => toShift(d.id, d.data())).filter((x): x is ShiftEntry => !!x);
+    },
+
+    watchShifts(day: string, n: number, cb: (list: ShiftEntry[]) => void) {
+      return onSnapshot(
+        query(collection(db, 'shifts'), where('key', '>=', `${day}#`), where('key', '<', `${day}#~`), orderBy('key', 'desc'), limit(n)),
+        (snap) => cb(snap.docs.map((d) => toShift(d.id, d.data())).filter((x): x is ShiftEntry => !!x)),
+        () => cb([]),
+      );
+    },
+
+    async hideShift(id: string, hidden: boolean) {
+      await updateDoc(doc(db, 'shifts', id), { hidden });
     },
 
     async highestSerial(lo: number, hi: number) {

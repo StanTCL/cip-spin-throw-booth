@@ -4,6 +4,7 @@ import { arrange, Arrangeable, ArrangeBar } from '../screens/arrange';
 import AnimeBackground from '../screens/AnimeBackground';
 import { WallMusic } from './WallMusic';
 import { WallOffline } from './WallOffline';
+import { useBoard, WallBoard, WALL_BOARD_CSS } from './WallBoard';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/inter/latin-400.css';
 import '@fontsource/inter/latin-600.css';
@@ -54,7 +55,10 @@ const NEW_MS = 12000; // a card that just joined stays in the spotlight this lon
 const PATH_EVERY_MS = 150_000; // how often the Pathway of Light scene comes round
 const PATH_SHOW_MS = 30_000; // and how long it stays
 /** ?scene=path keeps the Pathway of Light scene on screen (for testing or a second screen). */
-const PATH_ONLY = new URLSearchParams(window.location.search).get('scene') === 'path';
+const SCENE_PARAM = new URLSearchParams(window.location.search).get('scene');
+/** ?scene=path or ?scene=board keeps that scene on screen (for testing or a second screen). */
+const SCENE_ONLY = SCENE_PARAM === 'path' || SCENE_PARAM === 'board' ? SCENE_PARAM : null;
+const BOARD_SHOW_MS = 25_000; // how long the leaderboard stays
 const RING_SECONDS = 110; // one full turn of the gallery
 const MAX_IN_GALLERY = 160;
 
@@ -505,19 +509,31 @@ const Wall: React.FC = () => {
     [],
   );
 
-  // The Pathway of Light comes round every so often, when nobody is joining.
-  const [pathOn, setPathOn] = useState(PATH_ONLY);
+  // Scenes come round in turn between spells of the card wall, when nobody is joining: the
+  // Pathway of Light, then the Endless shift leaderboard (when it has scores), and so on.
+  const board = useBoard();
+  const boardRef = useRef(board);
+  boardRef.current = board;
+  const [scene, setScene] = useState<'cards' | 'path' | 'board'>(SCENE_ONLY ?? 'cards');
   useEffect(() => {
-    if (PATH_ONLY) return;
+    if (SCENE_ONLY) return;
     let t: number;
-    const cycle = (on: boolean) => {
-      setPathOn(on);
-      t = window.setTimeout(() => cycle(!on), on ? PATH_SHOW_MS : PATH_EVERY_MS);
+    let n = 0;
+    const next = () => {
+      n++;
+      const extra: ('path' | 'board')[] = boardRef.current?.length ? ['path', 'board'] : ['path'];
+      const pick = extra[(n - 1) % extra.length];
+      setScene(pick);
+      t = window.setTimeout(() => {
+        setScene('cards');
+        t = window.setTimeout(next, PATH_EVERY_MS);
+      }, pick === 'board' ? BOARD_SHOW_MS : PATH_SHOW_MS);
     };
-    t = window.setTimeout(() => cycle(true), PATH_EVERY_MS);
+    t = window.setTimeout(next, PATH_EVERY_MS);
     return () => window.clearTimeout(t);
   }, []);
-  const showPath = pathOn && !featuring;
+  const showPath = scene === 'path' && !featuring;
+  const showBoard = scene === 'board' && !featuring && !!board?.length;
 
   const narrow = vp.w < 820;
   const spotH = narrow ? Math.min(vp.h * 0.5, 420) : Math.min(vp.h * 0.6, (vp.w * 0.3) * CARD_RATIO);
@@ -573,12 +589,17 @@ const Wall: React.FC = () => {
           </div>
         ) : (
           <div className="wall-scenes">
-            <div className={`wall-scene ${showPath && !narrow ? '' : 'is-on'}`}>
+            <div className={`wall-scene ${(showPath || showBoard) && !narrow ? '' : 'is-on'}`}>
               <Gallery cards={cards.length ? cards : showcase} showcase={!cards.length} shift={featuring && !narrow} />
             </div>
             {!narrow && (
               <div className={`wall-scene ${showPath ? 'is-on' : ''}`}>
                 <Constellation key={showPath ? 'on' : 'off'} cards={cards} active={showPath} />
+              </div>
+            )}
+            {!narrow && board && board.length > 0 && (
+              <div className={`wall-scene ${showBoard ? 'is-on' : ''}`}>
+                <WallBoard key={showBoard ? 'on' : 'off'} list={board} />
               </div>
             )}
           </div>
@@ -765,7 +786,7 @@ const css = `
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <style>{css}</style>
+    <style>{css + WALL_BOARD_CSS}</style>
     <div className="h-[100dvh] w-full overflow-hidden bg-slate-950 font-sans">
       <Wall />
     </div>

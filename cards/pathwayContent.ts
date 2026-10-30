@@ -6,7 +6,7 @@ import { TrackId } from './roles';
  *
  * Facts about CIP and the diplomas follow Republic Polytechnic's own pages (checked 26 Oct 2026):
  *   https://www.rp.edu.sg/education/diplomas/common-ict-programme/
- *   https://www.rp.edu.sg/soi/full-time-courses
+ *   https://www.rp.edu.sg/education/schools/infocomm/
  * The "a day in the job" and "where" lines are DRAFTS written for 13–16-year-olds: please have
  * the course teams check them. Edit freely here; nothing else needs to change.
  */
@@ -34,7 +34,7 @@ export interface DiplomaInfo {
   url: string;
 }
 
-const COURSES = 'https://www.rp.edu.sg/soi/full-time-courses';
+const COURSES = 'https://www.rp.edu.sg/education/schools/infocomm/';
 
 export const DIPLOMA_INFO: Record<TrackId, DiplomaInfo> = {
   it: {

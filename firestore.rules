@@ -85,6 +85,34 @@ service cloud.firestore {
         && request.resource.data.at == request.time;
     }
 
+    // The Endless shift leaderboard: one entry per phone per day (its best shift), 8am to 8pm.
+    // Only that phone may add or raise it; only the booth may take it off the board (hidden).
+    function validShift() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['day', 'p', 'name', 'best', 'key', 'at', 'hidden'])
+        && d.day is string && d.day.size() == 10
+        && d.p is string
+        && d.name is string && d.name.matches('^[A-Za-z0-9 ._-]{2,16}$')
+        && d.best is int && d.best >= 1 && d.best <= 99
+        && d.key is string && d.key.matches('^' + d.day + '#[0-9]{3}#[0-9]{13}$')
+        && int(d.key.split('#')[1]) == d.best
+        && d.at == request.time;
+    }
+    match /shifts/{id} {
+      allow get, list: if true;
+      allow create: if wallHours() && validShift()
+        && id == request.resource.data.day + '_' + request.resource.data.p
+        && isPhoneOwner(request.resource.data.p)
+        && request.resource.data.hidden == false;
+      allow update: if wallHours() && validShift()
+        && isPhoneOwner(resource.data.p)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'best', 'key', 'at'])
+        && request.resource.data.best >= resource.data.best;
+      allow update: if isBooth()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden'])
+        && request.resource.data.hidden is bool;
+    }
+
     match /cards/{word} {
       // Anyone can look a card up and see the wall.
       allow get, list: if true;

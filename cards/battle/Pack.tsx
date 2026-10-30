@@ -3,7 +3,15 @@ import confetti from "canvas-confetti";
 import HoloCard, { HoloCardHandle } from "../HoloCard";
 import { roleById, TRACKS } from "../roles";
 import { buzz } from "./parts";
-import { MAX_XP_POWER, xpPower } from "./engine";
+import { MAX_XP_POWER, xpPower, type Fighter } from "./engine";
+import { EDITION_STYLE } from "../edition";
+import { EXPLORER_STYLE } from "../explorer";
+
+/** A card's rarity on this phone (Explorer up to Legendary). */
+export type PackRarity = Exclude<Fighter["edition"], "starter">;
+const LADDER: PackRarity[] = ["explorer", "common", "uncommon", "rare", "epic", "legendary"];
+const rarityLook = (r: PackRarity) =>
+  r === "explorer" ? { name: EXPLORER_STYLE.name, colour: EXPLORER_STYLE.colour } : { name: EDITION_STYLE[r].name, colour: EDITION_STYLE[r].colour };
 
 /**
  * A sealed ./level_upIT career pack. Swipe along the dotted line at the top to tear it open
@@ -24,12 +32,16 @@ const PACK_CSS = `
 @keyframes pk-rays { 0% { opacity: 0; transform: translateX(-50%) scaleY(.2) } 30% { opacity: 1 } 100% { opacity: 0; transform: translateX(-50%) scaleY(1.4) } }
 @keyframes pk-drop { to { transform: translateY(70px); opacity: 0 } }
 @keyframes pk-pip { 0% { transform: rotate(45deg) scale(0) } 60% { transform: rotate(45deg) scale(1.8) } 100% { transform: rotate(45deg) scale(1) } }
+@keyframes pk-new { 0% { transform: scale(2.4) rotate(-14deg); opacity: 0 } 60% { transform: scale(.9) rotate(-8deg); opacity: 1 } 100% { transform: scale(1) rotate(-8deg) } }
+@keyframes pk-glow { 0%,100% { opacity: .55 } 50% { opacity: 1 } }
 @keyframes pk-rise { 0% { transform: translateY(150px) scale(.82) } 100% { transform: translateY(0) scale(1) } }
 `;
 
 /** What the pack gave: a new career, or a duplicate that adds experience (xp before/after). */
 export interface PackResult {
   isNew: boolean;
+  /** The card's rarity on this phone: Explorer for a new career, else your best card of it. */
+  rarity?: PackRarity;
   xpBefore: number;
   xpAfter: number;
 }
@@ -42,6 +54,9 @@ export const CardPack: React.FC<{
 }> = ({ roleId, result, label = "Career pack", onRevealed }) => {
   const role = roleById(roleId);
   const track = TRACKS[role.track];
+  const rarity: PackRarity = result.isNew ? "explorer" : result.rarity ?? "explorer";
+  const look = rarityLook(rarity);
+  const marks = LADDER.indexOf(rarity) + 1; // Explorer 1 … Legendary 6
   const [stage, setStage] = useState<Stage>("sealed");
   const [progress, setProgress] = useState(0);
   const start = useRef<{ x: number; moved: boolean } | null>(null);
@@ -133,6 +148,7 @@ export const CardPack: React.FC<{
         {(stage === "out" || stage === "revealed") && (
           <div className="absolute inset-x-0 top-0 z-10 flex justify-center">
             <div
+              className="relative"
               style={{
                 animation: "pk-rise 650ms cubic-bezier(.2,.9,.3,1.1) both",
               }}
@@ -141,18 +157,28 @@ export const CardPack: React.FC<{
                 ref={card}
                 card={{
                   roleId,
-                  edition: "common",
+                  edition: rarity === "explorer" ? "common" : rarity,
                   serial: 0,
                   accuracy: 0,
                   correct: 0,
                   questions: 0,
                 }}
                 width={180}
-                explorer
+                explorer={rarity === "explorer"}
                 startFlipped
                 idle
                 tapToFlip={stage === "revealed"}
               />
+              {/* NEW: a career you didn't have */}
+              {stage === "revealed" && result.isNew && (
+                <span
+                  data-pack="new"
+                  className="absolute -left-3 -top-3 z-20 rounded-full px-3 py-1 text-[15px] font-black tracking-wide text-white bg-gradient-to-r from-pink-500 to-rose-500 shadow-lg shadow-pink-500/40"
+                  style={{ animation: "pk-new 500ms 150ms cubic-bezier(.2,.9,.3,1.3) both" }}
+                >
+                  NEW
+                </span>
+              )}
             </div>
           </div>
         )}
@@ -298,6 +324,29 @@ export const CardPack: React.FC<{
         <p className="text-[13px] font-black uppercase tracking-wider text-amber-200">
           Keep going…
         </p>
+      )}
+      {stage === "revealed" && (
+        <div data-pack="rarity" className="flex flex-col items-center gap-1 -mt-1">
+          <div className="flex gap-2">
+            {Array.from({ length: marks }, (_, i) => (
+              <span
+                key={i}
+                className="w-4 h-4 rounded-[3px] border-2 border-white/90"
+                style={{
+                  background: `linear-gradient(135deg, #fff, ${look.colour} 45%, ${look.colour})`,
+                  boxShadow: `0 0 12px ${look.colour}`,
+                  animation: `pk-pip 380ms ${250 + i * 220}ms cubic-bezier(.2,.9,.3,1.4) both`,
+                }}
+              />
+            ))}
+          </div>
+          <span
+            className="text-[12px] font-black uppercase tracking-[0.25em]"
+            style={{ color: look.colour, animation: `m-in 300ms ${250 + marks * 220}ms ease-out both` }}
+          >
+            {look.name}
+          </span>
+        </div>
       )}
       {stage === "revealed" && result.isNew && (
         <div

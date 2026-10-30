@@ -167,3 +167,30 @@ export function claimPack(missionId: string, level: Level): boolean {
   save(p);
   return true;
 }
+
+/**
+ * The demo phone (collection link with &demo=1): Missions already played, so the newer parts
+ * show straight away: stars, packs, ranks, medals, a streak and a few cards ready to upgrade.
+ * Replaces this phone's Missions progress (for staff showing the game, not for players).
+ */
+export function seedDemoProgress(): void {
+  const y = new Date(Date.now() - 86_400_000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  const stars: Record<string, number> = {
+    'launch-crash:intern': 3, 'launch-crash:pro': 2, 'bug-swarm:intern': 2, 'messy-sheet:intern': 2,
+    'phishing:intern': 3, 'phishing:pro': 1, 'ticket-rush:intern': 1, 'odd-payments:intern': 2,
+  };
+  save({
+    stars,
+    packs: Object.fromEntries(Object.keys(stars).map((k) => [k, true])),
+    ranks: { 1: 1, 11: 2 },
+    xp: { 1: 2, 4: 1, 6: 1, 11: 3, 16: 1, 21: 1 },
+    medals: { 1: 2, 6: 1, 11: 2, 21: 1 },
+    daily: { lastWon: `${y.getFullYear()}-${p(y.getMonth() + 1)}-${p(y.getDate())}`, streak: 3 },
+    shiftBest: 12,
+    wins: 14,
+    // Ready to upgrade: IT Project Manager and FinTech Developer (Common → Uncommon), Web & Mobile Developer (Explorer → Common).
+    careerWins: { 1: 9, 2: 2, 4: 5, 6: 4, 11: 6, 16: 5, 21: 4 },
+    upgrades: {},
+  });
+}

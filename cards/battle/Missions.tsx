@@ -38,7 +38,7 @@ import {
   teamBonus,
   teamPower,
 } from "./engine";
-import { BOSS_ID, Mission, MISSIONS } from "./missions";
+import { BOSS_ID, curveballsOf, Mission, MISSIONS } from "./missions";
 import {
   Art,
   btnGrey,
@@ -97,6 +97,26 @@ import { EXPLORER_STYLE } from "../explorer";
 export { RankBadge };
 
 const TEAM_SIZE = 3;
+/** A curveball for this mission: never the one asked last time it was played on this phone. */
+const LAST_CB = "cipLastCurveball";
+function nextCurveball(m: Mission) {
+  const all = curveballsOf(m);
+  let last: Record<string, string> = {};
+  try {
+    last = JSON.parse(localStorage.getItem(LAST_CB) || "{}") || {};
+  } catch {
+    /* ignore */
+  }
+  const pool = all.length > 1 ? all.filter((c) => c.text !== last[m.id]) : all;
+  const cb = pool[Math.floor(Math.random() * pool.length)];
+  try {
+    localStorage.setItem(LAST_CB, JSON.stringify({ ...last, [m.id]: cb.text }));
+  } catch {
+    /* ignore */
+  }
+  return cb;
+}
+
 /** Plays per visit to a mission: the first try and 2 retries. */
 const MAX_PLAYS = 3;
 /** Cards in the boss's pack, by level: Intern a single card, Pro a booster of 2, Expert of 3. */
@@ -1145,7 +1165,7 @@ const MissionRun: React.FC<{
     if (!boss && plays >= MAX_PLAYS) return;
     if (boss) markBossTry(level, today); // the try counts as soon as it starts (leaving counts too)
     setPlays((n) => n + 1);
-    const opts: BattleOptions = { level, modifier };
+    const opts: BattleOptions = { level, modifier, curveball: nextCurveball(mission) };
     setOutcome(null);
     setBattle(startBattle(mission, fighters, opts));
   };

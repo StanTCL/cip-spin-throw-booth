@@ -30,7 +30,7 @@ import {
   timingSweepMs,
   waitingCards,
 } from "./engine";
-import { Mission } from "./missions";
+import { Mission, type Curveball as CurveballQ } from "./missions";
 import { modifierLabel } from "./daily";
 import {
   ABILITY_SHORT,
@@ -764,6 +764,7 @@ export const Battle: React.FC<{
       {showQuestion && (
         <Curveball
           mission={m}
+          curveball={s.curveball ?? m.curveball}
           choices={LEVELS[s.level].choices}
           onAnswer={(correct) => doAction({ type: "answer", correct })}
         />
@@ -914,11 +915,11 @@ const ANSWER_SECONDS = 10;
 /** Mid-mission: "Who would you call?" Two careers, ten seconds. */
 const Curveball: React.FC<{
   mission: Mission;
+  curveball: CurveballQ;
   choices: 2 | 3;
   onAnswer: (correct: boolean) => void;
-}> = ({ mission, choices, onAnswer }) => {
-  const cb = mission.curveball;
-  const options = curveballOptions(mission, choices);
+}> = ({ mission, curveball: cb, choices, onAnswer }) => {
+  const options = curveballOptions(mission, choices, cb);
   const [picked, setPicked] = useState<number | null>(null);
   const [left, setLeft] = useState(ANSWER_SECONDS);
 

@@ -193,3 +193,59 @@ export const BOSS_ID = 'city-outage';
 export function missionById(id: string): Mission | undefined {
   return MISSIONS.find((m) => m.id === id);
 }
+
+/**
+ * More curveballs, so a mission doesn't ask the same question every time (drafts for the course
+ * teams to check). Each battle picks one, never the one asked last time for that mission.
+ */
+const MORE_CURVEBALLS: Record<string, Curveball[]> = {
+  'launch-crash': [
+    { text: 'The fix has to be checked before the app goes live again!', right: 5, wrong: 15, why: 'Software QA Testers test every fix carefully before an app goes back to users.' },
+    { text: 'Too many people are using the app at once!', right: 16, wrong: 4, why: 'Cloud Engineers add more server power when big crowds arrive.' },
+  ],
+  'bug-swarm': [
+    { text: 'The same bug keeps coming back after every fix!', right: 5, wrong: 22, why: 'Software QA Testers write tests that catch a bug if it ever comes back.' },
+    { text: 'The buggy code needs to be rewritten properly!', right: 1, wrong: 17, why: 'Software Engineers fix problems at the source and keep the code clean.' },
+  ],
+  'messy-sheet': [
+    { text: 'The data arrives in a different format every day!', right: 9, wrong: 2, why: 'Data Engineers build pipelines that clean and organise data automatically.' },
+    { text: 'Can we predict next month’s numbers?', right: 7, wrong: 18, why: 'Data Scientists build models that predict what might happen next.' },
+  ],
+  chatbot: [
+    { text: 'The bot got worse after new data was added!', right: 8, wrong: 4, why: 'AI / ML Engineers retrain and test models so they stay accurate.' },
+    { text: 'The bot is keeping private details it shouldn’t!', right: 15, wrong: 3, why: 'Cyber Risk Analysts check what could go wrong and recommend controls to protect people’s data.' },
+  ],
+  phishing: [
+    { text: 'Stop these fake emails reaching anyone else!', right: 12, wrong: 6, why: 'Cybersecurity Engineers set up filters and defences that stop attacks getting in.' },
+    { text: 'Which staff would fall for a fake email?', right: 13, wrong: 21, why: 'Penetration Testers run safe practice attacks to find weak spots before real attackers do.' },
+  ],
+  'night-login': [
+    { text: 'Is the intruder still logged in right now?', right: 11, wrong: 25, why: 'Security Analysts watch systems live and respond the moment something looks wrong.' },
+    { text: 'How did they get in? Find the weak spot!', right: 13, wrong: 6, why: 'Penetration Testers think like attackers to find weaknesses, so they can be fixed.' },
+  ],
+  'ticket-rush': [
+    { text: 'An update must go live without stopping ticket sales!', right: 19, wrong: 14, why: 'DevOps Engineers release updates smoothly without taking the site down.' },
+    { text: 'Next year the site must cope with any crowd!', right: 20, wrong: 24, why: 'Cloud Solutions Architects design systems that grow and stay reliable.' },
+  ],
+  'wifi-down': [
+    { text: 'The server for the exam login has crashed!', right: 18, wrong: 10, why: 'Systems Administrators keep servers running and bring them back online.' },
+    { text: 'The hall needs Wi-Fi for 500 students at once!', right: 17, wrong: 23, why: 'Network Engineers plan where Wi-Fi goes so everyone gets a good signal.' },
+  ],
+  'odd-payments': [
+    { text: 'Customers were charged twice for one payment!', right: 22, wrong: 13, why: 'Digital Payments Engineers make sure each payment goes through once, safely.' },
+    { text: 'We need a record of payments nobody can secretly change!', right: 25, wrong: 18, why: 'Blockchain Developers build shared records that can’t be quietly edited.' },
+  ],
+  'new-rules': [
+    { text: 'The banking app needs a new check before money is sent!', right: 21, wrong: 7, why: 'FinTech Developers build new features, like safety checks, into banking apps.' },
+    { text: 'Can the daily checks run by themselves?', right: 3, wrong: 14, why: 'Automation Engineers turn repeated tasks into workflows that run on their own.' },
+  ],
+  'city-outage': [
+    { text: 'Hundreds of servers must restart in the right order!', right: 18, wrong: 6, why: 'Systems Administrators know how servers depend on each other and restart them safely.' },
+    { text: 'Payments are failing all over the city!', right: 22, wrong: 2, why: 'Digital Payments Engineers keep payment systems running and fix them fast.' },
+  ],
+};
+
+/** All of a mission's curveballs: its first one and the extra ones. */
+export function curveballsOf(m: Mission): Curveball[] {
+  return [m.curveball, ...(MORE_CURVEBALLS[m.id] ?? [])];
+}

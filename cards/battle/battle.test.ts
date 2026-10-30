@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  curveballOptions,
   act,
   CHARGE_START,
   cooldownOf,
@@ -17,7 +18,7 @@ import {
   teamBonus,
   waitingCards,
 } from './engine';
-import { BOSS_ID, MISSIONS, missionById } from './missions';
+import { BOSS_ID, curveballsOf, MISSIONS, missionById } from './missions';
 import { autoPlay, careerStrengths } from './sim';
 import { ABILITY_KIND, skillType } from './types';
 import { ROLES } from '../roles';
@@ -32,7 +33,16 @@ describe('missions content', () => {
   it('has 2 missions per diploma and a boss, each with a fair curveball', () => {
     for (const t of ['it', 'ai', 'cyber', 'cloud', 'fintech']) expect(MISSIONS.filter((m) => m.track === t)).toHaveLength(2);
     expect(missionById(BOSS_ID)?.track).toBe('boss');
-    for (const m of MISSIONS) expect(m.curveball.right).not.toBe(m.curveball.wrong);
+    for (const m of MISSIONS) {
+      const all = curveballsOf(m);
+      expect(all.length, m.name).toBe(3);
+      expect(new Set(all.map((c) => c.text)).size).toBe(3);
+      for (const c of all) {
+        expect(c.right).not.toBe(c.wrong);
+        expect(ROLES.some((r) => r.id === c.right) && ROLES.some((r) => r.id === c.wrong)).toBe(true);
+        for (const ch of [2, 3] as const) expect(curveballOptions(m, ch, c)).toContain(c.right);
+      }
+    }
   });
   const typical = { perfect: 0.3, miss: 0.2 };
   const winRate = (m: (typeof MISSIONS)[number], team: ReturnType<typeof makeFighter>[], timing = typical) => {

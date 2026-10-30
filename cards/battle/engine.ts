@@ -1,6 +1,6 @@
 import { Edition, EDITIONS } from '../edition';
 import { roleById, ROLES, TrackId } from '../roles';
-import { Mission, Threat } from './missions';
+import { Curveball, curveballsOf, Mission, Threat } from './missions';
 import { ABILITY_EFFECT, ABILITY_KIND, AbilityKind, SIGNATURE, SkillType, skillType, TYPES } from './types';
 
 /**
@@ -129,6 +129,8 @@ export interface BattleOptions {
   modifier?: Modifier;
   /** Endless shift: the problem grows with every problem fixed. */
   hpMult?: number;
+  /** The curveball to ask (default: one of the mission's, at random). */
+  curveball?: Curveball;
 }
 
 /** Team power: the total ⚡ of the cards (what the levels' limits compare against). */
@@ -265,6 +267,8 @@ export interface LogLine {
 
 export interface BattleState {
   mission: Mission;
+  /** This battle's curveball question (one of the mission's). */
+  curveball: Curveball;
   team: Fighter[];
   bonus: number;
   problem: number;
@@ -304,8 +308,10 @@ export type Action =
 export function startBattle(mission: Mission, team: Fighter[], opts: BattleOptions = {}): BattleState {
   const hp = problemFor(mission, team, opts);
   const level = opts.level ?? 'intern';
+  const all = curveballsOf(mission);
   return {
     mission,
+    curveball: opts.curveball ?? all[Math.floor(Math.random() * all.length)],
     team,
     bonus: teamBonus(team),
     problem: hp,
@@ -462,7 +468,7 @@ export function playerMove(s: BattleState, a: Action): BattleState {
 
   if (a.type === 'answer') {
     if (!questionOpen(s)) return s;
-    const cb = s.mission.curveball;
+    const cb = s.curveball ?? s.mission.curveball;
     if (!a.correct) return { ...s, question: 'wrong', log: [...s.log, { text: `Not quite: ${roleById(cb.right).name}. ${cb.why}`, tone: 'meh' }] };
     const charge = Object.fromEntries(s.team.map((f) => [f.key, Math.min(CHARGE_FULL, (s.charge[f.key] ?? 0) + CHARGE_ANSWER)]));
     return { ...s, question: 'right', charge, answerBoost: s.round, log: [...s.log, { text: `Expert help! ${cb.why}`, tone: 'great' }] };
@@ -537,19 +543,18 @@ export function playerMove(s: BattleState, a: Action): BattleState {
 }
 
 /** The careers in the curveball: the right one, the wrong one and (Pro and Expert) one more from another diploma. */
-export function curveballOptions(mission: Mission, choices: 2 | 3): number[] {
-  const cb = mission.curveball;
+export function curveballOptions(mission: Mission, choices: 2 | 3, cb: Curveball = mission.curveball): number[] {
   const ids = [cb.right, cb.wrong];
   if (choices === 3) {
     const used = new Set([roleById(cb.right).track, roleById(cb.wrong).track]);
     const pool = ROLES.filter((r) => !used.has(r.track));
     let h = 11;
-    for (const ch of mission.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    for (const ch of cb.text) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     ids.push(pool[h % pool.length].id);
   }
   // A fixed shuffle per mission, so the right answer isn't always first.
   let h = 3;
-  for (const ch of mission.id) h = (h * 17 + ch.charCodeAt(0)) >>> 0;
+  for (const ch of cb.text) h = (h * 17 + ch.charCodeAt(0)) >>> 0;
   const shift = h % ids.length;
   return [...ids.slice(shift), ...ids.slice(0, shift)];
 }

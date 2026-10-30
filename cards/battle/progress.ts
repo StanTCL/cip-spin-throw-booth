@@ -159,14 +159,43 @@ export function saveUpgrade(roleId: number, edition: Edition): MissionProgress {
   return p;
 }
 
-export function claimPack(missionId: string, level: Level): boolean {
+/**
+ * Card packs, once a day:
+ *  - a mission: ★★★ on any of its levels gives one pack a day (shared by its 3 levels);
+ *  - the boss: a pack for a win on each level, once a day (Intern a single card, Pro and Expert
+ *    a booster of 3).
+ * True the first time today. `day` is this phone's date (YYYY-MM-DD).
+ */
+export function claimPack(missionId: string, level: Level, day: string): boolean {
   const p = loadProgress();
-  const k = starKey(missionId, level);
+  const k = packKey(missionId, level, day);
   if (p.packs[k]) return false;
   p.packs[k] = true;
+  forgetOldDays(p, day);
   save(p);
   return true;
 }
+const packKey = (missionId: string, level: Level, day: string) => (missionId === BOSS_MISSION ? `bosspack:${level}:${day}` : `pack:${missionId}:${day}`);
+/** This mission's (or boss level's) pack already collected today. */
+export const packTakenToday = (p: MissionProgress, missionId: string, level: Level, day: string) => !!p.packs[packKey(missionId, level, day)];
+
+/** The boss: one try per level a day (leaving the battle counts). */
+export function markBossTry(level: Level, day: string): void {
+  const p = loadProgress();
+  p.packs[`bosstry:${level}:${day}`] = true;
+  forgetOldDays(p, day);
+  save(p);
+}
+export const bossTriedToday = (p: MissionProgress, level: Level, day: string) => !!p.packs[`bosstry:${level}:${day}`];
+
+/** Daily notes from earlier days aren't needed any more (keeps the saved progress small). */
+function forgetOldDays(p: MissionProgress, day: string) {
+  for (const k of Object.keys(p.packs)) {
+    const m = /^(pack|bosspack|bosstry|promoted):.*:(\d{4}-\d{2}-\d{2})$/.exec(k);
+    if (m && m[2] !== day) delete p.packs[k];
+  }
+}
+const BOSS_MISSION = 'city-outage';
 
 /**
  * The demo phone (collection link with &demo=1): Missions already played, so the newer parts

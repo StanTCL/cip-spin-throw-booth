@@ -23,6 +23,8 @@ type Stage = "sealed" | "tearing" | "torn" | "out" | "revealed";
 
 /** The pack picture (public/cards/pack.webp): 600 x 1007, the tear line 11.5% down. */
 const PACK_IMG = `${import.meta.env.BASE_URL}cards/pack.webp`;
+/** The booster pack (3 cards): public/cards/booster.webp, same size and tear line. */
+const BOOSTER_IMG = `${import.meta.env.BASE_URL}cards/booster.webp`;
 const PACK_RATIO = 1007 / 600;
 const TEAR = 11.5; // % from the top
 /** The torn edge: a zigzag across the tear line. */
@@ -57,9 +59,9 @@ export interface PackResult {
 }
 
 /** The pack picture, whole (for showing a pack before it's opened). */
-export const PackPicture: React.FC<{ width: number; label?: string; className?: string; style?: React.CSSProperties }> = ({ width, label, className, style }) => (
+export const PackPicture: React.FC<{ width: number; label?: string; booster?: boolean; className?: string; style?: React.CSSProperties }> = ({ width, label, booster, className, style }) => (
   <span className={`relative inline-block ${className ?? ""}`} style={{ width, height: width * PACK_RATIO, ...style }}>
-    <img src={PACK_IMG} alt="Card pack" draggable={false} className="absolute inset-0 w-full h-full select-none pointer-events-none" style={{ filter: "drop-shadow(0 12px 24px rgba(0,0,0,.6))" }} />
+    <img src={booster ? BOOSTER_IMG : PACK_IMG} alt="Card pack" draggable={false} className="absolute inset-0 w-full h-full select-none pointer-events-none" style={{ filter: "drop-shadow(0 12px 24px rgba(0,0,0,.6))" }} />
     {label && <PackTag label={label} small={width < 120} />}
   </span>
 );
@@ -88,15 +90,27 @@ function sizes() {
  * light pours out, the card rises out of the pack and spins face-up. Then its rarity marks pop
  * in, with NEW for a career you didn't have. "Tap to continue" closes it.
  */
-export const CardPack: React.FC<{
+export interface PackCard {
   roleId: number;
   result: PackResult;
+}
+
+export const CardPack: React.FC<{
+  /** One card (a single pack) or several (a booster): revealed one by one. */
+  cards: PackCard[];
+  booster?: boolean;
   /** A tag on the pack for special packs ("Boss", "Daily"…). */
   tag?: string;
   title?: string;
   onRevealed?: () => void;
   onClose?: () => void;
-}> = ({ roleId, result, tag, title = "Card pack", onRevealed, onClose }) => {
+}> = ({ cards, booster, tag, title = "Card pack", onRevealed, onClose }) => {
+  const [index, setIndex] = useState(0);
+  const [showAll, setShowAll] = useState(false);
+  const { roleId, result } = cards[index];
+  const many = cards.length > 1;
+  const last = index === cards.length - 1;
+  const img = booster ? BOOSTER_IMG : PACK_IMG;
   const role = roleById(roleId);
   const track = TRACKS[role.track];
   const rarity: PackRarity = result.isNew ? "explorer" : result.rarity ?? "explorer";
@@ -173,6 +187,10 @@ export const CardPack: React.FC<{
     }
   };
 
+  const nextCard = () => {
+    setIndex((i) => i + 1);
+    setStage("out");
+  };
   const opened = stage === "torn" || stage === "out" || stage === "revealed";
   const cardOut = stage === "out" || stage === "revealed";
   const tearY = (ph * TEAR) / 100;
@@ -190,12 +208,13 @@ export const CardPack: React.FC<{
 
       <p className="relative text-[13px] font-black uppercase tracking-[0.3em] text-slate-300" style={{ animation: "pk-in 400ms ease-out both" }}>
         {title}
+        {many && !showAll && <span className="block mt-1 text-[11px] tracking-[0.2em] text-amber-300">Card {index + 1} of {cards.length}</span>}
       </p>
 
       {/* The stage: pack and card share it */}
       <div className="relative" style={{ width: Math.max(pw, cw), height: ph }}>
         {/* Rays behind the card, once it's out */}
-        {stage === "revealed" && (
+        {stage === "revealed" && !showAll && (
           <div className="absolute left-1/2 top-1/2 pointer-events-none" style={{ width: ch * 1.7, height: ch * 1.7, marginLeft: -ch * 0.85, marginTop: -ch * 0.85, animation: "pk-halo 600ms ease-out both" }}>
             <div
               className="w-full h-full rounded-full"
@@ -210,8 +229,9 @@ export const CardPack: React.FC<{
         )}
 
         {/* The card: rises out of the pack, then spins face-up */}
-        {cardOut && (
+        {cardOut && !showAll && (
           <div
+            key={index}
             className="absolute z-10"
             style={{
               left: "50%",
@@ -247,7 +267,7 @@ export const CardPack: React.FC<{
         )}
 
         {/* Light pouring out of the opening */}
-        {opened && stage !== "revealed" && (
+        {opened && stage !== "revealed" && index === 0 && (
           <div
             className="absolute left-1/2 pointer-events-none z-[15]"
             style={{
@@ -263,7 +283,7 @@ export const CardPack: React.FC<{
         )}
 
         {/* The pack: your picture, sliced at the tear line (gone once the card is revealed) */}
-        {stage !== "revealed" && (
+        {stage !== "revealed" && index === 0 && (
         <div
           className="absolute left-1/2 top-0 touch-none z-20"
           style={{
@@ -287,7 +307,7 @@ export const CardPack: React.FC<{
         >
           {/* Body */}
           <div className="absolute inset-0" style={{ clipPath: BODY_CLIP, WebkitClipPath: BODY_CLIP }}>
-            <img src={PACK_IMG} alt="" draggable={false} className="w-full h-full pointer-events-none" />
+            <img src={img} alt="" draggable={false} className="w-full h-full pointer-events-none" />
             {/* A sweep of light across the foil */}
             <div className="absolute inset-0 overflow-hidden pointer-events-none mix-blend-overlay">
               <div className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/60 to-transparent" style={{ animation: "pk-shine 2.8s ease-in-out infinite" }} />
@@ -304,7 +324,7 @@ export const CardPack: React.FC<{
               animation: opened ? "pk-fly 600ms ease-in forwards" : undefined,
             }}
           >
-            <img src={PACK_IMG} alt="" draggable={false} className="w-full h-full pointer-events-none" />
+            <img src={img} alt="" draggable={false} className="w-full h-full pointer-events-none" />
           </div>
           {tag && !opened && <PackTag label={tag} />}
           {/* The tear line glows up to your finger */}
@@ -317,8 +337,40 @@ export const CardPack: React.FC<{
         )}
       </div>
 
+      {/* Booster: all the cards together at the end */}
+      {showAll && (
+        <div data-pack="results" className="absolute inset-x-0 top-[18%] z-30 flex flex-col items-center gap-4 px-4" style={{ animation: "pk-in 400ms ease-out both" }}>
+          <p className="text-2xl font-black italic uppercase tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-orange-300 to-red-400 pr-1">Your {cards.length} cards</p>
+          <div className="flex justify-center gap-3">
+            {cards.map((c, i) => {
+              const r: PackRarity = c.result.isNew ? "explorer" : c.result.rarity ?? "explorer";
+              const lk = rarityLook(r);
+              return (
+                <div key={i} className="relative flex flex-col items-center gap-1.5" style={{ animation: `pk-in 350ms ${i * 120}ms ease-out both` }}>
+                  <HoloCard
+                    card={{ roleId: c.roleId, edition: r === "explorer" ? "common" : r, serial: 0, accuracy: 0, correct: 0, questions: 0 }}
+                    width={Math.min(104, Math.floor((window.innerWidth - 56) / cards.length))}
+                    explorer={r === "explorer"}
+                    idle
+                    style={{ filter: `drop-shadow(0 0 10px ${lk.colour}88)` }}
+                  />
+                  {c.result.isNew && <span className="absolute -left-2 -top-2 rounded-full px-2 py-0.5 text-[10px] font-black text-white bg-gradient-to-r from-pink-500 to-rose-500">NEW</span>}
+                  <span className="text-[10px] font-black uppercase tracking-wider" style={{ color: lk.colour }}>{lk.name}</span>
+                  <span className="text-[11px] font-bold text-slate-300 leading-tight max-w-[104px]">{c.result.isNew ? roleById(c.roleId).name : `⚡+1 ${roleById(c.roleId).name}`}</span>
+                </div>
+              );
+            })}
+          </div>
+          {onClose && (
+            <button onClick={onClose} className="mt-2 rounded-full bg-white/10 px-6 py-2.5 text-[13px] font-black uppercase tracking-wider active:bg-white/20" style={{ boxShadow: "inset 0 0 0 1px rgba(255,255,255,.15)" }}>
+              Tap to continue
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Under the stage */}
-      <div className="relative min-h-[150px] flex flex-col items-center gap-2 text-center">
+      <div className={`relative min-h-[150px] flex flex-col items-center gap-2 text-center ${showAll ? "invisible" : ""}`}>
         {stage === "sealed" && (
           <p className="text-[14px] font-black uppercase tracking-wider text-white flex items-center gap-2">
             ✂️ Swipe across the top to open{" "}
@@ -355,13 +407,14 @@ export const CardPack: React.FC<{
             ) : (
               <DuplicateXp name={role.name} result={result} />
             )}
-            {onClose && (
+            {(onClose || many) && (
               <button
-                onClick={onClose}
+                data-pack-next
+                onClick={many && !last ? nextCard : many ? () => setShowAll(true) : onClose}
                 className="mt-2 rounded-full bg-white/10 px-6 py-2.5 text-[13px] font-black uppercase tracking-wider active:bg-white/20"
                 style={{ animation: `pk-in 300ms ${400 + marks * 220}ms ease-out both`, boxShadow: "inset 0 0 0 1px rgba(255,255,255,.15)" }}
               >
-                Tap to continue
+                {many && !last ? `Next card (${index + 2} of ${cards.length}) ▸` : many ? "See all my cards" : "Tap to continue"}
               </button>
             )}
           </>

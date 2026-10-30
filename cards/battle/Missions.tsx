@@ -99,6 +99,8 @@ export { RankBadge };
 const TEAM_SIZE = 3;
 /** Plays per visit to a mission: the first try and 2 retries. */
 const MAX_PLAYS = 3;
+/** Cards in the boss's pack, by level: Intern a single card, Pro a booster of 2, Expert of 3. */
+const BOSS_PACK: Record<Level, number> = { intern: 1, pro: 2, expert: 3 };
 const MEDALS = ["", "🥉", "🥈", "🥇"];
 const MEDAL_NAMES = ["", "Bronze", "Silver", "Gold"];
 
@@ -759,8 +761,8 @@ interface Outcome {
   packAlready?: boolean;
   overqualified: boolean;
   dailyFirst?: boolean;
-  /** The pack is a booster (3 cards): the boss on Pro or Expert. */
-  booster?: boolean;
+  /** Cards in the pack: 1, or a booster from the boss (Pro 2, Expert 3). */
+  packSize?: number;
   /** No more tries this visit (the boss, or the 3rd play): only "Back to missions". */
   finalTry?: boolean;
   /** The pack for ★★★ here was already collected today. */
@@ -1198,7 +1200,7 @@ const MissionRun: React.FC<{
       packAlready: earned && !pack,
       packToday: !boss && packTakenToday(after, mission.id, level, today),
       overqualified: over,
-      booster: boss && level !== "intern",
+      packSize: boss ? BOSS_PACK[level] : 1,
       finalTry: boss || plays >= MAX_PLAYS,
     });
     setPromoting(promote);
@@ -1284,7 +1286,7 @@ const MissionRun: React.FC<{
       startDisabled={boss && triedToday(level)}
       note={
         boss ? (
-          <p className="text-center text-[12px] font-black text-red-200/90">One try per level a day. Win on Intern for a card pack, on Pro or Expert for a booster pack!</p>
+          <p className="text-center text-[12px] font-black text-red-200/90">One try per level a day. Win for a card pack: Intern 1 card, Pro 2, Expert 3!</p>
         ) : undefined
       }
     />
@@ -2109,7 +2111,7 @@ const Result: React.FC<{
       {pack && (
         <RewardPack
           owned={owned}
-          booster={outcome.booster}
+          size={outcome.packSize}
           boss={m.track === "boss"}
           daily={!!daily}
           onGot={onRecruit}
@@ -2290,16 +2292,17 @@ const RewardPack: React.FC<{
   daily?: boolean;
   /** From finishing the day's three daily missions. */
   dailyMissions?: boolean;
-  /** A booster pack: 3 cards. */
-  booster?: boolean;
+  /** Cards in the pack (2 or more: a booster pack). */
+  size?: number;
   onGot: (roleId: number, isNew: boolean) => void;
-}> = ({ owned, boss, daily, dailyMissions, booster, onGot }) => {
+}> = ({ owned, boss, daily, dailyMissions, size = 1, onGot }) => {
+  const booster = size > 1;
   // The cards, drawn once. In a booster, a career drawn twice is new the first time and a
   // duplicate the second.
   const [cards] = useState<PackCard[]>(() => {
     const have = new Map(owned);
     const xp: Record<number, number> = { ...loadProgress().xp };
-    return Array.from({ length: booster ? 3 : 1 }, () => {
+    return Array.from({ length: size }, () => {
       const roleId = randomRole().id;
       const isNew = !have.has(roleId);
       const xpBefore = xp[roleId] ?? 0;
@@ -2355,7 +2358,7 @@ const RewardPack: React.FC<{
           </p>
         ) : (
           <>
-            <p className="text-[12px] font-bold text-slate-400 leading-snug">{booster ? "3 career cards" : "1 career card"}: new ones, or duplicates that power yours up.</p>
+            <p className="text-[12px] font-bold text-slate-400 leading-snug">{booster ? `${size} career cards` : "1 career card"}: new ones, or duplicates that power yours up.</p>
             <button
               data-open-pack
               onClick={() => setOpen(true)}

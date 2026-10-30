@@ -54,6 +54,12 @@ function markSeen(id: BadgeId) {
   }
 }
 
+/** The badge's outline (a hexagon, point up) within its square picture. */
+const HEX = 'polygon(50% 0.6%, 94.2% 25.6%, 94.2% 74.4%, 50% 99.4%, 5.8% 74.4%, 5.8% 25.6%)';
+/** Edge thickness (share of the badge's width) and how many layers draw it. */
+const EDGE = 0.05;
+const EDGE_LAYERS = 10;
+
 const CSS = `
 @keyframes bd-in { 0% { transform: scale(.2) rotateY(-540deg); opacity: 0 } 70% { transform: scale(1.06) rotateY(12deg); opacity: 1 } 100% { transform: scale(1) rotateY(0) } }
 @keyframes bd-shine { 0% { transform: translateX(-140%) skewX(-20deg) } 100% { transform: translateX(240%) skewX(-20deg) } }
@@ -71,17 +77,16 @@ export const BadgeIcon: React.FC<{ id: BadgeId; earned: boolean; size?: number; 
     className="relative flex flex-col items-center gap-1 active:scale-95 transition-transform"
     aria-label={`${badgeName(id)} badge${earned ? '' : ' (not earned yet)'}`}
   >
-    <img
-      src={front(id)}
-      alt=""
-      draggable={false}
-      style={{
-        width: size,
-        height: size,
-        filter: earned ? `drop-shadow(0 0 10px ${badgeColour(id)}88)` : 'grayscale(1) brightness(.35)',
-        opacity: earned ? 1 : 0.7,
-      }}
-    />
+    <span className="relative inline-flex" style={{ width: size, height: size }}>
+      {earned && <span className="absolute -inset-2 rounded-full" style={{ background: `radial-gradient(circle, ${badgeColour(id)}55, transparent 68%)` }} />}
+      <img
+        src={front(id)}
+        alt=""
+        draggable={false}
+        className="relative"
+        style={{ width: size, height: size, filter: earned ? undefined : 'grayscale(1) brightness(.35)', opacity: earned ? 1 : 0.7 }}
+      />
+    </span>
     {!earned && <Lock className="absolute top-[28%] w-4 h-4 text-slate-300" strokeWidth={2.6} />}
     <span className="text-[10px] font-black tracking-wide" style={{ color: earned ? badgeColour(id) : '#64748b', filter: earned ? 'brightness(1.25)' : undefined }}>
       {badgeName(id)}
@@ -136,33 +141,46 @@ export const BadgeView: React.FC<{ id: BadgeId; earned: boolean; celebrate?: boo
             }}
           />
         )}
-        <button
-          data-badge-flip
-          onClick={() => setFlipped((f) => !f)}
-          className="relative w-full h-full"
-          style={{ perspective: 1000, animation: celebrate ? 'bd-in 1400ms cubic-bezier(.2,.9,.3,1) both' : 'bd-float 3s ease-in-out infinite' }}
-          aria-label="Turn the badge over"
-        >
-          <div className="relative w-full h-full transition-transform duration-700" style={{ transformStyle: 'preserve-3d', transform: `rotateY(${flipped ? 180 : 0}deg)` }}>
-            {[front(id), back(id)].map((src, i) => (
-              <div key={i} className="absolute inset-0 overflow-hidden" style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden', transform: i ? 'rotateY(180deg)' : undefined }}>
-                <img
-                  src={src}
-                  alt=""
-                  draggable={false}
-                  className="w-full h-full"
-                  style={{ filter: earned ? `drop-shadow(0 0 22px ${colour}aa)` : 'grayscale(1) brightness(.45)' }}
-                />
-                {earned && (
+        {/* Soft round glow behind (not a filter on the picture: phones draw that as a square) */}
+        {earned && <div className="absolute pointer-events-none rounded-full" style={{ inset: -size * 0.12, background: `radial-gradient(circle, ${colour}66 0%, ${colour}22 45%, transparent 70%)` }} />}
+        <button data-badge-flip onClick={() => setFlipped((f) => !f)} className="absolute inset-0" style={{ perspective: size * 4 }} aria-label="Turn the badge over">
+          <div
+            className="relative w-full h-full"
+            style={{ transformStyle: 'preserve-3d', animation: celebrate ? 'bd-in 1400ms cubic-bezier(.2,.9,.3,1) both' : 'bd-float 3s ease-in-out infinite' }}
+          >
+            <div className="relative w-full h-full transition-transform duration-700" style={{ transformStyle: 'preserve-3d', transform: `rotateY(${flipped ? 180 : 0}deg)` }}>
+              {/* The metal edge: thin hexagon layers stacked between the two faces */}
+              {Array.from({ length: EDGE_LAYERS }, (_, i) => {
+                const t = size * EDGE;
+                const z = -t / 2 + (t * (i + 0.5)) / EDGE_LAYERS;
+                return (
                   <div
-                    className="absolute inset-0 pointer-events-none mix-blend-overlay"
-                    style={{ clipPath: 'polygon(50% 1%, 94% 25%, 94% 75%, 50% 99%, 6% 75%, 6% 25%)', WebkitClipPath: 'polygon(50% 1%, 94% 25%, 94% 75%, 50% 99%, 6% 75%, 6% 25%)' }}
-                  >
-                    <div className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/70 to-transparent" style={{ animation: 'bd-shine 3s ease-in-out infinite' }} />
-                  </div>
-                )}
-              </div>
-            ))}
+                    key={`e${i}`}
+                    className="absolute inset-0"
+                    style={{
+                      clipPath: HEX,
+                      WebkitClipPath: HEX,
+                      background: !earned ? '#1e293b' : id === 'cip' ? 'linear-gradient(90deg, #92400e, #fde047 45%, #d97706)' : 'linear-gradient(90deg, #475569, #e2e8f0 45%, #94a3b8)',
+                      transform: `translateZ(${z}px)`,
+                    }}
+                  />
+                );
+              })}
+              {[front(id), back(id)].map((src, i) => (
+                <div
+                  key={i}
+                  className="absolute inset-0"
+                  style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden', transform: `${i ? 'rotateY(180deg) ' : ''}translateZ(${(size * EDGE) / 2 + 0.5}px)` }}
+                >
+                  <img src={src} alt="" draggable={false} className="w-full h-full" style={earned ? undefined : { filter: 'grayscale(1) brightness(.45)' }} />
+                  {earned && (
+                    <div className="absolute inset-0 pointer-events-none overflow-hidden" style={{ clipPath: HEX, WebkitClipPath: HEX }}>
+                      <div className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent" style={{ animation: 'bd-shine 3s ease-in-out infinite' }} />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         </button>
       </div>

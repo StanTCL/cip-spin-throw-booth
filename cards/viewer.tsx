@@ -126,7 +126,15 @@ function importCollection(): number {
   // The phone id that owns these cards: it moves to this phone (and the cards with it).
   queueRestore(q.get('k'));
   // The demo phone: Missions already played (staff showing the game).
-  if (q.get('demo') === '1') seedDemoProgress();
+  if (q.get('demo') === '1') {
+    seedDemoProgress();
+    // The badge moment plays again each time the demo link is opened.
+    try {
+      localStorage.removeItem('cipBadgesSeen');
+    } catch {
+      /* ignore */
+    }
+  }
   window.history.replaceState(null, '', window.location.pathname);
   return list.length;
 }

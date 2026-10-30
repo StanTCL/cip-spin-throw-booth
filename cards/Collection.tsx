@@ -87,6 +87,33 @@ const Mini: React.FC<{ entry: MyCard; href?: string }> = ({ entry, href }) => {
   );
 };
 
+/** A career unlocked at home (career quiz or a card pack): its Explorer card, or the rarity it was upgraded to. */
+const ExplorerMini: React.FC<{ roleId: number }> = ({ roleId }) => {
+  const role = roleById(roleId);
+  const track = TRACKS[role.track];
+  const up = loadProgress().upgrades[roleId];
+  const look = up ? { name: EDITION_STYLE[up].name, colour: EDITION_STYLE[up].colour, colour2: EDITION_STYLE[up].colour2 } : EXPLORER_STYLE;
+  const [i, setI] = useState(0);
+  const srcs = thumbSources(role.art);
+  return (
+    <a href={`?x=${roleId}`} data-explorer-card className="block min-w-0 active:scale-95 transition-transform">
+      <div className="rounded-lg p-[3px]" style={{ background: `linear-gradient(150deg, ${look.colour}, ${look.colour2})` }}>
+        <div className="relative aspect-[2/3] rounded-md overflow-hidden" style={{ background: `radial-gradient(circle at 50% 35%, ${track.colour}aa, #020617 75%)` }}>
+          {i < srcs.length ? (
+            <img src={srcs[i]} alt="" draggable={false} onError={() => setI(i + 1)} className="absolute inset-0 w-full h-full object-cover" />
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center p-2 text-center text-[11px] font-black uppercase leading-tight">{role.name}</div>
+          )}
+        </div>
+      </div>
+      <span className="block mt-1 text-[11px] font-bold leading-tight truncate">{role.name}</span>
+      <span className="flex items-baseline justify-between gap-1 text-[10px] font-black uppercase tracking-wider whitespace-nowrap" style={{ color: look.colour }}>
+        {look.name}
+      </span>
+    </a>
+  );
+};
+
 /** Each diploma: its abbreviation, five dots (careers collected) and a count, all lined up.
  *  Tap a row to see its careers: the ones you have, and what the others do. */
 const DiplomaMap: React.FC<{ list: MyCard[]; explored?: number[] }> = ({ list, explored = [] }) => {
@@ -408,7 +435,10 @@ function readTab(): Tab {
 }
 
 const Title: React.FC<{ list: MyCard[]; explored?: number[] }> = ({ list, explored = [] }) => {
-  const careers = new Set([...list.map(({ c }) => decodeCard(c)!.roleId), ...explored]).size;
+  const booth = new Set(list.map(({ c }) => decodeCard(c)!.roleId));
+  const careers = new Set([...booth, ...explored]).size;
+  const home = explored.filter((id) => !booth.has(id)).length;
+  const total = list.length + home;
   const best = list.reduce((b, { c }) => Math.max(b, EDITIONS.indexOf(decodeCard(c)!.edition)), 0);
   return (
     <div className="text-center">
@@ -417,7 +447,8 @@ const Title: React.FC<{ list: MyCard[]; explored?: number[] }> = ({ list, explor
         My RP SOI Collection
       </h1>
       <p className="mt-1 text-xs font-semibold text-slate-400">
-        <b className="text-white">{list.length}</b> {list.length === 1 ? 'card' : 'cards'} · <b className="text-white">{careers}</b> of {ROLES.length} careers
+        <b className="text-white">{total}</b> {total === 1 ? 'card' : 'cards'}
+        {home > 0 && list.length > 0 && <> ({list.length} from the booth)</>} · <b className="text-white">{careers}</b> of {ROLES.length} careers
         {list.length > 0 && (
           <>
             {' '}
@@ -487,7 +518,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
     setQuizLeft(quizUnlocksLeft());
   }, []);
   // The set (all 25 at a glance) once a collection grows; every single card while it's small.
-  const [view, setView] = useState<'set' | 'all'>(list.length >= 6 ? 'set' : 'all');
+  const [view, setView] = useState<'set' | 'all'>(list.length + explored.length >= 6 ? 'set' : 'all');
   const setTab = (t: Tab) => {
     setTabState(t);
     try {
@@ -497,6 +528,8 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
     }
   };
   const careers = new Set([...list.map(({ c }) => decodeCard(c)!.roleId), ...explored]).size;
+  // Careers unlocked at home (quiz or packs) that aren't booth cards: they count as cards too.
+  const homeOnly = explored.filter((id) => !list.some(({ c }) => decodeCard(c)?.roleId === id));
   const ms = milestones(list, explored);
 
   const share = async (file: File | null, url: string, title: string) => {
@@ -567,7 +600,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   };
 
   const tabs: { id: Tab; label: string; count: string }[] = [
-    { id: 'cards', label: 'Cards', count: String(list.length) },
+    { id: 'cards', label: 'Cards', count: String(list.length + homeOnly.length) },
     { id: 'diplomas', label: 'Diplomas', count: `${careers}/${ROLES.length}` },
     { id: 'milestones', label: 'Goals', count: `${ms.filter((m) => m.got).length}/${ms.length}` },
     { id: 'missions', label: 'Missions', count: `★${totalStars(loadProgress())}` },
@@ -643,6 +676,9 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
             <div className="grid grid-cols-3 gap-3">
               {list.map((e) => (
                 <Mini key={e.c} entry={e} href={cardUrl(e.c, e.w)} />
+              ))}
+              {homeOnly.map((id) => (
+                <ExplorerMini key={`x${id}`} roleId={id} />
               ))}
             </div>
           )}

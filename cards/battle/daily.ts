@@ -1,4 +1,4 @@
-import { Modifier } from './engine';
+import { LEVELS, type Level, Modifier } from './engine';
 import { Mission, MISSIONS } from './missions';
 import { SkillType, TYPES } from './types';
 
@@ -57,7 +57,15 @@ export function modifierLabel(m: Modifier): { icon: string; text: string } {
 }
 
 /** Endless shift: problem after problem, each a little bigger. */
-export const shiftHp = (stage: number) => 0.7 + 0.12 * (stage - 1);
+export const shiftHp = (stage: number) => 0.7 + 0.15 * (stage - 1);
+/** The rules get tougher as the shift goes on: Intern for problems 1–3, Pro for 4–6, Expert from 7. */
+export const shiftLevel = (stage: number): Level => (stage <= 3 ? 'intern' : stage <= 6 ? 'pro' : 'expert');
+/** The battle settings for a stage: the level's rules, and a life bar 15% bigger every problem. */
+export function shiftPlan(stage: number): { level: Level; hpMult: number } {
+  const level = shiftLevel(stage);
+  // The level already makes the bar bigger; divide that out so the bar grows evenly.
+  return { level, hpMult: shiftHp(stage) / LEVELS[level].hp };
+}
 
 export function shiftMission(runSeed: number, stage: number): Mission {
   const pool = MISSIONS.filter((m) => m.track !== 'boss');

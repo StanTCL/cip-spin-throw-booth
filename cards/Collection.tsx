@@ -607,7 +607,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   ];
   const btn = 'flex-1 px-3 py-3 rounded-2xl text-xs font-black uppercase tracking-wider';
   return (
-    <div className="w-full flex flex-col gap-4 pb-24">
+    <div className="w-full flex flex-col gap-4">
       <Title list={list} explored={explored} />
 
       {/* The career quiz, right at the top */}

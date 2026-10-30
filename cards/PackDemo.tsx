@@ -19,6 +19,7 @@ const RARITIES: { v: PackRarity | 'random'; label: string; colour: string }[] = 
 ];
 const PACKS = [
   { tag: undefined, title: 'Career pack', label: 'Career' },
+  { tag: undefined, title: 'Boss booster pack', label: 'Booster (3 cards)', booster: true },
   { tag: 'Boss', title: 'Boss reward pack', label: 'Boss' },
   { tag: 'Daily', title: 'Daily challenge pack', label: 'Daily' },
   { tag: 'Daily missions', title: 'Daily missions pack', label: 'Daily missions' },
@@ -27,13 +28,17 @@ const PACKS = [
 export const PackDemo: React.FC = () => {
   const [rarity, setRarity] = useState<PackRarity | 'random'>('random');
   const [pack, setPack] = useState(0);
-  const [opening, setOpening] = useState<{ roleId: number; r: PackRarity; key: number } | null>(null);
+  const [opening, setOpening] = useState<{ cards: { roleId: number; r: PackRarity }[]; key: number } | null>(null);
   const [count, setCount] = useState(0);
 
   const open = () => {
     const pool: PackRarity[] = ['explorer', 'common', 'uncommon', 'rare', 'epic', 'legendary'];
-    const r = rarity === 'random' ? pool[Math.floor(Math.random() * pool.length)] : rarity;
-    setOpening({ roleId: ROLES[Math.floor(Math.random() * ROLES.length)].id, r, key: Date.now() });
+    const n = PACKS[pack].booster ? 3 : 1;
+    const cards = Array.from({ length: n }, () => ({
+      roleId: ROLES[Math.floor(Math.random() * ROLES.length)].id,
+      r: rarity === 'random' ? pool[Math.floor(Math.random() * pool.length)] : rarity,
+    }));
+    setOpening({ cards, key: Date.now() });
     setCount((n) => n + 1);
   };
   const chip = (on: boolean) => `rounded-full px-3 py-1.5 text-[12px] font-black transition-colors ${on ? 'bg-white text-slate-950' : 'bg-white/10 text-slate-300 active:bg-white/20'}`;
@@ -47,7 +52,7 @@ export const PackDemo: React.FC = () => {
       </div>
 
       <button onClick={open} className="active:scale-95 transition-transform" aria-label="Open a pack">
-        <PackPicture width={170} label={PACKS[pack].tag} style={{ animation: 'pd-bob 1.8s ease-in-out infinite' }} />
+        <PackPicture width={170} booster={!!PACKS[pack].booster} label={PACKS[pack].tag} style={{ animation: 'pd-bob 1.8s ease-in-out infinite' }} />
       </button>
       <style>{'@keyframes pd-bob { 0%,100% { transform: translateY(0) rotate(-2deg) } 50% { transform: translateY(-8px) rotate(2deg) } }'}</style>
 
@@ -85,8 +90,8 @@ export const PackDemo: React.FC = () => {
       {opening && (
         <CardPack
           key={opening.key}
-          roleId={opening.roleId}
-          result={{ isNew: opening.r === 'explorer', rarity: opening.r, xpBefore: 1, xpAfter: 2 }}
+          cards={opening.cards.map((c) => ({ roleId: c.roleId, result: { isNew: c.r === 'explorer', rarity: c.r, xpBefore: 1, xpAfter: 2 } }))}
+          booster={!!PACKS[pack].booster}
           tag={PACKS[pack].tag}
           title={PACKS[pack].title}
           onClose={() => setOpening(null)}

@@ -6,7 +6,7 @@ import { logPhoneUnlock } from "../phoneStats";
 import { randomRole, roleById } from "../roles";
 import type { MyCard } from "../Collection";
 import { Battle } from "./Battle";
-import { CardPack, PackPicture, XpBonus, type PackRarity } from "./Pack";
+import { CardPack, PackPicture, XpBonus, type PackCard, type PackRarity } from "./Pack";
 import { GOAL_LOOK, IconTile, LevelMark, MiniPack, Ribbon, Ring, StarRow } from "./polish";
 import { BookOpen, Brain, Briefcase, CalendarCheck, ChevronsUp, Clock, Dices, Flame, Gift, Infinity as InfinityIcon, Lock, LockOpen, Play, Skull, Star, TriangleAlert } from "lucide-react";
 import { claimDaily, dailyStatus, dailyTick, untilMidnight, type DailyDone, type Open } from "./dailyMissions";
@@ -66,6 +66,9 @@ import {
   recordResult,
   recordShift,
   claimPack,
+  markBossTry,
+  bossTriedToday,
+  packTakenToday,
   claimPromotion,
   saveUpgrade,
   starsOf,
@@ -94,6 +97,8 @@ import { EXPLORER_STYLE } from "../explorer";
 export { RankBadge };
 
 const TEAM_SIZE = 3;
+/** Plays per visit to a mission: the first try and 2 retries. */
+const MAX_PLAYS = 3;
 const MEDALS = ["", "🥉", "🥈", "🥇"];
 const MEDAL_NAMES = ["", "Bronze", "Silver", "Gold"];
 
@@ -383,13 +388,13 @@ export const Missions: React.FC<{
                 </span>
                 <span className="flex items-center gap-1.5 h-5">
                   <StarRow n={3} size={10} />
-                  {l !== "intern" && <MiniPack size={18} />}
+                  <MiniPack size={18} />
                 </span>
               </span>
             ))}
           </span>
           <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1.5">
-            ★★★ on Pro or Expert earns a <MiniPack size={14} /> card pack
+            ★★★ on any level earns a <MiniPack size={14} /> card pack (1 per mission a day)
           </span>
           <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Tap to close</span>
         </button>
@@ -517,6 +522,15 @@ export const Missions: React.FC<{
                 <TriangleAlert className="w-3.5 h-3.5" strokeWidth={2.6} /> {fresh ? "Boss revealed!" : "Boss"}
               </span>
               <span className="block text-[16px] font-black leading-tight truncate">{shortName(boss)}</span>
+              {(() => {
+                const open = LEVEL_ORDER.filter((l) => !on.levels ? l === "intern" : levelOpen(progress, boss.id, l));
+                const left = open.filter((l) => !bossTriedToday(progress, l, today)).length;
+                return (
+                  <span data-boss-tries className={`block text-[11px] font-black ${left ? "text-red-200/90" : "text-slate-400"}`}>
+                    {left ? `1 try per level a day · ${left} left today` : "All tries used today · back tomorrow!"}
+                  </span>
+                );
+              })()}
               <span className="mt-1 block">
                 {on.levels ? <LevelChips progress={progress} m={boss} /> : <Stars n={starsOf(progress, boss.id, "intern")} />}
               </span>
@@ -745,6 +759,12 @@ interface Outcome {
   packAlready?: boolean;
   overqualified: boolean;
   dailyFirst?: boolean;
+  /** The pack is a booster (3 cards): the boss on Pro or Expert. */
+  booster?: boolean;
+  /** No more tries this visit (the boss, or the 3rd play): only "Back to missions". */
+  finalTry?: boolean;
+  /** The pack for ★★★ here was already collected today. */
+  packToday?: boolean;
 }
 
 // ---------- rarity upgrades ----------
@@ -1088,10 +1108,21 @@ const MissionRun: React.FC<{
   onClose,
 }) => {
   const isDaily = !!daily;
+  const boss = mission.id === BOSS_ID;
+  const today = localDate();
   const teamSize = modifier?.kind === "solo" ? 1 : TEAM_SIZE;
-  const [level, setLevel] = useState<Level>(() =>
-    isDaily ? "pro" : levelsOn ? defaultLevel(progress, mission.id) : "intern",
-  );
+  // The boss: one try per level a day. Other missions: 3 plays a visit (a try and 2 retries).
+  const triedToday = (l: Level) => boss && bossTriedToday(loadProgress(), l, today);
+  const [level, setLevel] = useState<Level>(() => {
+    if (isDaily) return "pro";
+    if (!levelsOn) return "intern";
+    if (boss) {
+      const free = LEVEL_ORDER.filter((l) => levelOpen(progress, mission.id, l) && !bossTriedToday(progress, l, today));
+      if (free.length) return free[free.length - 1];
+    }
+    return defaultLevel(progress, mission.id);
+  });
+  const [plays, setPlays] = useState(0);
   // The daily challenge has no power limit (its twist is the challenge), and neither has a
   // player's very first mission (levels aren't shown yet).
   const capped = !isDaily && levelsOn;
@@ -1108,6 +1139,10 @@ const MissionRun: React.FC<{
       .map((k) => roster.find((f) => f.key === k)!)
       .filter(Boolean)
       .slice(0, teamSize);
+    if (boss && triedToday(level)) return;
+    if (!boss && plays >= MAX_PLAYS) return;
+    if (boss) markBossTry(level, today); // the try counts as soon as it starts (leaving counts too)
+    setPlays((n) => n + 1);
     const opts: BattleOptions = { level, modifier };
     setOutcome(null);
     setBattle(startBattle(mission, fighters, opts));
@@ -1134,12 +1169,12 @@ const MissionRun: React.FC<{
         pack: first,
         overqualified: false,
         dailyFirst: first,
+        finalTry: plays >= MAX_PLAYS,
       });
       return;
     }
     const over = capped && isOverqualified(level, s.team);
     const stars = earnedStars(s);
-    const boss = mission.id === BOSS_ID;
     // Promoted once per level per day: replaying the boss the same day doesn't promote again.
     const promote = boss && won && !over && claimPromotion(level, localDate());
     const after = recordResult(
@@ -1150,10 +1185,22 @@ const MissionRun: React.FC<{
       promote,
     );
     onRecorded(after);
-    // A card pack the first time each level is won with ★★★ (Pro, Expert), or the boss is beaten on it.
-    const earned = won && !over && (boss || (stars === 3 && level !== "intern"));
-    const pack = earned && claimPack(mission.id, level);
-    setOutcome({ state: s, stars, before, after, pack, packAlready: earned && !pack, overqualified: over });
+    // A card pack, once a day: ★★★ on any level of a mission (one pack a day for the mission), or
+    // beating the boss on a level (Intern a single card, Pro and Expert a booster of 3).
+    const earned = won && !over && (boss || stars === 3);
+    const pack = earned && claimPack(mission.id, level, today);
+    setOutcome({
+      state: s,
+      stars,
+      before,
+      after,
+      pack,
+      packAlready: earned && !pack,
+      packToday: !boss && packTakenToday(after, mission.id, level, today),
+      overqualified: over,
+      booster: boss && level !== "intern",
+      finalTry: boss || plays >= MAX_PLAYS,
+    });
     setPromoting(promote);
   };
 
@@ -1167,12 +1214,13 @@ const MissionRun: React.FC<{
         daily={daily}
         onRecruit={onRecruit}
         onAgain={start}
+        playsLeft={boss ? 0 : MAX_PLAYS - plays}
         onTeam={() => {
           setBattle(null);
           setOutcome(null);
         }}
         onNextLevel={
-          !isDaily && outcome.stars > 0 && level !== "expert"
+          !isDaily && !outcome.finalTry && outcome.stars > 0 && level !== "expert"
             ? () => {
                 const next = LEVEL_ORDER[LEVEL_ORDER.indexOf(level) + 1];
                 setLevel(next);
@@ -1212,6 +1260,7 @@ const MissionRun: React.FC<{
             mission={mission}
             progress={progress}
             level={level}
+            doneToday={boss ? (l) => bossTriedToday(loadProgress(), l, today) : undefined}
             onLevel={(l) => {
               setLevel(l);
               setTeam(
@@ -1231,6 +1280,13 @@ const MissionRun: React.FC<{
       setTeam={setTeam}
       teamSize={teamSize}
       onStart={start}
+      startLabel={boss && triedToday(level) ? "Back tomorrow" : boss ? "Go! (1 try today) ▸" : undefined}
+      startDisabled={boss && triedToday(level)}
+      note={
+        boss ? (
+          <p className="text-center text-[12px] font-black text-red-200/90">One try per level a day. Win on Intern for a card pack, on Pro or Expert for a booster pack!</p>
+        ) : undefined
+      }
     />
   );
 };
@@ -1324,7 +1380,9 @@ const LevelPicker: React.FC<{
   progress: MissionProgress;
   level: Level;
   onLevel: (l: Level) => void;
-}> = ({ mission, progress, level, onLevel }) => (
+  /** The boss: levels already tried today. */
+  doneToday?: (l: Level) => boolean;
+}> = ({ mission, progress, level, onLevel, doneToday }) => (
   <div className="flex flex-col gap-1.5">
     <div
       className="grid grid-cols-3 gap-1.5"
@@ -1332,7 +1390,8 @@ const LevelPicker: React.FC<{
       aria-label="Level"
     >
       {LEVEL_ORDER.map((l) => {
-        const open = levelOpen(progress, mission.id, l);
+        const done = !!doneToday?.(l);
+        const open = levelOpen(progress, mission.id, l) && !done;
         const st = starsOf(progress, mission.id, l);
         const on = l === level;
         return (
@@ -1361,7 +1420,9 @@ const LevelPicker: React.FC<{
               </span>
             </span>
             <span className="flex justify-center mt-0.5 text-[11px] font-black">
-              {open ? (
+              {done ? (
+                <span className="inline-flex items-center gap-1 text-slate-300">✓ Done today</span>
+              ) : open ? (
                 <StarRow n={st} size={13} />
               ) : (
                 <span className="inline-flex items-center gap-1 text-slate-400">
@@ -1447,6 +1508,8 @@ const TeamPick: React.FC<{
   teamSize: number;
   onStart: () => void;
   startLabel?: string;
+  startDisabled?: boolean;
+  note?: React.ReactNode;
   medals?: Record<number, number>;
 }> = ({
   backLabel,
@@ -1463,6 +1526,8 @@ const TeamPick: React.FC<{
   teamSize,
   onStart,
   startLabel = "Go! ▸",
+  startDisabled,
+  note,
 }) => {
   const chosen = team
     .map((k) => roster.find((f) => f.key === k)!)
@@ -1581,10 +1646,11 @@ const TeamPick: React.FC<{
         })}
       </div>
 
-      <div className="sticky bottom-0 -mx-4 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-slate-950/90 backdrop-blur mt-auto">
+      <div className="sticky bottom-0 -mx-4 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-slate-950/90 backdrop-blur mt-auto flex flex-col gap-2">
+        {note}
         <button
           onClick={onStart}
-          disabled={team.length === 0}
+          disabled={team.length === 0 || startDisabled}
           className={`w-full ${btnRed} text-base inline-flex items-center justify-center gap-2`}
         >
           <Play className="w-4 h-4 fill-white" /> {startLabel.replace(/\s*▸$/, "")}
@@ -1917,6 +1983,8 @@ const Result: React.FC<{
   daily?: Daily;
   onRecruit: (roleId: number, isNew: boolean) => void;
   onAgain: () => void;
+  /** Plays left this visit (0: this was the last one). */
+  playsLeft?: number;
   onTeam: () => void;
   onNextLevel?: () => void;
   onClose: () => void;
@@ -1926,6 +1994,7 @@ const Result: React.FC<{
   daily,
   onRecruit,
   onAgain,
+  playsLeft = 0,
   onTeam,
   onNextLevel,
   onClose,
@@ -2040,6 +2109,7 @@ const Result: React.FC<{
       {pack && (
         <RewardPack
           owned={owned}
+          booster={outcome.booster}
           boss={m.track === "boss"}
           daily={!!daily}
           onGot={onRecruit}
@@ -2048,11 +2118,9 @@ const Result: React.FC<{
       {won && !pack && !daily && !overqualified && (
         <p className="text-center text-[12px] font-black text-cyan-200/80 rounded-2xl bg-cyan-400/5 border border-cyan-300/20 px-3 py-2 flex items-center justify-center gap-2">
           <MiniPack size={20} />
-          {after.packs[`${m.id}:${s.level}`]
-            ? "Pack already earned here. Try another mission or level!"
-            : s.level === "intern"
-              ? "Card packs come from ★★★ on Pro and Expert"
-              : "Get ★★★ for a card pack!"}
+          {outcome.packToday
+            ? "Card pack already collected here today (new one tomorrow). Your wins still level up your cards!"
+            : "Get ★★★ for a card pack (1 per mission a day)"}
         </p>
       )}
       {nextLevelOpened && (
@@ -2161,36 +2229,49 @@ const Result: React.FC<{
       )}
 
       <div className="flex flex-col gap-2 mt-auto pt-2">
-        {onNextLevel && (
-          <button
-            onClick={onNextLevel}
-            className={`${btnRed} text-base`}
-            style={{
-              background:
-                LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].colour,
-            }}
-          >
-            <span className="inline-flex items-center gap-2">
-              Try <span className="rounded-full ring-2 ring-white/90 inline-flex"><LevelMark level={LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]} size={20} /></span>
-              {LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].name}
-              <Play className="w-3.5 h-3.5 fill-white" />
-            </span>
-          </button>
+        {outcome.finalTry ? (
+          <>
+            <p className="text-center text-[12px] font-bold text-slate-400">
+              {m.track === "boss" ? "That was today's boss try on this level. Come back tomorrow for another!" : "No retries left here. You can start this mission again from the Missions screen: wins still level up your cards."}
+            </p>
+            <button data-back onClick={onClose} className={`${btnRed} text-base`}>
+              Back to missions
+            </button>
+          </>
+        ) : (
+          <>
+            {onNextLevel && (
+              <button
+                onClick={onNextLevel}
+                className={`${btnRed} text-base`}
+                style={{
+                  background:
+                    LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].colour,
+                }}
+              >
+                <span className="inline-flex items-center gap-2">
+                  Try <span className="rounded-full ring-2 ring-white/90 inline-flex"><LevelMark level={LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]} size={20} /></span>
+                  {LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].name}
+                  <Play className="w-3.5 h-3.5 fill-white" />
+                </span>
+              </button>
+            )}
+            <div className="flex gap-2">
+              <button
+                onClick={onAgain}
+                className={`flex-1 ${onNextLevel ? btnGrey : btnRed}`}
+              >
+                {won ? "↻ Again" : "↻ Retry"} <span className="opacity-70 normal-case font-bold">({playsLeft} left)</span>
+              </button>
+              <button onClick={onTeam} className={`flex-1 ${btnGrey}`}>
+                Team
+              </button>
+            </div>
+            <button onClick={onClose} className={btnGrey}>
+              All missions
+            </button>
+          </>
         )}
-        <div className="flex gap-2">
-          <button
-            onClick={onAgain}
-            className={`flex-1 ${onNextLevel ? btnGrey : btnRed}`}
-          >
-            {won ? "↻ Again" : "↻ Retry"}
-          </button>
-          <button onClick={onTeam} className={`flex-1 ${btnGrey}`}>
-            Team
-          </button>
-        </div>
-        <button onClick={onClose} className={btnGrey}>
-          All missions
-        </button>
       </div>
     </Overlay>
   );
@@ -2209,30 +2290,38 @@ const RewardPack: React.FC<{
   daily?: boolean;
   /** From finishing the day's three daily missions. */
   dailyMissions?: boolean;
+  /** A booster pack: 3 cards. */
+  booster?: boolean;
   onGot: (roleId: number, isNew: boolean) => void;
-}> = ({ owned, boss, daily, dailyMissions, onGot }) => {
-  const [got] = useState(() => {
-    const roleId = randomRole().id;
-    const isNew = !owned.has(roleId);
-    const xpBefore = loadProgress().xp[roleId] ?? 0;
-    return {
-      roleId,
-      result: { isNew, rarity: owned.get(roleId), xpBefore, xpAfter: isNew ? xpBefore : xpBefore + 1 },
-    };
+}> = ({ owned, boss, daily, dailyMissions, booster, onGot }) => {
+  // The cards, drawn once. In a booster, a career drawn twice is new the first time and a
+  // duplicate the second.
+  const [cards] = useState<PackCard[]>(() => {
+    const have = new Map(owned);
+    const xp: Record<number, number> = { ...loadProgress().xp };
+    return Array.from({ length: booster ? 3 : 1 }, () => {
+      const roleId = randomRole().id;
+      const isNew = !have.has(roleId);
+      const xpBefore = xp[roleId] ?? 0;
+      if (isNew) have.set(roleId, "explorer");
+      else xp[roleId] = xpBefore + 1;
+      return { roleId, result: { isNew, rarity: have.get(roleId), xpBefore, xpAfter: isNew ? xpBefore : xpBefore + 1 } };
+    });
   });
+  const got = cards[0];
   // The card is yours as soon as the pack appears (opening it is the show). Once only, even if
   // React runs the effect twice (development mode).
   const given = useRef(false);
   useEffect(() => {
     if (given.current) return;
     given.current = true;
-    onGot(got.roleId, got.result.isNew);
+    for (const c of cards) onGot(c.roleId, c.result.isNew);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState(false);
   const role = roleById(got.roleId);
   const tag = boss ? "Boss" : dailyMissions ? "Daily missions" : daily ? "Daily" : undefined;
-  const title = boss ? "Boss reward pack" : dailyMissions ? "Daily missions pack" : daily ? "Daily challenge pack" : "Career pack";
+  const title = booster ? "Boss booster pack" : boss ? "Boss reward pack" : dailyMissions ? "Daily missions pack" : daily ? "Daily challenge pack" : "Career pack";
   return (
     <div
       className="rounded-3xl p-3 flex items-center gap-4 text-left"
@@ -2243,13 +2332,17 @@ const RewardPack: React.FC<{
       }}
     >
       <button onClick={() => setOpen(true)} className="shrink-0 active:scale-95 transition-transform" aria-label="Open the card pack" disabled={done}>
-        <PackPicture width={84} label={done ? undefined : tag} style={done ? { filter: "grayscale(.6) brightness(.6)" } : { animation: "m-bounce 1.6s ease-in-out infinite" }} />
+        <PackPicture width={84} booster={booster} label={done ? undefined : tag} style={done ? { filter: "grayscale(.6) brightness(.6)" } : { animation: "m-bounce 1.6s ease-in-out infinite" }} />
       </button>
       <div className="flex-1 min-w-0 flex flex-col gap-1.5">
         <p className={`text-[18px] font-black italic uppercase leading-tight ${boss ? "text-amber-100" : "text-cyan-100"}`}>
-          {done ? "Pack opened!" : boss ? "Boss reward pack!" : dailyMissions ? "Daily missions pack!" : daily ? "Daily reward pack!" : "You earned a card pack!"}
+          {done ? "Pack opened!" : booster ? "Boss booster pack!" : boss ? "Boss reward pack!" : dailyMissions ? "Daily missions pack!" : daily ? "Daily reward pack!" : "You earned a card pack!"}
         </p>
-        {done ? (
+        {done && cards.length > 1 ? (
+          <p className="text-[13px] font-bold text-slate-300 leading-snug">
+            {cards.map((c) => (c.result.isNew ? `NEW ${roleById(c.roleId).name}` : `⚡+1 ${roleById(c.roleId).name}`)).join(" · ")}
+          </p>
+        ) : done ? (
           <p className="text-[13px] font-bold text-slate-300 leading-snug">
             {got.result.isNew ? (
               <>
@@ -2262,7 +2355,7 @@ const RewardPack: React.FC<{
           </p>
         ) : (
           <>
-            <p className="text-[12px] font-bold text-slate-400 leading-snug">1 career card: a new one, or a duplicate that powers one up.</p>
+            <p className="text-[12px] font-bold text-slate-400 leading-snug">{booster ? "3 career cards" : "1 career card"}: new ones, or duplicates that power yours up.</p>
             <button
               data-open-pack
               onClick={() => setOpen(true)}
@@ -2275,9 +2368,9 @@ const RewardPack: React.FC<{
       </div>
       {open && (
         <CardPack
-          roleId={got.roleId}
-          result={got.result}
-          tag={tag}
+          cards={cards}
+          booster={booster}
+          tag={booster ? undefined : tag}
           title={title}
           onClose={() => {
             setOpen(false);

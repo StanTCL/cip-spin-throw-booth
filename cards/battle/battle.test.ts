@@ -270,12 +270,21 @@ describe('limits on new cards', () => {
   };
   it('each mission level gives its card pack once', async () => {
     fakeStorage();
-    const { claimPack } = await import('./progress');
-    expect(claimPack('messy-sheet', 'pro')).toBe(true);
-    expect(claimPack('messy-sheet', 'pro')).toBe(false);
-    expect(claimPack('messy-sheet', 'expert')).toBe(true);
-    expect(claimPack(BOSS_ID, 'intern')).toBe(true);
-    expect(claimPack(BOSS_ID, 'intern')).toBe(false);
+    const { claimPack, markBossTry, bossTriedToday, loadProgress } = await import('./progress');
+    // A mission: one pack a day, shared by its three levels.
+    expect(claimPack('messy-sheet', 'intern', '2026-11-01')).toBe(true);
+    expect(claimPack('messy-sheet', 'pro', '2026-11-01')).toBe(false);
+    expect(claimPack('messy-sheet', 'expert', '2026-11-01')).toBe(false);
+    expect(claimPack('messy-sheet', 'pro', '2026-11-02')).toBe(true);
+    // The boss: one pack per level a day.
+    expect(claimPack(BOSS_ID, 'intern', '2026-11-02')).toBe(true);
+    expect(claimPack(BOSS_ID, 'intern', '2026-11-02')).toBe(false);
+    expect(claimPack(BOSS_ID, 'pro', '2026-11-02')).toBe(true);
+    // One boss try per level a day.
+    expect(bossTriedToday(loadProgress(), 'pro', '2026-11-02')).toBe(false);
+    markBossTry('pro', '2026-11-02');
+    expect(bossTriedToday(loadProgress(), 'pro', '2026-11-02')).toBe(true);
+    expect(bossTriedToday(loadProgress(), 'expert', '2026-11-02')).toBe(false);
   });
   it('the quiz unlocks at most 5 careers a day', async () => {
     fakeStorage();

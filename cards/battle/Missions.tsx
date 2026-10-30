@@ -6,7 +6,7 @@ import { logPhoneUnlock } from "../phoneStats";
 import { randomRole, roleById } from "../roles";
 import type { MyCard } from "../Collection";
 import { Battle } from "./Battle";
-import { CardPack, XpBonus, type PackRarity } from "./Pack";
+import { CardPack, PackPicture, XpBonus, type PackRarity } from "./Pack";
 import { GOAL_LOOK, IconTile, LevelMark, MiniPack, Ribbon, Ring, StarRow } from "./polish";
 import { BookOpen, Brain, Briefcase, CalendarCheck, ChevronsUp, Clock, Dices, Flame, Gift, Infinity as InfinityIcon, Lock, LockOpen, Play, Skull, Star, TriangleAlert } from "lucide-react";
 import { claimDaily, dailyStatus, dailyTick, untilMidnight, type DailyDone, type Open } from "./dailyMissions";
@@ -2228,27 +2228,63 @@ const RewardPack: React.FC<{
     given.current = true;
     onGot(got.roleId, got.result.isNew);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState(false);
+  const role = roleById(got.roleId);
+  const tag = boss ? "Boss" : dailyMissions ? "Daily missions" : daily ? "Daily" : undefined;
+  const title = boss ? "Boss reward pack" : dailyMissions ? "Daily missions pack" : daily ? "Daily challenge pack" : "Career pack";
   return (
     <div
-      className={`rounded-3xl border-2 p-3 flex flex-col items-center gap-2 text-center ${boss ? "border-amber-300/60 bg-gradient-to-b from-amber-400/15 to-transparent" : "border-cyan-300/50 bg-gradient-to-b from-cyan-400/15 to-transparent"}`}
-      style={{ animation: "m-in 400ms 1200ms ease-out both" }}
+      className="rounded-3xl p-3 flex items-center gap-4 text-left"
+      style={{
+        animation: "m-in 400ms 600ms ease-out both",
+        background: boss ? "linear-gradient(150deg, rgba(251,191,36,.2), rgba(2,6,23,.3))" : "linear-gradient(150deg, rgba(34,211,238,.18), rgba(2,6,23,.3))",
+        boxShadow: boss ? "inset 0 0 0 1.5px rgba(252,211,77,.55)" : "inset 0 0 0 1.5px rgba(103,232,249,.5)",
+      }}
     >
-      <p
-        className={`text-xl font-black italic uppercase ${boss ? "text-amber-100" : "text-cyan-100"}`}
-      >
-        {boss
-          ? "🏆 Boss reward pack!"
-          : dailyMissions
-            ? "📋 Daily missions pack!"
-            : daily
-            ? "📅 Daily reward pack!"
-            : "You earned a card pack!"}
-      </p>
-      <CardPack
-        roleId={got.roleId}
-        result={got.result}
-        label={boss ? "Boss pack" : dailyMissions ? "Daily missions" : daily ? "Daily pack" : "Career pack"}
-      />
+      <button onClick={() => setOpen(true)} className="shrink-0 active:scale-95 transition-transform" aria-label="Open the card pack" disabled={done}>
+        <PackPicture width={84} label={done ? undefined : tag} style={done ? { filter: "grayscale(.6) brightness(.6)" } : { animation: "m-bounce 1.6s ease-in-out infinite" }} />
+      </button>
+      <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+        <p className={`text-[18px] font-black italic uppercase leading-tight ${boss ? "text-amber-100" : "text-cyan-100"}`}>
+          {done ? "Pack opened!" : boss ? "Boss reward pack!" : dailyMissions ? "Daily missions pack!" : daily ? "Daily reward pack!" : "You earned a card pack!"}
+        </p>
+        {done ? (
+          <p className="text-[13px] font-bold text-slate-300 leading-snug">
+            {got.result.isNew ? (
+              <>
+                <span className="rounded-full bg-pink-500 px-1.5 py-[1px] text-[10px] font-black text-white mr-1">NEW</span>
+                {role.name} joined your collection.
+              </>
+            ) : (
+              <>Duplicate {role.name}: ⚡+1 power for that career.</>
+            )}
+          </p>
+        ) : (
+          <>
+            <p className="text-[12px] font-bold text-slate-400 leading-snug">1 career card: a new one, or a duplicate that powers one up.</p>
+            <button
+              data-open-pack
+              onClick={() => setOpen(true)}
+              className="self-start rounded-full bg-gradient-to-r from-amber-300 to-orange-500 text-slate-950 px-5 py-2 text-[13px] font-black uppercase tracking-wide active:scale-95 transition-transform shadow-[0_8px_22px_-8px_#f97316]"
+            >
+              Open pack
+            </button>
+          </>
+        )}
+      </div>
+      {open && (
+        <CardPack
+          roleId={got.roleId}
+          result={got.result}
+          tag={tag}
+          title={title}
+          onClose={() => {
+            setOpen(false);
+            setDone(true);
+          }}
+        />
+      )}
     </div>
   );
 };

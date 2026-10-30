@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BoothDbStatus, boothHide, boothRelease, boothSignIn, boothSignOut, startBoothDb, watchBoothDb } from '../cards/outbox';
-import { BOOTH_EMAIL, errorText, loadStore } from '../cards/store';
+import { BOOTH_EMAIL, errorText, loadStore, type ShiftEntry } from '../cards/store';
 import { DEFAULT_WALL_LAST_DAY, prettyDay, sgt, wallOpen } from '../cards/wallHours';
 import { displayWordCode, parseWordCode } from '../cards/words';
 
@@ -83,6 +83,50 @@ const WallClosing: React.FC<{ signedIn: boolean }> = ({ signedIn }) => {
         )}
       </div>
       <span className="text-[11px] text-slate-500">After 8pm on this day, no phone can put a card on the wall again. Set to {prettyDay(DEFAULT_WALL_LAST_DAY)} 2027 already; change it here only if the event dates change.</span>
+      {msg && <span className="text-[12px] font-semibold text-slate-300">{msg}</span>}
+    </div>
+  );
+};
+
+/** Today's Endless shift leaderboard (phones): staff can take a rude name or an odd score off it. */
+const ShiftBoardStaff: React.FC<{ signedIn: boolean }> = ({ signedIn }) => {
+  const [list, setList] = useState<ShiftEntry[] | null>(null);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    loadStore()
+      .then((s) => {
+        if (s) stop = s.watchShifts(sgt().day, 20, setList);
+      })
+      .catch((e) => setMsg(errorText(e)));
+    return () => stop?.();
+  }, []);
+  const toggle = async (e: ShiftEntry) => {
+    setMsg('…');
+    try {
+      const s = await loadStore();
+      if (!s) throw new Error('Database not set up');
+      await s.hideShift(e.id, !e.hidden);
+      setMsg(e.hidden ? `${e.name} is back on the board.` : `${e.name} is off the board.`);
+    } catch (err) {
+      setMsg(errorText(err));
+    }
+  };
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">Endless shift leaderboard today</span>
+      {!list?.length && <span className="text-[12px] text-slate-500">{list ? 'No scores yet today.' : '…'}</span>}
+      {list?.map((e, i) => (
+        <div key={e.id} className={`flex items-center gap-2 text-[12px] ${e.hidden ? 'opacity-50' : ''}`}>
+          <span className="w-6 text-slate-400 tabular-nums">{i + 1}.</span>
+          <span className="flex-1 min-w-0 truncate font-bold text-slate-200">{e.name}</span>
+          <span className="tabular-nums font-black text-amber-200">{e.best}</span>
+          <button onClick={() => toggle(e)} disabled={!signedIn} className={small}>
+            {e.hidden ? 'Put back' : 'Remove'}
+          </button>
+        </div>
+      ))}
+      <span className="text-[11px] text-slate-500">Removed entries can't win the top-3 prize. The board closes at 8pm.</span>
       {msg && <span className="text-[12px] font-semibold text-slate-300">{msg}</span>}
     </div>
   );
@@ -209,6 +253,8 @@ const DatabaseSection: React.FC<{ siteUrl: string }> = ({ siteUrl }) => {
       )}
 
       {st.loaded && <WallClosing signedIn={st.signedIn} />}
+
+      {st.loaded && <ShiftBoardStaff signedIn={st.signedIn} />}
 
       <div className="flex flex-col gap-1.5">
         <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">Take a card off the wall</span>

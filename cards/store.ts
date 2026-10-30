@@ -38,6 +38,25 @@ export interface WallCard {
   owner?: string;
 }
 
+/** One phone's best Endless shift today, on the daily leaderboard. */
+export interface ShiftEntry {
+  id: string; // `${day}_${phone id}`
+  day: string;
+  p: string;
+  name: string;
+  best: number;
+  hidden: boolean;
+}
+/** Sorts the board without an extra index: day, then score, then who got there first. */
+export function shiftKey(day: string, best: number, now = Date.now()): string {
+  return `${day}#${String(best).padStart(3, '0')}#${String(9_999_999_999_999 - now).padStart(13, '0')}`;
+}
+const toShift = (id: string, d: Record<string, unknown>): ShiftEntry | null =>
+  typeof d.day === 'string' && typeof d.p === 'string' && typeof d.name === 'string' && typeof d.best === 'number'
+    ? { id, day: d.day, p: d.p, name: d.name, best: d.best, hidden: d.hidden === true }
+    : null;
+export { toShift };
+
 /** What a phone unlocked: a career from the quiz, a new career from a card pack, or a rarity upgrade. */
 export type PhoneUnlock = 'quiz' | 'pack' | 'upgrade';
 export const PHONE_UNLOCKS: PhoneUnlock[] = ['quiz', 'pack', 'upgrade'];
@@ -104,6 +123,14 @@ export interface CardStore {
   releaseCard(word: string): Promise<void>;
   /** Booth: whether a card has been collected on a phone yet (live). Returns a function that stops watching. */
   watchCard(word: string, cb: (collected: boolean) => void): () => void;
+  /** Phone: put (or raise) this phone's Endless shift score on today's board. */
+  submitShift(day: string, p: string, name: string, best: number): Promise<void>;
+  /** The day's leaderboard, best first (hidden entries included; callers drop them). */
+  topShifts(day: string, n: number): Promise<ShiftEntry[]>;
+  /** The day's leaderboard, live (the TV). Returns a function that stops watching. */
+  watchShifts(day: string, n: number, cb: (list: ShiftEntry[]) => void): () => void;
+  /** Booth: take an entry off the board (or put it back). */
+  hideShift(id: string, hidden: boolean): Promise<void>;
   /** The highest card number saved between lo and hi (one station's block). */
   highestSerial(lo: number, hi: number): Promise<number>;
   signIn(password: string): Promise<void>;
@@ -194,6 +221,7 @@ const TEST_WALL = 'cipTestDbWallLastDay';
 const TEST_MUSIC = 'cipTestDbTvMusic';
 const TEST_UNLOCKS = 'cipTestDbUnlocks';
 const TEST_PHONES = 'cipTestDbPhones';
+const TEST_SHIFTS = 'cipTestDbShifts';
 /** The test database's stand-in for a phone's anonymous sign-in (clear it to "be" another phone). */
 export const TEST_UID = 'cipTestDbPhoneUid';
 
@@ -412,6 +440,64 @@ class TestStore implements CardStore {
     return () => {
       this.listeners.delete(send);
     };
+  }
+
+  // ---- Endless shift leaderboard (same checks as firestore.rules)
+  private shifts(): Record<string, Record<string, unknown>> {
+    try {
+      return JSON.parse(localStorage.getItem(TEST_SHIFTS) || '{}') || {};
+    } catch {
+      return {};
+    }
+  }
+  private sortedShifts(day: string, n: number): ShiftEntry[] {
+    return Object.entries(this.shifts())
+      .filter(([, d]) => d.day === day)
+      .sort(([, a], [, b]) => String(b.key).localeCompare(String(a.key)))
+      .slice(0, n)
+      .map(([id, d]) => toShift(id, d))
+      .filter((x): x is ShiftEntry => !!x);
+  }
+
+  async submitShift(day: string, p: string, name: string, best: number) {
+    await this.wait();
+    if (this.phones()[p]?.uid !== this.uid() || !NICKNAME_RE.test(name) || !Number.isInteger(best) || best < 1 || best > 99) throw this.denied();
+    const all = this.shifts();
+    const id = `${day}_${p}`;
+    const old = all[id];
+    if (old && (old.best as number) > best) throw this.denied();
+    all[id] = { day, p, name, best, key: shiftKey(day, best), at: Date.now(), hidden: old?.hidden === true };
+    localStorage.setItem(TEST_SHIFTS, JSON.stringify(all));
+    this.channel?.postMessage('changed');
+    this.listeners.forEach((f) => f());
+  }
+
+  async topShifts(day: string, n: number) {
+    await this.wait();
+    return this.sortedShifts(day, n);
+  }
+
+  watchShifts(day: string, n: number, cb: (list: ShiftEntry[]) => void) {
+    const send = () => cb(this.sortedShifts(day, n));
+    this.listeners.add(send);
+    const onStorage = (e: StorageEvent) => e.key === TEST_SHIFTS && send();
+    window.addEventListener('storage', onStorage);
+    send();
+    return () => {
+      this.listeners.delete(send);
+      window.removeEventListener('storage', onStorage);
+    };
+  }
+
+  async hideShift(id: string, hidden: boolean) {
+    await this.wait();
+    if (!this.signedIn()) throw Object.assign(new Error('Booth not signed in'), { code: 'permission-denied' });
+    const all = this.shifts();
+    if (!all[id]) throw Object.assign(new Error('Not found'), { code: 'not-found' });
+    all[id] = { ...all[id], hidden };
+    localStorage.setItem(TEST_SHIFTS, JSON.stringify(all));
+    this.channel?.postMessage('changed');
+    this.listeners.forEach((f) => f());
   }
 
   async highestSerial(lo: number, hi: number) {

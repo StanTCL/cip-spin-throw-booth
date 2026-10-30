@@ -10,6 +10,8 @@ import { CardPack, PackPicture, XpBonus, type PackCard, type PackRarity } from "
 import { GOAL_LOOK, IconTile, LevelMark, MiniPack, Ribbon, Ring, StarRow } from "./polish";
 import { BookOpen, Brain, Briefcase, CalendarCheck, ChevronsUp, Clock, Dices, Flame, Gift, Infinity as InfinityIcon, Lock, LockOpen, Play, Skull, Star, TriangleAlert } from "lucide-react";
 import { claimDaily, dailyStatus, dailyTick, untilMidnight, type DailyDone, type Open } from "./dailyMissions";
+import { pendingPrizes, type Prize } from "./shiftBoard";
+import { ShiftBoard, ShiftSubmit } from "./Leaderboard";
 import {
   Daily,
   dailyFor,
@@ -222,10 +224,36 @@ export const Missions: React.FC<{
   const [upgrading, setUpgrading] = useState(false);
   const homeRoster = useMemo(() => buildRoster(list, explored, progress), [list, explored, progress]);
   const canUpgrade = readyCount(homeRoster, progress);
+  // The Endless shift leaderboard: a top-3 finish waiting to be collected.
+  const [prizes, setPrizes] = useState<Prize[]>([]);
+  useEffect(() => {
+    let alive = true;
+    pendingPrizes().then((p) => alive && setPrizes(p));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const prize = prizes[0];
   // Daily missions: three small goals a day, a card pack for all three.
   const [dailyOpen, setDailyOpen] = useState(false);
   const open: Open = { played: progress.wins > 0, dailyChallenge: on.daily, shift: on.shift, quiz: !!quiz && quiz.left > 0 };
   const dm = dailyStatus(open);
+
+  if (prize)
+    return (
+      <ShiftPrizeView
+        prize={prize}
+        owned={ownedMap(homeRoster)}
+        onGot={(id, isNew) => {
+          if (isNew) {
+            addExplorer([id]);
+            logPhoneUnlock("pack", id);
+          } else setProgress(addXp(id));
+          onProgress?.();
+        }}
+        onDone={() => setPrizes((p) => p.slice(1))}
+      />
+    );
 
   if (dailyOpen)
     return (
@@ -876,6 +904,34 @@ const Upgrades: React.FC<{
             )}
           </div>
         ))}
+      </div>
+    </Overlay>
+  );
+};
+
+// ---------- Endless shift leaderboard prize ----------
+
+const ShiftPrizeView: React.FC<{ prize: Prize; owned: Owned; onGot: (roleId: number, isNew: boolean) => void; onDone: () => void }> = ({ prize, owned, onGot, onDone }) => {
+  const [y, m, d] = prize.day.split("-").map(Number);
+  const date = new Date(y, m - 1, d).toLocaleDateString("en-SG", { weekday: "long", day: "numeric", month: "short" });
+  const place = ["1st", "2nd", "3rd"][prize.place - 1];
+  useEffect(() => {
+    confetti({ particleCount: 160, spread: 100, origin: { y: 0.3 }, colors: ["#fde047", "#d946ef", "#f97316", "#ffffff"] });
+  }, []);
+  return (
+    <Overlay label="Leaderboard prize" tint="#d946ef">
+      <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center min-h-[80vh]">
+        <p className="text-6xl" style={{ animation: "m-stamp 450ms ease-out both" }}>{["🥇", "🥈", "🥉"][prize.place - 1]}</p>
+        <Ribbon from="#a21caf" to="#f59e0b">You placed {place}!</Ribbon>
+        <p className="text-[14px] font-bold text-slate-300 leading-snug px-2">
+          On the Endless shift leaderboard for {date}. Here’s your prize:
+        </p>
+        <div className="w-full">
+          <RewardPack owned={owned} size={prize.cards} leaderboard onGot={onGot} />
+        </div>
+        <button data-prize-done onClick={onDone} className={`w-full ${btnGrey}`}>
+          Back to missions
+        </button>
       </div>
     </Overlay>
   );
@@ -1839,6 +1895,7 @@ const ShiftRun: React.FC<{
             Random problems, one after another, each a bit bigger. One team for
             the whole shift. Your best: {progress.shiftBest}
           </p>
+          <ShiftBoard compact />
         </div>
       }
       roster={roster}
@@ -1867,7 +1924,7 @@ const ShiftOver: React.FC<{
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Overlay label="Shift over" tint="#d946ef">
-      <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center min-h-[80vh]">
+      <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center min-h-[80vh] py-4">
         <p className="text-[12px] font-black uppercase tracking-[0.3em] text-fuchsia-200">
           Shift over
         </p>
@@ -1889,9 +1946,7 @@ const ShiftOver: React.FC<{
             Your best: {Math.max(over.prevBest, over.fixed)}
           </p>
         )}
-        <p className="text-[13px] text-slate-300 leading-snug px-4">
-          {over.last.realLife}
-        </p>
+        <ShiftSubmit fixed={over.fixed} />
         <div className="w-full flex flex-col gap-2 mt-3">
           <button onClick={onAgain} className={`w-full ${btnRed}`}>
             ↻ New shift
@@ -2314,8 +2369,10 @@ const RewardPack: React.FC<{
   dailyMissions?: boolean;
   /** Cards in the pack (2 or more: a booster pack). */
   size?: number;
+  /** A prize from the Endless shift leaderboard. */
+  leaderboard?: boolean;
   onGot: (roleId: number, isNew: boolean) => void;
-}> = ({ owned, boss, daily, dailyMissions, size = 1, onGot }) => {
+}> = ({ owned, boss, daily, dailyMissions, size = 1, leaderboard, onGot }) => {
   const booster = size > 1;
   // The cards, drawn once. In a booster, a career drawn twice is new the first time and a
   // duplicate the second.
@@ -2344,7 +2401,7 @@ const RewardPack: React.FC<{
   const [done, setDone] = useState(false);
   const role = roleById(got.roleId);
   const tag = boss ? "Boss" : dailyMissions ? "Daily missions" : daily ? "Daily" : undefined;
-  const title = booster ? "Boss booster pack" : boss ? "Boss reward pack" : dailyMissions ? "Daily missions pack" : daily ? "Daily challenge pack" : "Career pack";
+  const title = leaderboard ? (booster ? "Leaderboard booster pack" : "Leaderboard card pack") : booster ? "Boss booster pack" : boss ? "Boss reward pack" : dailyMissions ? "Daily missions pack" : daily ? "Daily challenge pack" : "Career pack";
   return (
     <div
       className="rounded-3xl p-3 flex items-center gap-4 text-left"
@@ -2359,7 +2416,7 @@ const RewardPack: React.FC<{
       </button>
       <div className="flex-1 min-w-0 flex flex-col gap-1.5">
         <p className={`text-[18px] font-black italic uppercase leading-tight ${boss ? "text-amber-100" : "text-cyan-100"}`}>
-          {done ? "Pack opened!" : booster ? "Boss booster pack!" : boss ? "Boss reward pack!" : dailyMissions ? "Daily missions pack!" : daily ? "Daily reward pack!" : "You earned a card pack!"}
+          {done ? "Pack opened!" : leaderboard ? (booster ? "Leaderboard booster pack!" : "Leaderboard card pack!") : booster ? "Boss booster pack!" : boss ? "Boss reward pack!" : dailyMissions ? "Daily missions pack!" : daily ? "Daily reward pack!" : "You earned a card pack!"}
         </p>
         {done && cards.length > 1 ? (
           <p className="text-[13px] font-bold text-slate-300 leading-snug">

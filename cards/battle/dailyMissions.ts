@@ -65,12 +65,13 @@ export function dailyTick(event: DailyEvent, n = 1): void {
   for (const id of s.goals) {
     const g = GOALS[id];
     if (g.event === event && was < g.need && was + n >= g.need)
-      window.dispatchEvent(new CustomEvent<DailyDone>('cip-daily-done', { detail: { text: g.text, icon: g.icon, all: s.goals.every((x) => (s.counts[GOALS[x].event] ?? 0) >= GOALS[x].need) } }));
+      window.dispatchEvent(new CustomEvent<DailyDone>('cip-daily-done', { detail: { id, text: g.text, icon: g.icon, all: s.goals.every((x) => (s.counts[GOALS[x].event] ?? 0) >= GOALS[x].need) } }));
   }
 }
 
 /** The pop-up's message when a daily mission is done. */
 export interface DailyDone {
+  id: GoalId;
   text: string;
   icon: string;
   /** All three are done: the reward is ready. */

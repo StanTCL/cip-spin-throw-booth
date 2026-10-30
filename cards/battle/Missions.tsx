@@ -7,6 +7,8 @@ import { randomRole, roleById } from "../roles";
 import type { MyCard } from "../Collection";
 import { Battle } from "./Battle";
 import { CardPack, XpBonus, type PackRarity } from "./Pack";
+import { GOAL_LOOK, IconTile, MiniPack, Ribbon, Ring } from "./polish";
+import { ChevronsUp, Clock, Gift } from "lucide-react";
 import { claimDaily, dailyStatus, dailyTick, untilMidnight, type DailyDone, type Open } from "./dailyMissions";
 import {
   Daily,
@@ -244,58 +246,68 @@ export const Missions: React.FC<{
         </div>
       </div>
 
-      {/* Daily missions */}
-      <button
-        data-daily-missions
-        onClick={() => setDailyOpen(true)}
-        className={`relative rounded-2xl border px-3 py-2.5 text-left flex items-center gap-3 active:scale-[0.98] transition-transform ${
-          dm.allDone && !dm.claimed ? "border-emerald-300/60 bg-emerald-400/15" : "border-sky-300/30 bg-sky-400/10"
-        }`}
-      >
-        <span className="text-2xl">📋</span>
-        <span className="flex-1 leading-snug min-w-0">
-          <span className="block text-[14px] font-black text-sky-100">Daily missions</span>
-          <span className="flex items-center gap-2 mt-1">
-            <span className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
-              <span className="block h-full rounded-full bg-gradient-to-r from-emerald-400 to-sky-400" style={{ width: `${(dm.doneCount / 3) * 100}%` }} />
-            </span>
-            <span className="text-[11px] font-black text-slate-300 tabular-nums">{dm.doneCount}/3</span>
-          </span>
-          <span className="block text-[11px] font-bold text-slate-400 mt-0.5">
-            {dm.claimed ? `✓ Done today · new ones in ${untilMidnight()}` : dm.allDone ? "All done! Claim your card pack 🎁" : `Finish all 3 for a card pack · ${untilMidnight()} left`}
-          </span>
-        </span>
-        {dm.allDone && !dm.claimed && (
-          <span className="w-7 h-7 rounded-full bg-emerald-400 text-slate-950 text-sm font-black flex items-center justify-center" style={{ animation: "m-bounce 1.2s ease-in-out infinite" }}>
-            🎁
-          </span>
-        )}
-        <span className="text-slate-300 font-black">▸</span>
-      </button>
-
-      {/* Rarity upgrades: wins, duplicates and ranks raise a card one rarity at a time */}
-      {progress.wins > 0 && (
+      {/* Daily missions and upgrades: two tiles side by side */}
+      <div className={`grid gap-2 ${progress.wins > 0 ? "grid-cols-2" : "grid-cols-1"}`}>
         <button
-          onClick={() => setUpgrading(true)}
-          className={`relative rounded-2xl border px-3 py-2.5 text-left flex items-center gap-3 active:scale-[0.98] transition-transform ${
-            canUpgrade ? "border-amber-300/60 bg-amber-400/15" : "border-white/10 bg-white/5"
-          }`}
+          data-daily-missions
+          onClick={() => setDailyOpen(true)}
+          className="relative rounded-3xl p-3 text-left flex flex-col gap-2 active:scale-[0.97] transition-transform overflow-hidden"
+          style={{
+            background: "linear-gradient(160deg, rgba(56,189,248,.18), rgba(16,185,129,.08) 60%, rgba(2,6,23,.4))",
+            boxShadow: dm.allDone && !dm.claimed ? "inset 0 0 0 1.5px #34d399, 0 0 24px -6px #34d399" : "inset 0 0 0 1px rgba(125,211,252,.3)",
+          }}
         >
-          <span className="text-2xl">⬆️</span>
-          <span className="flex-1 leading-snug">
-            <span className={`block text-[14px] font-black ${canUpgrade ? "text-amber-100" : "text-slate-100"}`}>Upgrade card rarity</span>
-            <span className="block text-[12px] font-bold text-slate-400">
-              {canUpgrade ? `${canUpgrade} card${canUpgrade === 1 ? "" : "s"} ready to upgrade!` : "Win missions, collect duplicates, get promoted"}
+          <span className="flex items-center gap-2.5">
+            <Ring value={dm.doneCount / 3} size={50} colour={dm.claimed ? "#64748b" : "#34d399"}>
+              <span className="text-[14px] font-black tabular-nums">{dm.doneCount}/3</span>
+            </Ring>
+            <span className="min-w-0 leading-tight">
+              <span className="block text-[14px] font-black text-sky-100">Daily missions</span>
+              <span className="flex items-center gap-1 text-[11px] font-bold text-slate-400">
+                <Clock className="w-3 h-3" /> {untilMidnight()}
+              </span>
             </span>
           </span>
-          {canUpgrade > 0 && (
-            <span className="w-7 h-7 rounded-full bg-amber-400 text-slate-950 text-sm font-black flex items-center justify-center" style={{ animation: "m-bounce 1.2s ease-in-out infinite" }}>
-              {canUpgrade}
+          <span className="flex items-center gap-2 rounded-xl bg-black/25 px-2 py-1.5">
+            <MiniPack size={24} glow={dm.allDone && !dm.claimed} />
+            <span className="text-[11px] font-black leading-tight text-slate-200">
+              {dm.claimed ? "Claimed today ✓" : dm.allDone ? "Claim your pack!" : "Finish 3 for a pack"}
             </span>
+          </span>
+          {dm.allDone && !dm.claimed && (
+            <span className="absolute right-2 top-2 w-3 h-3 rounded-full bg-emerald-400" style={{ animation: "m-bounce 1.1s ease-in-out infinite", boxShadow: "0 0 10px #34d399" }} />
           )}
-          <span className="text-slate-300 font-black">▸</span>
         </button>
-      )}
+
+        {/* Rarity upgrades: wins, duplicates and ranks raise a card one rarity at a time */}
+        {progress.wins > 0 && (
+          <button
+            onClick={() => setUpgrading(true)}
+            className="relative rounded-3xl p-3 text-left flex flex-col gap-2 active:scale-[0.97] transition-transform overflow-hidden"
+            style={{
+              background: "linear-gradient(160deg, rgba(245,158,11,.2), rgba(239,68,68,.08) 60%, rgba(2,6,23,.4))",
+              boxShadow: canUpgrade ? "inset 0 0 0 1.5px #fbbf24, 0 0 24px -6px #f59e0b" : "inset 0 0 0 1px rgba(251,191,36,.25)",
+            }}
+          >
+            <span className="flex items-center gap-2.5">
+              <IconTile Icon={ChevronsUp} colour="#f59e0b" size={50} />
+              <span className="min-w-0 leading-tight">
+                <span className="block text-[14px] font-black text-amber-100">Upgrade rarity</span>
+                <span className="block text-[11px] font-bold text-slate-400">Up to Legendary</span>
+              </span>
+            </span>
+            <span className="flex items-center gap-2 rounded-xl bg-black/25 px-2 py-1.5">
+              <span className={`min-w-[24px] h-6 px-1.5 rounded-full text-[12px] font-black flex items-center justify-center ${canUpgrade ? "bg-amber-400 text-slate-950" : "bg-white/10 text-slate-400"}`}>
+                {canUpgrade}
+              </span>
+              <span className="text-[11px] font-black leading-tight text-slate-200">{canUpgrade ? `card${canUpgrade === 1 ? "" : "s"} ready!` : "none ready yet"}</span>
+            </span>
+            {canUpgrade > 0 && (
+              <span className="absolute right-2 top-2 w-3 h-3 rounded-full bg-amber-400" style={{ animation: "m-bounce 1.1s ease-in-out infinite", boxShadow: "0 0 10px #f59e0b" }} />
+            )}
+          </button>
+        )}
+      </div>
 
       {onUnlockMore &&
         new Set([...list.map(({ c }) => decodeCard(c)?.roleId), ...explored])
@@ -819,73 +831,99 @@ const DailyMissions: React.FC<{
     setSt(dailyStatus(open));
     setPack(true);
   };
+  const ready = st.allDone && !st.claimed && !pack;
   return (
     <Overlay label="Daily missions" tint="#38bdf8">
       <div className="flex items-center justify-between">
         <button onClick={onClose} className="text-sm font-black text-slate-300 active:text-white">
           ‹ Missions
         </button>
-        <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-black text-slate-300">🕒 {untilMidnight()}</span>
+        <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-black text-slate-300">
+          <Clock className="w-3.5 h-3.5" /> New in {untilMidnight()}
+        </span>
       </div>
-      <div className="text-center">
-        <h2 className="text-2xl font-black italic uppercase tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-cyan-300 to-emerald-300 pr-1">
-          Daily missions
-        </h2>
-        <p className="text-[12px] font-bold text-slate-400">Three new ones every day. Finish all three for a card pack!</p>
-        <div className="mt-3 flex items-center gap-2">
-          <span className="flex-1 h-2.5 rounded-full bg-white/10 overflow-hidden">
-            <span className="block h-full rounded-full bg-gradient-to-r from-emerald-400 to-sky-400 transition-all duration-700" style={{ width: `${(st.doneCount / 3) * 100}%` }} />
+
+      {/* Header: the ring and the reward */}
+      <div
+        className="rounded-3xl p-4 flex items-center gap-4"
+        style={{ background: "linear-gradient(150deg, rgba(56,189,248,.22), rgba(16,185,129,.1) 55%, rgba(2,6,23,.3))", boxShadow: "inset 0 0 0 1px rgba(125,211,252,.25)" }}
+      >
+        <Ring value={st.doneCount / 3} size={84} stroke={7}>
+          <span className="flex flex-col items-center leading-none">
+            <span className="text-2xl font-black tabular-nums">{st.doneCount}/3</span>
+            <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 mt-0.5">done</span>
           </span>
-          <span className="text-[12px] font-black tabular-nums">{st.doneCount}/3</span>
+        </Ring>
+        <div className="flex-1 min-w-0">
+          <h2 className="text-2xl font-black italic uppercase tracking-tight leading-none text-transparent bg-clip-text bg-gradient-to-r from-sky-200 via-cyan-200 to-emerald-200 pr-1 pb-1">
+            Daily missions
+          </h2>
+          <p className="text-[12px] font-bold text-slate-300 leading-snug">Three new ones every day.</p>
+          <div className="mt-2 inline-flex items-center gap-2 rounded-xl bg-black/30 pl-1.5 pr-2.5 py-1">
+            <MiniPack size={28} count={1} glow={ready} />
+            <span className="text-[11px] font-black text-slate-200 leading-tight ml-1">Reward: card pack</span>
+          </div>
         </div>
       </div>
 
+      {/* The three goals */}
       <div className="flex flex-col gap-2">
-        {st.goals.map((g) => (
-          <div
-            key={g.id}
-            data-goal={g.id}
-            className={`rounded-2xl border p-3 flex items-center gap-3 ${g.done ? "border-emerald-300/50 bg-emerald-400/10" : "border-white/10 bg-white/5"}`}
-          >
-            <span className="w-11 h-11 shrink-0 rounded-xl bg-white/10 flex items-center justify-center text-2xl">{g.icon}</span>
-            <div className="flex-1 min-w-0">
-              <p className={`text-[15px] font-black leading-tight ${g.done ? "text-emerald-100" : "text-white"}`}>{g.text}</p>
-              <div className="mt-1.5 flex items-center gap-2">
-                <span className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
-                  <span className="block h-full rounded-full bg-emerald-400" style={{ width: `${(g.have / g.need) * 100}%` }} />
-                </span>
-                <span className="text-[12px] font-black tabular-nums text-slate-300">
-                  {g.have}/{g.need}
-                </span>
+        {st.goals.map((g, i) => {
+          const { Icon, colour } = GOAL_LOOK[g.id];
+          return (
+            <div
+              key={g.id}
+              data-goal={g.id}
+              className="rounded-2xl p-3 flex items-center gap-3"
+              style={{
+                background: g.done ? "linear-gradient(90deg, rgba(16,185,129,.16), rgba(16,185,129,.04))" : "rgba(255,255,255,.04)",
+                boxShadow: g.done ? "inset 0 0 0 1px rgba(52,211,153,.45)" : "inset 0 0 0 1px rgba(255,255,255,.08)",
+                animation: `m-in 350ms ${i * 80}ms ease-out both`,
+              }}
+            >
+              <IconTile Icon={Icon} colour={colour} done={g.done} />
+              <div className="flex-1 min-w-0">
+                <p className={`text-[15px] font-black leading-tight ${g.done ? "text-emerald-100" : "text-white"}`}>{g.text}</p>
+                <div className="mt-2 flex items-center gap-2">
+                  <span className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">
+                    <span
+                      className="block h-full rounded-full transition-all duration-700"
+                      style={{ width: `${(g.have / g.need) * 100}%`, background: g.done ? "#34d399" : `linear-gradient(90deg, ${colour}, ${colour}cc)` }}
+                    />
+                  </span>
+                  <span className="text-[12px] font-black tabular-nums text-slate-300 w-8 text-right">
+                    {g.have}/{g.need}
+                  </span>
+                </div>
               </div>
             </div>
-            {g.done && <span className="w-7 h-7 shrink-0 rounded-full bg-emerald-400 text-slate-950 font-black flex items-center justify-center">✓</span>}
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {pack ? (
-        <RewardPack owned={owned} dailyMissions onGot={onGot} />
+        <div className="flex flex-col gap-3 mt-2">
+          <Ribbon>Mission complete!</Ribbon>
+          <RewardPack owned={owned} dailyMissions onGot={onGot} />
+        </div>
       ) : st.claimed ? (
-        <p className="text-center text-[13px] font-black text-emerald-200 rounded-2xl bg-emerald-400/10 border border-emerald-300/30 px-3 py-3">
-          ✓ Reward claimed. New daily missions in {untilMidnight()}!
-        </p>
-      ) : st.allDone ? (
+        <div className="rounded-2xl p-3 flex items-center gap-3" style={{ background: "rgba(16,185,129,.1)", boxShadow: "inset 0 0 0 1px rgba(52,211,153,.35)" }}>
+          <IconTile Icon={Gift} colour="#34d399" size={40} done />
+          <p className="text-[13px] font-black text-emerald-100 leading-snug">Reward claimed. New daily missions in {untilMidnight()}!</p>
+        </div>
+      ) : ready ? (
         <button
           data-claim
           onClick={claim}
-          className="rounded-2xl bg-gradient-to-r from-emerald-400 to-sky-400 text-slate-950 px-4 py-3.5 text-base font-black uppercase tracking-wide active:scale-[0.98] transition-transform shadow-lg shadow-emerald-500/30"
-          style={{ animation: "m-bounce 1.4s ease-in-out infinite" }}
+          className="mt-1 rounded-2xl bg-gradient-to-r from-emerald-400 to-sky-400 text-slate-950 px-4 py-3.5 text-base font-black uppercase tracking-wide active:scale-[0.98] transition-transform flex items-center justify-center gap-3"
+          style={{ boxShadow: "0 10px 30px -8px #34d399", animation: "m-bounce 1.4s ease-in-out infinite" }}
         >
-          🎁 Claim your card pack
+          <MiniPack size={30} /> Claim your card pack
         </button>
       ) : (
-        <div className="rounded-2xl border border-dashed border-white/15 px-3 py-3 flex items-center gap-3">
-          <span className="text-3xl opacity-60">🎁</span>
-          <p className="text-[12px] font-bold text-slate-400 leading-snug">
-            Reward: <b className="text-slate-200">1 card pack</b>. Could be a new career, or a duplicate that powers up one you have.
-          </p>
-        </div>
+        <p className="text-center text-[12px] font-bold text-slate-500 leading-snug px-4">
+          The pack could be a new career, or a duplicate that powers up one you have.
+        </p>
       )}
     </Overlay>
   );
@@ -909,16 +947,21 @@ export const DailyToast: React.FC = () => {
     };
   }, []);
   if (!msg) return null;
+  const look = GOAL_LOOK[msg.id];
   return (
     <div className="fixed inset-x-0 top-3 z-[70] flex justify-center px-4 pointer-events-none" data-daily-toast>
       <style>{CSS}</style>
-      <div className="max-w-sm w-full rounded-2xl bg-slate-900/95 border border-emerald-300/40 shadow-2xl shadow-black/50 px-3 py-2.5 flex items-center gap-3" style={{ animation: "m-stamp 450ms ease-out both" }}>
-        <span className="w-10 h-10 shrink-0 rounded-xl bg-emerald-400/15 flex items-center justify-center text-xl">{msg.icon}</span>
+      <div
+        className="max-w-sm w-full rounded-2xl bg-slate-900/95 backdrop-blur px-3 py-2.5 flex items-center gap-3"
+        style={{ animation: "m-stamp 450ms ease-out both", boxShadow: "inset 0 0 0 1px rgba(52,211,153,.45), 0 16px 40px -12px rgba(0,0,0,.7), 0 0 30px -10px #34d399" }}
+      >
+        {look && <IconTile Icon={look.Icon} colour={look.colour} size={40} done />}
         <div className="flex-1 min-w-0">
-          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-emerald-300">📋 Daily mission done!</p>
+          <p className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-300">Daily mission done!</p>
           <p className="text-[14px] font-black text-white leading-tight">{msg.text}</p>
-          {msg.all && <p className="text-[11px] font-bold text-amber-200">All 3 done: claim your card pack in Missions 🎁</p>}
+          {msg.all && <p className="text-[11px] font-bold text-amber-200">All 3 done: claim your pack in Missions</p>}
         </div>
+        {msg.all && <MiniPack size={30} glow />}
       </div>
     </div>
   );

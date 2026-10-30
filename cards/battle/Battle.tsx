@@ -1,3 +1,5 @@
+import { LevelMark } from "./polish";
+import { Siren } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import { roleById } from "../roles";
@@ -346,7 +348,9 @@ export const Battle: React.FC<{
               color: LEVELS[s.level].colour,
             }}
           >
-            {LEVELS[s.level].icon} {LEVELS[s.level].name}
+            <span className="inline-flex items-center gap-1">
+              <LevelMark level={s.level} size={14} /> {LEVELS[s.level].name}
+            </span>
           </span>
           {s.modifier && (
             <span
@@ -962,7 +966,9 @@ const Curveball: React.FC<{
             className="text-xl font-black italic uppercase text-cyan-200"
             style={{ animation: "m-wobble 500ms ease-in-out 2" }}
           >
-            🚨 Curveball!
+            <span className="inline-flex items-center gap-2">
+              <Siren className="w-6 h-6 text-cyan-300" strokeWidth={2.4} style={{ filter: "drop-shadow(0 0 6px #22d3ee)" }} /> Curveball!
+            </span>
           </p>
           {picked === null && (
             <span

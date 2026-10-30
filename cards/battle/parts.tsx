@@ -52,8 +52,8 @@ export const missionColour = (m: Mission) => (m.track === 'boss' ? '#ef4444' : T
 export const missionTag = (m: Mission) => (m.track === 'boss' ? 'BOSS' : TRACKS[m.track].abbr);
 export const shortName = (m: Mission) => m.name.replace('BOSS: ', '');
 
-export const btnRed = 'py-3.5 rounded-2xl bg-red-600 active:bg-red-500 text-sm font-black uppercase tracking-wider shadow-lg shadow-red-600/30 disabled:opacity-40';
-export const btnGrey = 'py-3.5 rounded-2xl bg-white/10 active:bg-white/20 text-sm font-black uppercase tracking-wider';
+export const btnRed = 'py-3.5 rounded-2xl bg-gradient-to-r from-red-600 to-orange-500 active:brightness-110 active:scale-[0.98] transition-transform text-sm font-black uppercase tracking-wider shadow-[0_10px_28px_-8px_rgba(249,115,22,.75)] disabled:opacity-40';
+export const btnGrey = 'py-3.5 rounded-2xl bg-white/[.07] active:bg-white/15 active:scale-[0.98] transition-transform text-sm font-black uppercase tracking-wider shadow-[inset_0_0_0_1px_rgba(255,255,255,.1)]';
 
 export const TypeChip: React.FC<{ type: SkillType; mult?: string }> = ({ type, mult }) => (
   <span

@@ -8,7 +8,7 @@ import type { MyCard } from "../Collection";
 import { Battle } from "./Battle";
 import { CardPack, XpBonus, type PackRarity } from "./Pack";
 import { GOAL_LOOK, IconTile, LevelMark, MiniPack, Ribbon, Ring, StarRow } from "./polish";
-import { BookOpen, Brain, CalendarCheck, ChevronsUp, Clock, Dices, Flame, Gift, Infinity as InfinityIcon, Lock, LockOpen, Play, Skull, Star, TriangleAlert } from "lucide-react";
+import { BookOpen, Brain, Briefcase, CalendarCheck, ChevronsUp, Clock, Dices, Flame, Gift, Infinity as InfinityIcon, Lock, LockOpen, Play, Skull, Star, TriangleAlert } from "lucide-react";
 import { claimDaily, dailyStatus, dailyTick, untilMidnight, type DailyDone, type Open } from "./dailyMissions";
 import {
   Daily,
@@ -1356,17 +1356,16 @@ const LevelPicker: React.FC<{
               className="block text-[13px] font-black uppercase"
               style={{ color: LEVELS[l].colour, filter: "brightness(1.25)" }}
             >
-              {LEVELS[l].icon} {LEVELS[l].name}
+              <span className="inline-flex items-center gap-1.5">
+                <LevelMark level={l} size={20} dim={!open} /> {LEVELS[l].name}
+              </span>
             </span>
-            <span className="block text-[11px] font-black text-amber-300">
+            <span className="flex justify-center mt-0.5 text-[11px] font-black">
               {open ? (
-                <>
-                  {"★".repeat(st)}
-                  <span className="text-white/20">{"★".repeat(3 - st)}</span>
-                </>
+                <StarRow n={st} size={13} />
               ) : (
-                <span className="text-slate-400">
-                  🔒 Win {LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(l) - 1]].name}
+                <span className="inline-flex items-center gap-1 text-slate-400">
+                  <Lock className="w-3 h-3" strokeWidth={2.6} /> Win {LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(l) - 1]].name}
                 </span>
               )}
             </span>
@@ -1586,9 +1585,9 @@ const TeamPick: React.FC<{
         <button
           onClick={onStart}
           disabled={team.length === 0}
-          className={`w-full ${btnRed} text-base`}
+          className={`w-full ${btnRed} text-base inline-flex items-center justify-center gap-2`}
         >
-          {startLabel}
+          <Play className="w-4 h-4 fill-white" /> {startLabel.replace(/\s*▸$/, "")}
         </button>
       </div>
     </Overlay>
@@ -1976,9 +1975,15 @@ const Result: React.FC<{
             color: daily ? "#a5f3fc" : level.colour,
           }}
         >
-          {daily
-            ? `📅 Daily challenge · ${modifierLabel(daily.modifier).icon} ${modifierLabel(daily.modifier).text}`
-            : `${level.icon} ${level.name} · ${shortName(m)}`}
+          {daily ? (
+            <span className="inline-flex items-center gap-1.5">
+              <CalendarCheck className="w-3.5 h-3.5" strokeWidth={2.6} /> Daily challenge · {modifierLabel(daily.modifier).icon} {modifierLabel(daily.modifier).text}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5">
+              <LevelMark level={s.level} size={15} /> {level.name} · {shortName(m)}
+            </span>
+          )}
         </span>
         <h2
           className={`text-4xl font-black italic uppercase tracking-tight leading-none pr-[0.15em] pb-1 ${won ? "text-transparent bg-clip-text bg-gradient-to-r from-red-600 via-orange-500 to-amber-500" : "text-slate-200"}`}
@@ -2013,7 +2018,7 @@ const Result: React.FC<{
             )}
             {s.question === "right" && (
               <span className="rounded-full bg-cyan-400/15 text-cyan-200 px-2.5 py-1">
-                🧠 Curveball solved
+                <span className="inline-flex items-center gap-1"><Brain className="w-3.5 h-3.5" strokeWidth={2.6} /> Curveball solved</span>
               </span>
             )}
           </div>
@@ -2041,8 +2046,8 @@ const Result: React.FC<{
         />
       )}
       {won && !pack && !daily && !overqualified && (
-        <p className="text-center text-[12px] font-black text-cyan-200/80 rounded-2xl bg-cyan-400/5 border border-cyan-300/20 px-3 py-2">
-          🎁{" "}
+        <p className="text-center text-[12px] font-black text-cyan-200/80 rounded-2xl bg-cyan-400/5 border border-cyan-300/20 px-3 py-2 flex items-center justify-center gap-2">
+          <MiniPack size={20} />
           {after.packs[`${m.id}:${s.level}`]
             ? "Pack already earned here. Try another mission or level!"
             : s.level === "intern"
@@ -2058,9 +2063,11 @@ const Result: React.FC<{
             animation: "m-stamp 450ms 1400ms ease-out both",
           }}
         >
-          🔓 {LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].icon}{" "}
-          {LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].name} level
-          unlocked!
+          <span className="inline-flex items-center gap-1.5">
+            <LockOpen className="w-4 h-4" strokeWidth={2.6} />
+            <LevelMark level={LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]} size={18} />
+            {LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].name} level unlocked!
+          </span>
         </p>
       )}
 
@@ -2094,7 +2101,7 @@ const Result: React.FC<{
         style={{ animation: "m-in 400ms 900ms ease-out both" }}
       >
         <p className="text-[11px] font-black uppercase tracking-[0.2em] text-cyan-200">
-          💼 In real life
+          <span className="inline-flex items-center gap-1.5"><Briefcase className="w-3.5 h-3.5" strokeWidth={2.6} /> In real life</span>
         </p>
         <p className="text-[13px] leading-snug text-slate-200">{m.realLife}</p>
         <div className="flex flex-wrap gap-1.5">
@@ -2128,7 +2135,7 @@ const Result: React.FC<{
           disabled={quiz.left <= 0}
           className="rounded-2xl border border-cyan-300/50 bg-cyan-400/10 px-3 py-2.5 text-left flex items-center gap-3 active:scale-[0.98] transition-transform disabled:opacity-60"
         >
-          <span className="text-2xl">🧠</span>
+          <IconTile Icon={Brain} colour="#22d3ee" size={40} />
           <span className="flex-1 leading-snug">
             <span className="block text-[14px] font-black text-cyan-100">Unlock a new career with a quiz</span>
             <span className="block text-[12px] font-bold text-slate-400">
@@ -2163,8 +2170,11 @@ const Result: React.FC<{
                 LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].colour,
             }}
           >
-            Try {LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].icon}{" "}
-            {LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].name} ▸
+            <span className="inline-flex items-center gap-2">
+              Try <span className="rounded-full ring-2 ring-white/90 inline-flex"><LevelMark level={LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]} size={20} /></span>
+              {LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].name}
+              <Play className="w-3.5 h-3.5 fill-white" />
+            </span>
           </button>
         )}
         <div className="flex gap-2">
@@ -2232,7 +2242,7 @@ const RewardPack: React.FC<{
             ? "📋 Daily missions pack!"
             : daily
             ? "📅 Daily reward pack!"
-            : "🎁 You earned a card pack!"}
+            : "You earned a card pack!"}
       </p>
       <CardPack
         roleId={got.roleId}

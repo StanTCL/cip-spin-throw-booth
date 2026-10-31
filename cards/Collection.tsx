@@ -272,6 +272,12 @@ const Album: React.FC<{ list: MyCard[]; explored?: number[]; cardUrl?: (c: strin
       if (EDITIONS.indexOf(d.edition) > EDITIONS.indexOf(had.edition)) Object.assign(had, { entry: e, edition: d.edition });
     }
   }
+  const upgrades = loadProgress().upgrades;
+  const tag = (label: string, bg: string) => (
+    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1 rounded text-slate-900 text-[7px] font-black uppercase leading-[11px] whitespace-nowrap" style={{ background: bg }}>
+      {label}
+    </span>
+  );
   return (
     <div className="w-full flex flex-col gap-2">
       {(Object.keys(TRACKS) as TrackId[]).map((t) => {
@@ -285,10 +291,12 @@ const Album: React.FC<{ list: MyCard[]; explored?: number[]; cardUrl?: (c: strin
             {careers.map((r) => {
               const got = byRole.get(r.id);
               if (!got && explored.includes(r.id)) {
+                const up = upgrades[r.id];
+                const look = up ? EDITION_STYLE[up] : EXPLORER_STYLE;
                 const inner = (
-                  <div className="relative rounded-md p-[2px]" style={{ background: `linear-gradient(150deg, ${EXPLORER_STYLE.colour}, ${EXPLORER_STYLE.colour2})` }}>
+                  <div className="relative rounded-md p-[2px]" style={{ background: `linear-gradient(150deg, ${look.colour}, ${look.colour2})` }}>
                     <AlbumArt role={r.id} />
-                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1 rounded bg-cyan-200 text-slate-900 text-[7px] font-black uppercase leading-[11px]">Explorer</span>
+                    {tag(look.name, look.colour)}
                   </div>
                 );
                 return cardUrl ? (
@@ -317,10 +325,13 @@ const Album: React.FC<{ list: MyCard[]; explored?: number[]; cardUrl?: (c: strin
                   </div>
                 );
               }
-              const ed = EDITION_STYLE[got.edition];
+              const up = upgrades[r.id];
+              const best = up && EDITIONS.indexOf(up) > EDITIONS.indexOf(got.edition) ? up : got.edition;
+              const ed = EDITION_STYLE[best];
               const inner = (
                 <div className="relative rounded-md p-[2px]" style={{ background: `linear-gradient(150deg, ${ed.colour}, ${ed.colour2})` }}>
                   <AlbumArt role={r.id} />
+                  {tag(ed.name, ed.colour)}
                   {got.n > 1 && (
                     <span className="absolute -top-1.5 -right-1.5 px-1 rounded-full bg-white text-slate-900 text-[9px] font-black leading-[14px]">×{got.n}</span>
                   )}
@@ -357,7 +368,7 @@ const AlbumArt: React.FC<{ role: number }> = ({ role }) => {
 };
 
 /** A career not collected yet: what it is, so the empty slot teaches something. */
-const CareerPeek: React.FC<{ roleId: number; onClose: () => void; onQuiz: () => void; quizLeft: number }> = ({ roleId, onClose, onQuiz, quizLeft }) => {
+const CareerPeek: React.FC<{ roleId: number; onClose: () => void; onQuiz: () => void; onMissions: () => void; quizLeft: number }> = ({ roleId, onClose, onQuiz, onMissions, quizLeft }) => {
   const r = roleById(roleId);
   const tr = TRACKS[r.track];
   const info = CAREER_INFO[r.id];
@@ -409,8 +420,15 @@ const CareerPeek: React.FC<{ roleId: number; onClose: () => void; onQuiz: () => 
             🧠 Unlock it with a quiz · {quizLeft} left today
           </button>
         ) : (
-          <div className="py-3 rounded-2xl bg-white/5 border border-white/10 text-center text-sm font-black text-slate-300">🔒 {QUIZ_PER_DAY} more quiz unlocks tomorrow</div>
+          <p className="text-center text-[12px] font-bold text-slate-400">🔒 Quiz unlocks used up today ({QUIZ_PER_DAY} more tomorrow)</p>
         )}
+        <button
+          data-peek-missions
+          onClick={onMissions}
+          className={`py-3 rounded-2xl text-sm font-black uppercase tracking-wider ${quizLeft > 0 ? 'bg-white/10 active:bg-white/20' : 'bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 active:opacity-80'}`}
+        >
+          🎮 Win it from a card pack in Missions
+        </button>
         <p className="text-[11px] text-slate-500 text-center -mt-1">Or win it in a rarity edition by playing Spin &amp; Throw at the CIP booth.</p>
         <button onClick={onClose} className="py-2 text-sm font-bold text-slate-400 active:text-white">
           Close
@@ -667,7 +685,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
           </div>
           {view === 'set' && careers < ROLES.length && (
             <p className="text-center text-[12px] font-black text-cyan-200">
-              🧠 Quiz unlocks today: {quizLeft} of {QUIZ_PER_DAY} left · tap a ? to try
+              {quizLeft > 0 ? <>🧠 Quiz unlocks today: {quizLeft} of {QUIZ_PER_DAY} left · tap a ? to try</> : <>Tap a ? to see the career · win more in Missions</>}
             </p>
           )}
           {view === 'set' ? (
@@ -717,6 +735,11 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
           onQuiz={() => {
             setQuiz(peek);
             setPeek(null);
+          }}
+          onMissions={() => {
+            setPeek(null);
+            setTab('missions');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
         />
       )}

@@ -19,6 +19,7 @@ import {
   modifierLabel,
   shiftHp,
   shiftLevel,
+  shiftCurveball,
   shiftPlan,
   shiftMission,
   yesterdayOf,
@@ -1794,7 +1795,7 @@ const ShiftRun: React.FC<{
   const play = (seed: number, stage: number) => {
     setRun({ seed, stage });
     setBattle(
-      startBattle(shiftMission(seed, stage), fighters, shiftPlan(stage)),
+      startBattle(shiftMission(seed, stage), fighters, { ...shiftPlan(stage), curveball: shiftCurveball(seed, stage) }),
     );
     setPhase("battle");
   };

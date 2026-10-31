@@ -258,6 +258,14 @@ describe('levels, daily challenge and endless shift', () => {
     // The life bar grows by the same steps, even when the rules change level.
     const bar = (n: number) => shiftPlan(n).hpMult * LEVELS[shiftPlan(n).level].hp;
     for (let n = 1; n < 15; n++) expect(bar(n + 1) - bar(n)).toBeCloseTo(0.15, 5);
+    // 30 problems without a repeated curveball; every mission once per 10; never twice in a row.
+    const { shiftMission, shiftCurveball } = await import('./daily');
+    for (let seed = 1; seed <= 300; seed++) {
+      const qs = Array.from({ length: 30 }, (_, i) => shiftCurveball(seed, i + 1).text);
+      expect(new Set(qs).size).toBe(30);
+      for (let r = 0; r < 3; r++) expect(new Set(Array.from({ length: 10 }, (_, i) => shiftMission(seed, r * 10 + i + 1).id)).size).toBe(10);
+      for (let n = 1; n < 40; n++) expect(shiftMission(seed, n).id).not.toBe(shiftMission(seed, n + 1).id);
+    }
   });
   it('stars are kept per level; medals and promotions are recorded', async () => {
     const store: Record<string, string> = {};

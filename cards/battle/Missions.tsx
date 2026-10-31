@@ -1289,7 +1289,8 @@ const MissionRun: React.FC<{
     onRecorded(after);
     // A card pack, once a day: ★★★ on any level of a mission (one pack a day for the mission), or
     // beating the boss on a level (Intern a single card, Pro and Expert a booster of 3).
-    const earned = won && !over && (boss || stars === 3);
+    // Packs only for ★★★ (the boss too: Intern 1 card, Pro 2, Expert 3).
+    const earned = won && !over && stars === 3;
     const pack = earned && claimPack(mission.id, level, today);
     setOutcome({
       state: s,
@@ -1386,7 +1387,7 @@ const MissionRun: React.FC<{
       startDisabled={boss && triedToday(level)}
       note={
         boss ? (
-          <p className="text-center text-[12px] font-black text-red-200/90">One try per level a day. Win for a card pack: Intern 1 card, Pro 2, Expert 3!</p>
+          <p className="text-center text-[12px] font-black text-red-200/90">One try per level a day. Win with ★★★ for a card pack: Intern 1 card, Pro 2, Expert 3!</p>
         ) : undefined
       }
     />
@@ -2227,9 +2228,11 @@ const Result: React.FC<{
       {won && !pack && !daily && !overqualified && (
         <p className="text-center text-[12px] font-black text-cyan-200/80 rounded-2xl bg-cyan-400/5 border border-cyan-300/20 px-3 py-2 flex items-center justify-center gap-2">
           <MiniPack size={20} />
-          {outcome.packToday
-            ? "Card pack already collected here today (new one tomorrow). Your wins still level up your cards!"
-            : "Get ★★★ for a card pack (1 per mission a day)"}
+          {m.track === "boss"
+            ? "Only ★★★ wins the boss pack. The win still promotes your team: try again tomorrow for the pack!"
+            : outcome.packToday
+              ? "Card pack already collected here today (new one tomorrow). Your wins still level up your cards!"
+              : "Get ★★★ for a card pack (1 per mission a day)"}
         </p>
       )}
       {nextLevelOpened && (

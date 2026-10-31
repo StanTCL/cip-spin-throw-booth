@@ -4,8 +4,8 @@ import type { Curveball } from './missions';
  * Curveball questions, set 3: seven more per mission (10 in all with the first three), so the
  * Endless shift goes 100 problems before any question repeats. DRAFTS for the course teams to
  * check: the question, the right career, a believable wrong one (another diploma) and the "why".
- * Careers: 1 Software Engineer, 2 Web & Mobile Developer, 3 Automation Engineer, 4 IT Project
- * Manager, 5 Software QA Tester, 6 Data Analyst, 7 Data Scientist, 8 AI / ML Engineer, 9 Data
+ * Careers: 1 Software Engineer, 2 Web & Mobile Developer, 3 Automation Engineer, 4 Game Developer,
+ * 5 Software QA Tester, 6 Data Analyst, 7 Data Scientist, 8 AI / ML Engineer, 9 Data
  * Engineer, 10 Generative AI Developer, 11 Security Analyst, 12 Cybersecurity Engineer,
  * 13 Penetration Tester, 14 Digital Forensics Investigator, 15 Cyber Risk Analyst, 16 Cloud
  * Engineer, 17 Network Engineer, 18 Systems Administrator, 19 DevOps Engineer, 20 Cloud Solutions
@@ -17,7 +17,7 @@ const q = (text: string, right: number, wrong: number, why: string): Curveball =
 export const CURVEBALLS_SET3: Record<string, Curveball[]> = {
   'launch-crash': [
     q('The login page breaks on some browsers!', 2, 9, 'Web & Mobile Developers make pages work the same in every browser.'),
-    q('Nobody knows which crash to fix first!', 4, 24, 'IT Project Managers decide what matters most and keep the team on track.'),
+    q('The app’s animations are choppy and slow!', 4, 24, 'Game Developers know how to make graphics and animations run smoothly.'),
     q('The servers behind the app are overloaded!', 18, 6, 'Systems Administrators watch the servers and keep them running smoothly.'),
     q('New sign-ups aren’t saving to the database!', 9, 15, 'Data Engineers build and fix the systems that store and move data.'),
     q('Hackers are attacking the brand-new app!', 11, 7, 'Security Analysts spot attacks early and respond to stop them.'),
@@ -31,7 +31,7 @@ export const CURVEBALLS_SET3: Record<string, Curveball[]> = {
     q('A bug is showing users’ passwords!', 12, 7, 'Cybersecurity Engineers fix weaknesses that put people’s data at risk.'),
     q('Every fix seems to break the live app!', 19, 25, 'DevOps Engineers set up automatic checks before anything goes live.'),
     q('Make sure the fix didn’t break anything else!', 5, 20, 'Software QA Testers re-test the whole app after every change.'),
-    q('The release has to move to a new date!', 4, 10, 'IT Project Managers re-plan the work and tell everyone the new date.'),
+    q('The quiz game in the app keeps freezing!', 4, 15, 'Game Developers find and fix what makes games lag or freeze.'),
   ],
   'messy-sheet': [
     q('Thousands of rows have spelling mistakes!', 6, 17, 'Data Analysts clean data so the numbers can be trusted.'),
@@ -99,7 +99,7 @@ export const CURVEBALLS_SET3: Record<string, Curveball[]> = {
   'new-rules': [
     q('Check every new customer’s ID automatically!', 23, 17, 'RegTech Analysts use technology to run identity checks the rules ask for.'),
     q('Keep a record of every check that can’t be changed!', 25, 6, 'Blockchain Developers build records that can’t be secretly edited.'),
-    q('Plan the work so we finish before the deadline!', 4, 11, 'IT Project Managers plan the work and track progress to the deadline.'),
+    q('Turn the new rules training into a fun game!', 4, 11, 'Game Developers make learning feel like play, so people remember it.'),
     q('Which old records break the new rules?', 6, 18, 'Data Analysts search the data to find records that need fixing.'),
     q('Customer data must be stored in Singapore!', 20, 13, 'Cloud Solutions Architects choose where data is kept in the cloud.'),
     q('How risky is it if we miss the deadline?', 15, 2, 'Cyber Risk Analysts weigh up risks so leaders can decide.'),
@@ -108,7 +108,7 @@ export const CURVEBALLS_SET3: Record<string, Curveball[]> = {
   'city-outage': [
     q('The city’s main network link has been cut!', 17, 23, 'Network Engineers reroute traffic and repair network links.'),
     q('Move the apps to a backup cloud, now!', 16, 7, 'Cloud Engineers switch apps to backup cloud servers.'),
-    q('Who fixes what first? Coordinate all the teams!', 4, 25, 'IT Project Managers coordinate many teams during a crisis.'),
+    q('Build a simulation to practise for the next outage!', 4, 25, 'Game Developers build simulations so teams can practise safely.'),
     q('Which areas are worst hit? Map the data!', 6, 18, 'Data Analysts turn data into maps and charts that guide decisions.'),
     q('Scammers are sending fake “outage refund” messages!', 11, 9, 'Security Analysts warn people and act against scams.'),
     q('Find out exactly what caused the outage!', 14, 2, 'Digital Forensics Investigators piece together what really happened.'),

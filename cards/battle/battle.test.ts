@@ -66,8 +66,8 @@ describe('missions content', () => {
     for (const r of ROLES) {
       const f = makeFighter(r.id, 'common');
       expect(f.moves.filter((mv) => mv.signature), r.name).toHaveLength(1);
-      // Mixed skill types (the IT Project Manager is the one pure Plan specialist).
-      if (r.id !== 4) expect(new Set(f.moves.map((mv) => mv.type)).size, r.name).toBeGreaterThanOrEqual(2);
+      // Mixed skill types.
+      expect(new Set(f.moves.map((mv) => mv.type)).size, r.name).toBeGreaterThanOrEqual(2);
       // The signature skill is the career's own: no other career has it.
       const sig = f.moves.find((mv) => mv.signature)!.name;
       expect(ROLES.filter((x) => x.skills.includes(sig)), sig).toHaveLength(1);

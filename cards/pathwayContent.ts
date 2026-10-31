@@ -77,7 +77,7 @@ export const CAREER_INFO: Record<number, CareerInfo> = {
   1: { day: 'Turns ideas into working apps: plans features, writes and tests code, and fixes bugs with the team.', where: 'Tech companies, banks, government agencies, start-ups' },
   2: { day: 'Builds websites and phone apps, making sure they look good and work smoothly on every screen size.', where: 'Digital agencies, online shops, start-ups, media companies' },
   3: { day: 'Spots slow, repetitive tasks and builds bots and workflows that do them automatically.', where: 'Banks, logistics, hospitals, government offices' },
-  4: { day: 'Plans the work, keeps the team on schedule and makes sure the finished system is what users need.', where: 'IT consultancies, banks, government, large companies' },
+  4: { day: 'Designs and codes games: the rules, the levels, and how it all looks and feels to play.', where: 'Game studios, education tech, media companies, start-ups' },
   5: { day: 'Tries to break apps before users do: writes test plans, hunts down bugs and checks the fixes.', where: 'Software companies, game studios, banks, app makers' },
   6: { day: 'Cleans and explores data, then turns it into charts and stories that help people make decisions.', where: 'Retail, healthcare, transport, government' },
   7: { day: 'Builds models that learn from data to predict things like demand or risk, and tests how accurate they are.', where: 'Tech companies, banks, research labs, healthcare' },

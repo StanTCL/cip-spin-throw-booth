@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import confetti from 'canvas-confetti';
 import { Lock } from 'lucide-react';
 import { decodeCard } from './code';
+import { EDITIONS, type Edition } from './edition';
+import { loadProgress } from './battle/progress';
 import { ROLES, TRACKS, type TrackId } from './roles';
 
 /**
@@ -24,8 +26,23 @@ const back = (id: BadgeId) => `${base}badge-back-${id === 'cip' ? 'gold' : 'silv
 export const badgeName = (id: BadgeId) => (id === 'cip' ? 'CIP' : TRACKS[id].abbr);
 export const badgeColour = (id: BadgeId) => (id === 'cip' ? '#fde047' : TRACKS[id].colour);
 
-/** Which badges this collection has earned. */
-export function earnedBadges(list: { c: string }[], explored: number[]): Set<BadgeId> {
+/** Careers at Epic or better: the best booth card of each, or the rarity it was upgraded to on this phone. */
+export function epicCareers(list: { c: string }[], upgrades: Partial<Record<number, Edition>> = loadProgress().upgrades): number {
+  const best = new Map<number, number>();
+  const rank = (e: Edition) => EDITIONS.indexOf(e);
+  for (const { c } of list) {
+    const d = decodeCard(c);
+    if (d) best.set(d.roleId, Math.max(best.get(d.roleId) ?? -1, rank(d.edition)));
+  }
+  for (const [id, e] of Object.entries(upgrades)) if (e) best.set(Number(id), Math.max(best.get(Number(id)) ?? -1, rank(e)));
+  return ROLES.filter((r) => (best.get(r.id) ?? -1) >= rank('epic')).length;
+}
+
+/**
+ * Which badges this collection has earned: a silver badge per diploma (all 5 careers), and the
+ * gold CIP badge for all five silver badges with every one of the 25 careers at Epic or better.
+ */
+export function earnedBadges(list: { c: string }[], explored: number[], upgrades?: Partial<Record<number, Edition>>): Set<BadgeId> {
   const have = new Set<number>(explored);
   for (const { c } of list) {
     const d = decodeCard(c);
@@ -33,7 +50,7 @@ export function earnedBadges(list: { c: string }[], explored: number[]): Set<Bad
   }
   const got = new Set<BadgeId>();
   for (const t of Object.keys(TRACKS) as TrackId[]) if (ROLES.filter((r) => r.track === t).every((r) => have.has(r.id))) got.add(t);
-  if (got.size === 5) got.add('cip');
+  if (got.size === 5 && epicCareers(list, upgrades) === ROLES.length) got.add('cip');
   return got;
 }
 
@@ -98,7 +115,7 @@ export const BadgeIcon: React.FC<{ id: BadgeId; earned: boolean; size?: number; 
  * A badge, big, full screen: spins in and flips (front: the diploma, back: ./level_upIT).
  * `celebrate`: just earned (title, confetti). Tap the badge to flip it.
  */
-export const BadgeView: React.FC<{ id: BadgeId; earned: boolean; celebrate?: boolean; onClose: () => void }> = ({ id, earned, celebrate, onClose }) => {
+export const BadgeView: React.FC<{ id: BadgeId; earned: boolean; celebrate?: boolean; epic?: number; onClose: () => void }> = ({ id, earned, celebrate, epic, onClose }) => {
   const [flipped, setFlipped] = useState(false);
   const size = Math.min(300, Math.round(window.innerWidth * 0.72));
   const colour = badgeColour(id);
@@ -191,8 +208,8 @@ export const BadgeView: React.FC<{ id: BadgeId; earned: boolean; celebrate?: boo
         <p className="text-[13px] font-bold text-slate-300 max-w-xs leading-snug">
           {id === 'cip'
             ? earned
-              ? 'You met all 25 careers across every School of Infocomm diploma. That’s the Common ICT Programme: try everything first, then choose!'
-              : 'Earn all five diploma badges (every one of the 25 careers) to unlock it.'
+              ? 'Every one of the 25 careers at Epic or better, across all five School of Infocomm diplomas. That’s mastering the Common ICT Programme!'
+              : `Earn all five diploma badges, then get every one of the 25 careers to Epic or better (upgrade them in Missions).${epic !== undefined ? ` Epic so far: ${epic}/25.` : ''}`
             : earned
               ? `You met all ${careers} careers of the ${TRACKS[id].diploma}.`
               : `Collect all ${careers} careers of the ${TRACKS[id].diploma} to earn it.`}
@@ -210,6 +227,7 @@ export const BadgeView: React.FC<{ id: BadgeId; earned: boolean; celebrate?: boo
 /** The badge shelf for the Diplomas tab: tap a badge to see it big and turn it over. */
 export const BadgeShelf: React.FC<{ list: { c: string }[]; explored: number[] }> = ({ list, explored }) => {
   const earned = earnedBadges(list, explored);
+  const epic = epicCareers(list);
   const [view, setView] = useState<BadgeId | null>(null);
   const silver = BADGE_IDS.filter((b) => b !== 'cip');
   return (
@@ -217,7 +235,7 @@ export const BadgeShelf: React.FC<{ list: { c: string }[]; explored: number[] }>
       <div className="flex items-center justify-between">
         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Diploma badges</p>
         <p className="text-[11px] font-black text-slate-300 tabular-nums">
-          {silver.filter((b) => earned.has(b)).length}/5{earned.has('cip') ? ' · CIP ★' : ''}
+          {silver.filter((b) => earned.has(b)).length}/5 · Epic {epic}/25{earned.has('cip') ? ' · CIP ★' : ''}
         </p>
       </div>
       <div className="grid grid-cols-6 gap-1 items-end">
@@ -226,8 +244,8 @@ export const BadgeShelf: React.FC<{ list: { c: string }[]; explored: number[] }>
         ))}
         <BadgeIcon id="cip" earned={earned.has('cip')} size={56} onClick={() => setView('cip')} />
       </div>
-      <p className="text-[11px] font-bold text-slate-500 leading-snug">Collect all 5 careers of a diploma for its silver badge. All five badges unlock the gold CIP badge.</p>
-      {view && <BadgeView id={view} earned={earned.has(view)} onClose={() => setView(null)} />}
+      <p className="text-[11px] font-bold text-slate-500 leading-snug">Collect all 5 careers of a diploma for its silver badge. The gold CIP badge needs all five, with every career at Epic or better.</p>
+      {view && <BadgeView id={view} earned={earned.has(view)} epic={epic} onClose={() => setView(null)} />}
     </div>
   );
 };

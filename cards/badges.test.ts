@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { earnedBadges } from './Badges';
+import { earnedBadges, epicCareers } from './Badges';
 import { encodeCard } from './code';
 import { ROLES } from './roles';
 
@@ -13,11 +13,20 @@ describe('diploma badges', () => {
     expect(earnedBadges(it5.slice(0, 3).map(card), it5.slice(3)).has('it')).toBe(true);
     expect(earnedBadges([], it5).has('ai')).toBe(false);
   });
-  it('the gold CIP badge needs all five', () => {
+  it('the gold CIP badge needs every career at Epic or better', () => {
     const all = ROLES.map((r) => r.id);
-    expect(earnedBadges([], all.slice(1)).has('cip')).toBe(false);
-    const got = earnedBadges([], all);
-    expect(got.has('cip')).toBe(true);
-    expect(got.size).toBe(6);
+    // All 25 collected but not Epic: five silver badges, no gold.
+    const plain = earnedBadges([], all, {});
+    expect(plain.size).toBe(5);
+    expect(plain.has('cip')).toBe(false);
+    // All Epic except one Rare: still no gold.
+    const ups = Object.fromEntries(all.map((id) => [id, 'epic'])) as Record<number, 'epic' | 'rare' | 'legendary'>;
+    ups[7] = 'rare';
+    expect(earnedBadges([], all, ups).has('cip')).toBe(false);
+    // Booth Legendary counts too.
+    expect(earnedBadges([{ c: encodeCard({ roleId: 7, edition: 'legendary', serial: 1, accuracy: 90, correct: 3, questions: 3 }) }], all, ups).has('cip')).toBe(true);
+    ups[7] = 'epic';
+    expect(epicCareers([], ups)).toBe(25);
+    expect(earnedBadges([], all, ups).size).toBe(6);
   });
 });

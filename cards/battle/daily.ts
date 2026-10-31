@@ -1,5 +1,5 @@
 import { LEVELS, type Level, Modifier } from './engine';
-import { Mission, MISSIONS } from './missions';
+import { type Curveball, curveballsOf, Mission, MISSIONS } from './missions';
 import { SkillType, TYPES } from './types';
 
 /**
@@ -67,8 +67,39 @@ export function shiftPlan(stage: number): { level: Level; hpMult: number } {
   return { level, hpMult: shiftHp(stage) / LEVELS[level].hp };
 }
 
+/**
+ * The shift deals the missions like a shuffled deck: all 10 before any comes round again (and
+ * never the same one twice in a row). Each time a mission comes back, it asks its next curveball,
+ * so a run goes 30 problems before any question repeats.
+ */
+function shiftDeck(runSeed: number, round: number): Mission[] {
+  const deck = MISSIONS.filter((m) => m.track !== 'boss');
+  let x = hash(`${runSeed}:deck:${round}`) || 1;
+  for (let i = deck.length - 1; i > 0; i--) {
+    x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d) >>> 0;
+    const j = x % (i + 1);
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
 export function shiftMission(runSeed: number, stage: number): Mission {
-  const pool = MISSIONS.filter((m) => m.track !== 'boss');
-  const h = hash(`${runSeed}:${stage}`);
-  return pool[h % pool.length];
+  const size = MISSIONS.filter((m) => m.track !== 'boss').length;
+  const round = Math.floor((stage - 1) / size);
+  const deck = shiftDeck(runSeed, round);
+  // Don't start a round with the mission the last round ended on (the same swap for the whole round).
+  if (round > 0) {
+    const prev = shiftDeck(runSeed, round - 1)[size - 1];
+    if (deck[0].id === prev.id) [deck[0], deck[1]] = [deck[1], deck[0]];
+  }
+  return deck[(stage - 1) % size];
+}
+
+/** The curveball for this stage: the mission's next question each time it comes round in the run. */
+export function shiftCurveball(runSeed: number, stage: number): Curveball {
+  const m = shiftMission(runSeed, stage);
+  const all = curveballsOf(m);
+  const size = MISSIONS.filter((x) => x.track !== 'boss').length;
+  const times = Math.floor((stage - 1) / size); // how often it has come round before
+  return all[(hash(`${runSeed}:${m.id}`) + times) % all.length];
 }

@@ -19,6 +19,7 @@ import {
   modifierLabel,
   shiftHp,
   shiftLevel,
+  shiftCurveball,
   shiftPlan,
   shiftMission,
   yesterdayOf,
@@ -176,6 +177,29 @@ export interface QuizEntry {
 }
 const QuizContext = React.createContext<QuizEntry | null>(null);
 
+/** The progress chips under the Missions title: a word under each; tap one to see what it means. */
+const StatChips: React.FC<{ stats: { id: string; chip: React.ReactNode; label: string; cls: string; help: string }[] }> = ({ stats }) => {
+  const [open, setOpen] = useState<string | null>(null);
+  const help = stats.find((x) => x.id === open)?.help;
+  return (
+    <div className="mt-2 flex flex-col items-center gap-2">
+      <div className="flex flex-wrap justify-center gap-2">
+        {stats.map((x) => (
+          <button key={x.id} data-stat-chip={x.id} onClick={() => setOpen(open === x.id ? null : x.id)} className="flex flex-col items-center gap-0.5 active:scale-95 transition-transform" aria-expanded={open === x.id}>
+            <span className={`rounded-full px-3 py-1 text-xs font-black ${x.cls} ${open === x.id ? "ring-1 ring-white/50" : ""}`}>{x.chip}</span>
+            <span className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-500">{x.label}</span>
+          </button>
+        ))}
+      </div>
+      {help && (
+        <p data-stat-help className="max-w-xs rounded-2xl bg-white/[.06] px-3 py-2 text-[12px] font-bold text-slate-300 leading-snug" style={{ animation: "m-in 200ms ease-out both" }}>
+          {help}
+        </p>
+      )}
+    </div>
+  );
+};
+
 /** "Next: …" hint, with a lock. */
 const NextUp: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <p className="self-center inline-flex items-center gap-1.5 rounded-full bg-white/5 px-3 py-1.5 text-[12px] font-black text-slate-400" style={{ boxShadow: "inset 0 0 0 1px rgba(255,255,255,.08)" }}>
@@ -296,19 +320,18 @@ export const Missions: React.FC<{
         <p className="text-[13px] font-bold text-slate-300">
           Real IT problems. Send the right careers!
         </p>
-        <div className="mt-2 flex flex-wrap justify-center gap-1.5 text-xs font-black">
-          <span className="rounded-full bg-amber-400/15 text-amber-200 px-3 py-1">
-            ★ {totalStars(progress)}/{MISSIONS.length * 9}
-          </span>
-          <span className="rounded-full bg-white/10 text-slate-200 px-3 py-1">
-            ✓ {cleared}/{MISSIONS.length - 1}
-          </span>
-          {promoted > 0 && (
-            <span className="rounded-full bg-orange-400/15 text-orange-200 px-3 py-1 inline-flex items-center gap-1">
-              <RankBadge rank={1} size={11} /> {promoted}
-            </span>
-          )}
-        </div>
+        <StatChips
+          stats={[
+            { id: "stars", chip: <>★ {totalStars(progress)}/{MISSIONS.length * 9}</>, label: "stars", cls: "bg-amber-400/15 text-amber-200",
+              help: `Stars earned: up to 3 on each level (Intern, Pro, Expert) of all ${MISSIONS.length} missions, boss included. Your best result on each level counts.` },
+            { id: "solved", chip: <>✓ {cleared}/{MISSIONS.length - 1}</>, label: "solved", cls: "bg-white/10 text-slate-200",
+              help: `Missions solved: how many of the ${MISSIONS.length - 1} ordinary missions you've won at least once. Solve ${BOSS_UNLOCK} to unlock the boss.` },
+            ...(promoted > 0
+              ? [{ id: "promoted", chip: <span className="inline-flex items-center gap-1"><RankBadge rank={1} size={11} /> {promoted}</span>, label: "promoted", cls: "bg-orange-400/15 text-orange-200",
+                  help: "Careers promoted by beating the boss (Junior, Senior, Lead). Promoted careers are stronger, and higher ranks are needed for Rare, Epic and Legendary upgrades." }]
+              : []),
+          ]}
+        />
       </div>
 
       {/* Daily missions and upgrades: two tiles side by side */}
@@ -1267,7 +1290,8 @@ const MissionRun: React.FC<{
     onRecorded(after);
     // A card pack, once a day: ★★★ on any level of a mission (one pack a day for the mission), or
     // beating the boss on a level (Intern a single card, Pro and Expert a booster of 3).
-    const earned = won && !over && (boss || stars === 3);
+    // Packs only for ★★★ (the boss too: Intern 1 card, Pro 2, Expert 3).
+    const earned = won && !over && stars === 3;
     const pack = earned && claimPack(mission.id, level, today);
     setOutcome({
       state: s,
@@ -1364,7 +1388,7 @@ const MissionRun: React.FC<{
       startDisabled={boss && triedToday(level)}
       note={
         boss ? (
-          <p className="text-center text-[12px] font-black text-red-200/90">One try per level a day. Win for a card pack: Intern 1 card, Pro 2, Expert 3!</p>
+          <p className="text-center text-[12px] font-black text-red-200/90">One try per level a day. Win with ★★★ for a card pack: Intern 1 card, Pro 2, Expert 3!</p>
         ) : undefined
       }
     />
@@ -1771,7 +1795,7 @@ const ShiftRun: React.FC<{
   const play = (seed: number, stage: number) => {
     setRun({ seed, stage });
     setBattle(
-      startBattle(shiftMission(seed, stage), fighters, shiftPlan(stage)),
+      startBattle(shiftMission(seed, stage), fighters, { ...shiftPlan(stage), curveball: shiftCurveball(seed, stage) }),
     );
     setPhase("battle");
   };
@@ -2205,9 +2229,11 @@ const Result: React.FC<{
       {won && !pack && !daily && !overqualified && (
         <p className="text-center text-[12px] font-black text-cyan-200/80 rounded-2xl bg-cyan-400/5 border border-cyan-300/20 px-3 py-2 flex items-center justify-center gap-2">
           <MiniPack size={20} />
-          {outcome.packToday
-            ? "Card pack already collected here today (new one tomorrow). Your wins still level up your cards!"
-            : "Get ★★★ for a card pack (1 per mission a day)"}
+          {m.track === "boss"
+            ? "Only ★★★ wins the boss pack. The win still promotes your team: try again tomorrow for the pack!"
+            : outcome.packToday
+              ? "Card pack already collected here today (new one tomorrow). Your wins still level up your cards!"
+              : "Get ★★★ for a card pack (1 per mission a day)"}
         </p>
       )}
       {nextLevelOpened && (

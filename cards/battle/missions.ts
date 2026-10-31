@@ -1,3 +1,4 @@
+import { CURVEBALLS_SET3 } from './curveballsMore';
 import { TrackId } from '../roles';
 import { SkillType } from './types';
 
@@ -247,5 +248,5 @@ const MORE_CURVEBALLS: Record<string, Curveball[]> = {
 
 /** All of a mission's curveballs: its first one and the extra ones. */
 export function curveballsOf(m: Mission): Curveball[] {
-  return [m.curveball, ...(MORE_CURVEBALLS[m.id] ?? [])];
+  return [m.curveball, ...(MORE_CURVEBALLS[m.id] ?? []), ...(CURVEBALLS_SET3[m.id] ?? [])];
 }

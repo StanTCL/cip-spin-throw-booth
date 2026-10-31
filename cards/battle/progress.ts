@@ -218,7 +218,7 @@ export function seedDemoProgress(): void {
     daily: { lastWon: `${y.getFullYear()}-${p(y.getMonth() + 1)}-${p(y.getDate())}`, streak: 3 },
     shiftBest: 12,
     wins: 14,
-    // Ready to upgrade: IT Project Manager and FinTech Developer (Common → Uncommon), Web & Mobile Developer (Explorer → Common).
+    // Ready to upgrade: Game Developer and FinTech Developer (Common → Uncommon), Web & Mobile Developer (Explorer → Common).
     careerWins: { 1: 9, 2: 2, 4: 5, 6: 4, 11: 6, 16: 5, 21: 4 },
     upgrades: {},
   });

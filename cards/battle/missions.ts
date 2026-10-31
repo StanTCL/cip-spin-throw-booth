@@ -65,9 +65,9 @@ export const MISSIONS: Mission[] = [
       { kind: 'clock', text: 'The release date moves up' },
       { kind: 'grow', amount: 5, text: 'A fix breaks something else' },
     ],
-    realLife: 'Software QA Testers track every bug, Developers fix them, and the IT Project Manager keeps the release on schedule.',
-    heroes: [5, 1, 4],
-    curveball: { text: 'Nobody knows which bugs to fix first!', right: 4, wrong: 14, why: 'IT Project Managers set priorities so the team fixes what matters most first.' },
+    realLife: 'Software QA Testers track every bug, Software Engineers fix them, and Web & Mobile Developers check every screen.',
+    heroes: [5, 1, 2],
+    curveball: { text: 'Nobody knows which bugs to fix first!', right: 5, wrong: 14, why: 'Software QA Testers rank bugs by how badly they affect users, so the worst get fixed first.' },
   },
   {
     id: 'messy-sheet', track: 'ai', name: 'The messy spreadsheet', icon: '🗂️',

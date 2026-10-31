@@ -37,7 +37,7 @@ const SKILL_TYPE: Record<string, SkillType> = {
   Virtualisation: 'connect', Wireless: 'connect', Architecture: 'connect',
   'Bug Tracking': 'plan', Communication: 'plan', Delivery: 'plan', Planning: 'plan', 'Problem Solving': 'plan', Troubleshooting: 'plan',
   'Process Design': 'plan', 'Quality Checks': 'plan', Teamwork: 'plan', 'Test Planning': 'plan', Testing: 'plan', Maintenance: 'plan',
-  Reporting: 'plan', 'Responsible AI': 'plan', Storytelling: 'plan', 'UI Thinking': 'plan',
+  Reporting: 'plan', 'Responsible AI': 'plan', 'Game Design': 'plan', Playtesting: 'plan', 'Game Engines': 'build', '3D Graphics': 'build', Storytelling: 'plan', 'UI Thinking': 'plan',
   Blockchain: 'finance', Compliance: 'finance', 'Financial APIs': 'finance', Governance: 'finance', Payments: 'finance', 'Cost Planning': 'finance',
 };
 
@@ -46,7 +46,7 @@ const SKILL_TYPE: Record<string, SkillType> = {
  * is never resisted, and needs 3 rounds to recharge instead of 2.
  */
 export const SIGNATURE: Record<number, string> = {
-  1: 'Debugging', 2: 'Responsive Design', 3: 'RPA Tools', 4: 'Delivery', 5: 'Bug Tracking',
+  1: 'Debugging', 2: 'Responsive Design', 3: 'RPA Tools', 4: 'Game Engines', 5: 'Bug Tracking',
   6: 'Visualisation', 7: 'Modelling', 8: 'Model Training', 9: 'Data Pipelines', 10: 'Prompt Design',
   11: 'Incident Response', 12: 'Firewalls', 13: 'Ethical Hacking', 14: 'Forensics', 15: 'Risk Assessment',
   16: 'Scaling', 17: 'Routing', 18: 'Linux', 19: 'CI/CD', 20: 'Architecture',

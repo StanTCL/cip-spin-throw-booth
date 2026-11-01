@@ -547,68 +547,65 @@ export const Missions: React.FC<{
         </button>
       )}
 
-      {/* Next mission: drawn at random (no list to pick from) */}
+      {/* Next mission (drawn at random), with the boss level along its bottom edge */}
       <MissionDraw
         progress={progress}
         levelsOn={on.levels}
         onPlay={(m) => setMode({ kind: "mission", mission: m })}
-      />
-
-      {/* The boss: hidden until enough missions are cleared, then revealed */}
-      {(() => {
-        const boss = MISSIONS.find((m) => m.id === BOSS_ID)!;
-        if (!bossOpen)
-          return (
-            <div className="rounded-3xl border border-dashed border-red-500/40 bg-red-950/20 px-3 py-2.5 flex items-center gap-3">
-              <IconTile Icon={Skull} colour="#7f1d1d" size={52} />
-              <span className="flex-1 min-w-0">
-                <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-red-300/80">Something big is coming…</span>
-                <span className="mt-1 flex items-center gap-1">
-                  {Array.from({ length: BOSS_UNLOCK }, (_, i) => (
-                    <i key={i} className={`block w-6 h-2 rounded-full ${i < cleared ? "bg-red-500" : "bg-white/15"}`} />
-                  ))}
-                  <span className="ml-1 text-[11px] font-black text-slate-400">
-                    {cleared}/{BOSS_UNLOCK}
+        boss={(() => {
+          const boss = MISSIONS.find((m) => m.id === BOSS_ID)!;
+          const strip = "relative w-full flex items-center gap-3 px-4 py-3 text-left rounded-b-3xl";
+          const stripLook = { borderTop: "1px solid rgba(248,113,113,.22)", background: "rgba(127,29,29,.22)" };
+          if (!bossOpen)
+            return (
+              <div data-boss="locked" className={strip} style={stripLook}>
+                <IconTile Icon={Skull} colour="#7f1d1d" size={38} />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-red-300/80">Boss level · something big is coming</span>
+                  <span className="mt-1 flex items-center gap-1">
+                    {Array.from({ length: BOSS_UNLOCK }, (_, i) => (
+                      <i key={i} className={`block w-6 h-2 rounded-full ${i < cleared ? "bg-red-500" : "bg-white/15"}`} />
+                    ))}
+                    <span className="ml-1 text-[11px] font-black text-slate-400">
+                      {cleared}/{BOSS_UNLOCK} missions
+                    </span>
                   </span>
                 </span>
+                <Lock className="w-5 h-5 text-red-300/70" strokeWidth={2.6} />
+              </div>
+            );
+          const fresh = isNew("boss");
+          const open = LEVEL_ORDER.filter((l) => (!on.levels ? l === "intern" : levelOpen(progress, boss.id, l)));
+          const left = open.filter((l) => !bossTriedToday(progress, l, today)).length;
+          return (
+            <button
+              data-boss="open"
+              onClick={() => {
+                see("boss");
+                setMode({ kind: "mission", mission: boss });
+              }}
+              className={`${strip} active:bg-red-900/30`}
+              style={stripLook}
+            >
+              <ProblemIcon m={boss} size={44} anim={fresh ? "m-bounce 1.2s ease-in-out infinite" : undefined} />
+              <span className="flex-1 min-w-0">
+                <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-[0.2em] text-red-300">
+                  <TriangleAlert className="w-3.5 h-3.5" strokeWidth={2.6} /> {fresh ? "Boss revealed!" : "Boss level"}
+                </span>
+                <span className="block text-[15px] font-black leading-tight truncate">{shortName(boss)}</span>
+                <span data-boss-tries className={`block text-[11px] font-black ${left ? "text-red-200/90" : "text-slate-400"}`}>
+                  {left ? `1 try per level a day · ${left} left today` : "All tries used today · back tomorrow!"}
+                </span>
+                <span className="mt-1 block">
+                  {on.levels ? <LevelChips progress={progress} m={boss} /> : <Stars n={starsOf(progress, boss.id, "intern")} />}
+                </span>
               </span>
-              <Lock className="w-5 h-5 text-red-300/70" strokeWidth={2.6} />
-            </div>
+              <span className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-black uppercase ${left ? "bg-red-500 text-white" : "bg-white/10 text-slate-400"}`}>Fight</span>
+              {fresh && firstNew === "boss" && <NewBadge />}
+            </button>
           );
-        const fresh = isNew("boss");
-        return (
-          <button
-            onClick={() => {
-              see("boss");
-              setMode({ kind: "mission", mission: boss });
-            }}
-            className="relative text-left rounded-3xl px-3 py-3 flex items-center gap-3 active:scale-[0.98] transition-transform"
-            style={{ ...tile("rgba(248,113,113,.6)"), ...(fresh ? { animation: "m-stamp 500ms ease-out both, m-glow 1.6s 500ms ease-in-out infinite" } : {}) }}
-          >
-            <ProblemIcon m={boss} size={58} anim={fresh ? "m-bounce 1.2s ease-in-out infinite" : undefined} />
-            <span className="flex-1 min-w-0">
-              <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-[0.2em] text-red-300">
-                <TriangleAlert className="w-3.5 h-3.5" strokeWidth={2.6} /> {fresh ? "Boss revealed!" : "Boss"}
-              </span>
-              <span className="block text-[16px] font-black leading-tight truncate">{shortName(boss)}</span>
-              {(() => {
-                const open = LEVEL_ORDER.filter((l) => !on.levels ? l === "intern" : levelOpen(progress, boss.id, l));
-                const left = open.filter((l) => !bossTriedToday(progress, l, today)).length;
-                return (
-                  <span data-boss-tries className={`block text-[11px] font-black ${left ? "text-red-200/90" : "text-slate-400"}`}>
-                    {left ? `1 try per level a day · ${left} left today` : "All tries used today · back tomorrow!"}
-                  </span>
-                );
-              })()}
-              <span className="mt-1 block">
-                {on.levels ? <LevelChips progress={progress} m={boss} /> : <Stars n={starsOf(progress, boss.id, "intern")} />}
-              </span>
-            </span>
-            <span className="text-red-200 font-black">▸</span>
-            {fresh && firstNew === "boss" && <NewBadge />}
-          </button>
-        );
-      })()}
+        })()}
+      />
 
       <MissionLog progress={progress} />
 
@@ -665,7 +662,9 @@ const MissionDraw: React.FC<{
   progress: MissionProgress;
   levelsOn: boolean;
   onPlay: (m: Mission) => void;
-}> = ({ progress, levelsOn, onPlay }) => {
+  /** The boss level, shown along the bottom of the panel. */
+  boss?: React.ReactNode;
+}> = ({ progress, levelsOn, onPlay, boss }) => {
   const pool = useMemo(() => MISSIONS.filter((m) => m.id !== BOSS_ID), []);
   const [phase, setPhase] = useState<"idle" | "rolling" | "picked">("idle");
   const [shown, setShown] = useState<Mission>(pool[0]);
@@ -701,10 +700,14 @@ const MissionDraw: React.FC<{
 
   if (phase === "idle")
     return (
+      <div
+        className="relative rounded-3xl flex flex-col"
+        style={{ background: `radial-gradient(120% 90% at 85% 0%, rgba(255,138,61,.20), transparent 60%), ${SURFACE.raised}`, boxShadow: "inset 0 0 0 1.5px rgba(255,138,61,.45), 0 18px 44px -18px rgba(255,138,61,.55)" }}
+      >
       <button
         onClick={roll}
-        className="relative rounded-3xl px-4 py-5 flex flex-col items-center gap-2 active:scale-[0.97] transition-transform"
-        style={{ background: `radial-gradient(120% 90% at 85% 0%, rgba(255,138,61,.20), transparent 60%), ${SURFACE.raised}`, boxShadow: "inset 0 0 0 1.5px rgba(255,138,61,.45), 0 18px 44px -18px rgba(255,138,61,.55)" }}
+        data-draw
+        className="relative w-full px-4 py-5 flex flex-col items-center gap-2 active:scale-[0.97] transition-transform"
       >
         <span className="flex -space-x-3">
           {pool.slice(0, 5).map((x, i) => (
@@ -721,6 +724,8 @@ const MissionDraw: React.FC<{
         </span>
         <span className="text-[12px] font-bold text-slate-300">Tap to get a random IT problem</span>
       </button>
+      {boss}
+      </div>
     );
 
   return (

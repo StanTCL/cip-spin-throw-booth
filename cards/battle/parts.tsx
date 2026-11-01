@@ -162,7 +162,7 @@ export const Coach: React.FC<{ text: string; onOk?: () => void }> = ({ text, onO
   <div className="relative self-center z-20" style={{ animation: 'm-bounce 1.1s ease-in-out infinite' }}>
     <button onClick={onOk} className="rounded-2xl bg-white text-slate-950 px-4 py-2 text-[13px] font-black shadow-xl shadow-white/10 flex items-center gap-2" aria-live="polite">
       {text}
-      {onOk && <span className="rounded-full bg-red-600 text-white px-2 py-0.5 text-[10px] uppercase">OK</span>}
+      {onOk && <span className="rounded-full bg-orange-500 text-slate-950 px-2 py-0.5 text-[10px] uppercase">OK</span>}
     </button>
     <span className="absolute left-1/2 -bottom-1.5 -translate-x-1/2 w-3 h-3 bg-white rotate-45" />
   </div>

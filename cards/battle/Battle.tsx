@@ -519,7 +519,7 @@ export const Battle: React.FC<{
               onClick={() => setSel(f.key)}
               aria-pressed={sel === f.key}
               aria-label={f.name}
-              className={`relative min-w-0 rounded-xl p-1.5 text-left transition-all ${sel === f.key ? "bg-red-600/25 ring-2 ring-red-500 -translate-y-1" : "bg-white/5"}`}
+              className={`relative min-w-0 rounded-xl p-1.5 text-left transition-all ${sel === f.key ? "bg-orange-500/20 ring-2 ring-orange-400 -translate-y-1" : "bg-white/5"}`}
             >
               <div
                 key={lunge?.key === f.key ? lunge.id : 0}
@@ -1048,7 +1048,7 @@ const Curveball: React.FC<{
             </p>
             <button
               onClick={() => onAnswer(right)}
-              className="py-3 rounded-2xl bg-red-600 active:bg-red-500 text-sm font-black uppercase tracking-wider"
+              className="py-3 rounded-2xl bg-orange-500 active:bg-orange-400 text-slate-950 text-sm font-black uppercase tracking-wider"
             >
               Back to the mission ▸
             </button>

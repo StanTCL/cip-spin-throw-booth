@@ -274,7 +274,7 @@ const Album: React.FC<{ list: MyCard[]; explored?: number[]; cardUrl?: (c: strin
   }
   const upgrades = loadProgress().upgrades;
   const tag = (label: string, bg: string) => (
-    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1 rounded text-slate-900 text-[7px] font-black uppercase leading-[11px] whitespace-nowrap" style={{ background: bg }}>
+    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1 rounded text-slate-900 text-[8px] font-black uppercase leading-[11px] whitespace-nowrap" style={{ background: bg }}>
       {label}
     </span>
   );
@@ -311,7 +311,7 @@ const Album: React.FC<{ list: MyCard[]; explored?: number[]; cardUrl?: (c: strin
                 const slot = (
                   <>
                     <span className="text-sm font-black text-slate-600">?</span>
-                    <span className="text-[7px] font-bold leading-tight text-slate-600">{r.name}</span>
+                    <span className="text-[8px] font-bold leading-tight text-slate-500">{r.name}</span>
                   </>
                 );
                 const cls = 'aspect-[2/3] rounded-md border border-dashed border-white/15 bg-white/[0.03] flex flex-col items-center justify-center gap-0.5 p-0.5 text-center';
@@ -329,11 +329,11 @@ const Album: React.FC<{ list: MyCard[]; explored?: number[]; cardUrl?: (c: strin
               const best = up && EDITIONS.indexOf(up) > EDITIONS.indexOf(got.edition) ? up : got.edition;
               const ed = EDITION_STYLE[best];
               const inner = (
-                <div className="relative rounded-md p-[2px]" style={{ background: `linear-gradient(150deg, ${ed.colour}, ${ed.colour2})` }}>
+                <div className="relative rounded-md p-[2px]" style={{ background: `linear-gradient(150deg, ${ed.colour}, ${ed.colour2})`, boxShadow: best === 'epic' || best === 'legendary' ? `0 0 12px ${ed.colour}aa` : undefined }}>
                   <AlbumArt role={r.id} />
                   {tag(ed.name, ed.colour)}
                   {got.n > 1 && (
-                    <span className="absolute -top-1.5 -right-1.5 px-1 rounded-full bg-white text-slate-900 text-[9px] font-black leading-[14px]">×{got.n}</span>
+                    <span className="absolute -top-1.5 -right-1.5 px-1 rounded-full bg-white text-slate-900 text-[10px] font-black leading-[14px]">×{got.n}</span>
                   )}
                 </div>
               );
@@ -361,7 +361,7 @@ const AlbumArt: React.FC<{ role: number }> = ({ role }) => {
       {i < srcs.length ? (
         <img src={srcs[i]} alt="" draggable={false} onError={() => setI(i + 1)} className="absolute inset-0 w-full h-full object-cover" />
       ) : (
-        <div className="absolute inset-0 flex items-center justify-center p-0.5 text-center text-[7px] font-black uppercase leading-tight">{r.name}</div>
+        <div className="absolute inset-0 flex items-center justify-center p-0.5 text-center text-[8px] font-black uppercase leading-tight">{r.name}</div>
       )}
     </div>
   );
@@ -416,7 +416,7 @@ const CareerPeek: React.FC<{ roleId: number; onClose: () => void; onQuiz: () => 
           </p>
         )}
         {quizLeft > 0 ? (
-          <button onClick={onQuiz} className="py-3 rounded-2xl bg-red-600 active:bg-red-500 text-sm font-black uppercase tracking-wider">
+          <button onClick={onQuiz} className="py-3 rounded-2xl bg-orange-500 active:bg-orange-400 text-slate-950 text-sm font-black uppercase tracking-wider">
             🧠 Unlock it with a quiz · {quizLeft} left today
           </button>
         ) : (
@@ -633,7 +633,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
         <button
           onClick={startQuiz}
           disabled={quizLeft <= 0}
-          className="rounded-2xl border border-cyan-300/50 bg-gradient-to-r from-cyan-500/20 to-cyan-400/5 px-3 py-2.5 text-left flex items-center gap-3 active:scale-[0.98] transition-transform disabled:opacity-60"
+          className="rounded-2xl bg-[#0D1220] shadow-[inset_0_0_0_1px_rgba(148,163,184,.12)] px-3 py-2.5 text-left flex items-center gap-3 active:scale-[0.98] transition-transform disabled:opacity-60"
         >
           <IconTile Icon={Brain} colour="#22d3ee" size={44} />
           <span className="flex-1 leading-snug">
@@ -655,7 +655,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
               className={`rounded-xl px-1 py-1.5 text-[11px] leading-tight font-black uppercase tracking-wide transition-colors ${
-                tab === t.id ? 'bg-red-600 text-white shadow-lg shadow-red-600/30' : 'text-slate-400 active:bg-white/10'
+                tab === t.id ? 'bg-[#1C2540] text-white shadow-[inset_0_0_0_1.5px_rgba(255,138,61,.55)]' : 'text-slate-400 active:bg-white/10'
               }`}
             >
               {t.label}
@@ -749,7 +749,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
       <div className="fixed left-0 right-0 bottom-0 z-20 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-slate-950/90 backdrop-blur border-t border-white/10">
         <div className="max-w-md mx-auto flex flex-col gap-1.5">
           <div className="flex gap-2">
-            <button onClick={savePicture} disabled={saving === 'busy'} className={`${btn} bg-red-600 active:bg-red-500 disabled:opacity-60`}>
+            <button onClick={savePicture} disabled={saving === 'busy'} className={`${btn} bg-white/10 active:bg-white/20 disabled:opacity-60`}>
               {saving === 'busy' ? 'Saving…' : 'Save as a picture'}
             </button>
             <button onClick={saveLink} className={`${btn} bg-white/10 active:bg-white/20`}>

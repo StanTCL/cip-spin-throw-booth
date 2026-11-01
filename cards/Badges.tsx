@@ -167,7 +167,7 @@ export const BadgeIcon: React.FC<{ id: BadgeId; tier: Tier; size?: number; onCli
     </span>
     {tier === 2 && (
       <span
-        className="rounded px-1 text-[7px] font-black uppercase leading-[11px] text-slate-950"
+        className="rounded px-1 text-[8px] font-black uppercase leading-[11px] text-slate-950"
         style={{ background: tier === 2 ? 'linear-gradient(90deg,#fef08a,#f59e0b)' : 'linear-gradient(90deg,#f1f5f9,#94a3b8)' }}
       >
         Master

@@ -7,7 +7,7 @@ import { randomRole, roleById } from "../roles";
 import type { MyCard } from "../Collection";
 import { Battle } from "./Battle";
 import { CardPack, PackPicture, XpBonus, type PackCard, type PackRarity } from "./Pack";
-import { GOAL_LOOK, IconTile, LevelMark, MiniPack, Ribbon, Ring, StarRow } from "./polish";
+import { GOAL_LOOK, IconTile, LevelMark, MiniPack, Ribbon, Ring, StarRow, SURFACE, tile } from "./polish";
 import { BookOpen, Brain, Briefcase, CalendarCheck, ChevronsUp, Clock, Dices, Flame, Gift, Infinity as InfinityIcon, Lock, LockOpen, Play, Skull, Star, TriangleAlert } from "lucide-react";
 import { claimDaily, dailyStatus, dailyTick, untilMidnight, type DailyDone, type Open } from "./dailyMissions";
 import { pendingPrizes, type Prize } from "./shiftBoard";
@@ -187,7 +187,7 @@ const StatChips: React.FC<{ stats: { id: string; chip: React.ReactNode; label: s
         {stats.map((x) => (
           <button key={x.id} data-stat-chip={x.id} onClick={() => setOpen(open === x.id ? null : x.id)} className="flex flex-col items-center gap-0.5 active:scale-95 transition-transform" aria-expanded={open === x.id}>
             <span className={`rounded-full px-3 py-1 text-xs font-black ${x.cls} ${open === x.id ? "ring-1 ring-white/50" : ""}`}>{x.chip}</span>
-            <span className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-500">{x.label}</span>
+            <span className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-500">{x.label}</span>
           </button>
         ))}
       </div>
@@ -232,6 +232,8 @@ export const Missions: React.FC<{
   const [seen, setSeen] = useState<Feature[]>(seenFeatures);
   const on = features(progress);
   const isNew = (f: Feature) => on[f] && !seen.includes(f);
+  /** Only one NEW tag at a time: the first new thing, top to bottom. */
+  const firstNew = (["levels", "daily", "shift", "boss"] as Feature[]).find((f) => isNew(f));
   const see = (f: Feature) => {
     markSeen(f);
     setSeen(seenFeatures());
@@ -340,10 +342,7 @@ export const Missions: React.FC<{
           data-daily-missions
           onClick={() => setDailyOpen(true)}
           className="relative rounded-3xl p-3 text-left flex flex-col gap-2 active:scale-[0.97] transition-transform overflow-hidden"
-          style={{
-            background: "linear-gradient(160deg, rgba(56,189,248,.18), rgba(16,185,129,.08) 60%, rgba(2,6,23,.4))",
-            boxShadow: dm.allDone && !dm.claimed ? "inset 0 0 0 1.5px #34d399, 0 0 24px -6px #34d399" : "inset 0 0 0 1px rgba(125,211,252,.3)",
-          }}
+          style={tile(dm.allDone && !dm.claimed ? "#34d399" : undefined)}
         >
           <span className="flex items-center gap-2.5">
             <Ring value={dm.doneCount / 3} size={50} colour={dm.claimed ? "#64748b" : "#34d399"}>
@@ -372,10 +371,7 @@ export const Missions: React.FC<{
           <button
             onClick={() => setUpgrading(true)}
             className="relative rounded-3xl p-3 text-left flex flex-col gap-2 active:scale-[0.97] transition-transform overflow-hidden"
-            style={{
-              background: "linear-gradient(160deg, rgba(245,158,11,.2), rgba(239,68,68,.08) 60%, rgba(2,6,23,.4))",
-              boxShadow: canUpgrade ? "inset 0 0 0 1.5px #fbbf24, 0 0 24px -6px #f59e0b" : "inset 0 0 0 1px rgba(251,191,36,.25)",
-            }}
+            style={tile(canUpgrade ? "#fbbf24" : undefined)}
           >
             <span className="flex items-center gap-2.5">
               <IconTile Icon={ChevronsUp} colour="#f59e0b" size={50} />
@@ -402,7 +398,8 @@ export const Missions: React.FC<{
           .size < 3 && (
           <button
             onClick={onUnlockMore}
-            className="rounded-2xl border border-cyan-300/40 bg-cyan-400/10 px-3 py-2.5 text-left flex items-center gap-3 active:scale-[0.98] transition-transform"
+            className="rounded-2xl px-3 py-2.5 text-left flex items-center gap-3 active:scale-[0.98] transition-transform"
+            style={tile()}
           >
             <IconTile Icon={Brain} colour="#22d3ee" size={40} />
             <span className="flex-1 text-[13px] font-black leading-snug text-cyan-100">
@@ -438,11 +435,11 @@ export const Missions: React.FC<{
           className="relative rounded-3xl px-3 pt-3.5 pb-2.5 flex flex-col items-center gap-2.5"
           style={{
             animation: "m-stamp 450ms ease-out both",
-            background: "linear-gradient(165deg, rgba(249,115,22,.22), rgba(239,68,68,.08) 55%, rgba(2,6,23,.4))",
-            boxShadow: "inset 0 0 0 1.5px rgba(251,146,60,.55), 0 0 28px -10px #f97316",
+            background: SURFACE.raised,
+            boxShadow: "inset 0 0 0 1.5px rgba(251,146,60,.45)",
           }}
         >
-          <NewBadge />
+          {firstNew === "levels" && <NewBadge />}
           <span className="flex items-center gap-2 text-[17px] font-black italic uppercase tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-red-400 via-orange-300 to-amber-200 pr-1">
             <LockOpen className="w-5 h-5 text-orange-300" strokeWidth={2.6} /> Levels unlocked!
           </span>
@@ -452,8 +449,8 @@ export const Missions: React.FC<{
                 key={l}
                 className="rounded-2xl py-2.5 flex flex-col items-center gap-1.5"
                 style={{
-                  background: `linear-gradient(180deg, ${LEVELS[l].colour}2e, ${LEVELS[l].colour}0a)`,
-                  boxShadow: `inset 0 0 0 1.5px ${LEVELS[l].colour}77`,
+                  background: SURFACE.panel,
+                  boxShadow: `inset 0 0 0 1px ${LEVELS[l].colour}55`,
                   animation: `m-star 450ms ${200 + i * 150}ms cubic-bezier(.2,.9,.3,1.3) both`,
                 }}
               >
@@ -483,10 +480,7 @@ export const Missions: React.FC<{
             setMode({ kind: "daily", daily });
           }}
           className="relative text-left rounded-3xl px-3 py-3 flex items-center gap-3 active:scale-[0.98] transition-transform"
-          style={{
-            background: "linear-gradient(120deg, rgba(34,211,238,.2), rgba(14,165,233,.08) 50%, rgba(217,70,239,.14))",
-            boxShadow: dailyDone ? "inset 0 0 0 1px rgba(103,232,249,.3)" : "inset 0 0 0 1.5px rgba(103,232,249,.6), 0 0 26px -10px #22d3ee",
-          }}
+          style={tile(dailyDone ? undefined : "rgba(103,232,249,.45)")}
         >
           <ProblemIcon m={daily.mission} size={52} />
           <span className="flex-1 min-w-0">
@@ -516,11 +510,11 @@ export const Missions: React.FC<{
             ) : (
               <span className="flex flex-col items-center gap-1">
                 <MiniPack size={26} glow />
-                <span className="rounded-full bg-cyan-300 text-slate-950 px-3 py-1 text-[11px] font-black uppercase">Play</span>
+                <span className="rounded-full bg-orange-500 text-slate-950 px-3 py-1 text-[11px] font-black uppercase">Play</span>
               </span>
             )}
           </span>
-          {isNew("daily") && <NewBadge />}
+          {firstNew === "daily" && <NewBadge />}
         </button>
       )}
 
@@ -532,7 +526,7 @@ export const Missions: React.FC<{
             setMode({ kind: "shift" });
           }}
           className="relative text-left rounded-3xl px-3 py-2.5 flex items-center gap-3 active:scale-[0.98] transition-transform"
-          style={{ background: "linear-gradient(120deg, rgba(192,38,211,.22), rgba(124,58,237,.08))", boxShadow: "inset 0 0 0 1px rgba(232,121,249,.4)" }}
+          style={tile()}
         >
           <IconTile Icon={InfinityIcon} colour="#e879f9" size={52} />
           <span className="flex-1 min-w-0">
@@ -549,7 +543,7 @@ export const Missions: React.FC<{
             </span>
           </span>
           <span className="text-fuchsia-200 font-black">▸</span>
-          {isNew("shift") && <NewBadge />}
+          {firstNew === "shift" && <NewBadge />}
         </button>
       )}
 
@@ -588,8 +582,8 @@ export const Missions: React.FC<{
               see("boss");
               setMode({ kind: "mission", mission: boss });
             }}
-            className="relative text-left rounded-3xl border-2 border-red-500/70 bg-gradient-to-r from-red-600/30 to-orange-500/10 px-3 py-3 flex items-center gap-3 active:scale-[0.98] transition-transform"
-            style={fresh ? { animation: "m-stamp 500ms ease-out both, m-glow 1.6s 500ms ease-in-out infinite" } : undefined}
+            className="relative text-left rounded-3xl px-3 py-3 flex items-center gap-3 active:scale-[0.98] transition-transform"
+            style={{ ...tile("rgba(248,113,113,.6)"), ...(fresh ? { animation: "m-stamp 500ms ease-out both, m-glow 1.6s 500ms ease-in-out infinite" } : {}) }}
           >
             <ProblemIcon m={boss} size={58} anim={fresh ? "m-bounce 1.2s ease-in-out infinite" : undefined} />
             <span className="flex-1 min-w-0">
@@ -611,7 +605,7 @@ export const Missions: React.FC<{
               </span>
             </span>
             <span className="text-red-200 font-black">▸</span>
-            {fresh && <NewBadge />}
+            {fresh && firstNew === "boss" && <NewBadge />}
           </button>
         );
       })()}
@@ -710,7 +704,7 @@ const MissionDraw: React.FC<{
       <button
         onClick={roll}
         className="relative rounded-3xl px-4 py-5 flex flex-col items-center gap-2 active:scale-[0.97] transition-transform"
-        style={{ background: "linear-gradient(150deg, rgba(220,38,38,.3), rgba(249,115,22,.14) 50%, rgba(251,191,36,.08))", boxShadow: "inset 0 0 0 1.5px rgba(251,146,60,.6), 0 0 30px -12px #f97316" }}
+        style={{ background: `radial-gradient(120% 90% at 85% 0%, rgba(255,138,61,.20), transparent 60%), ${SURFACE.raised}`, boxShadow: "inset 0 0 0 1.5px rgba(255,138,61,.45), 0 18px 44px -18px rgba(255,138,61,.55)" }}
       >
         <span className="flex -space-x-3">
           {pool.slice(0, 5).map((x, i) => (
@@ -743,7 +737,7 @@ const MissionDraw: React.FC<{
         <>
           <span className="flex items-center gap-1.5">
             <span
-              className="text-[9px] font-black tracking-wider rounded px-1.5 py-0.5"
+              className="text-[10px] font-black tracking-wider rounded px-1.5 py-0.5"
               style={{ background: `${missionColour(m)}30`, color: missionColour(m), filter: "brightness(1.3)" }}
             >
               {missionTag(m)}
@@ -753,7 +747,7 @@ const MissionDraw: React.FC<{
                 {TYPES[t].icon}
               </span>
             ))}
-            {isNewOne && <span className="rounded-full bg-emerald-400 text-slate-950 px-1.5 text-[9px] font-black uppercase">New</span>}
+            {isNewOne && <span className="rounded-full bg-emerald-400 text-slate-950 px-1.5 text-[10px] font-black uppercase">New</span>}
           </span>
           <span className="text-[19px] font-black leading-tight">{shortName(m)}</span>
           {levelsOn ? <LevelChips progress={progress} m={m} /> : <Stars n={starsOf(progress, m.id, "intern")} />}
@@ -1005,7 +999,7 @@ const DailyMissions: React.FC<{
         <Ring value={st.doneCount / 3} size={84} stroke={7}>
           <span className="flex flex-col items-center leading-none">
             <span className="text-2xl font-black tabular-nums">{st.doneCount}/3</span>
-            <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 mt-0.5">done</span>
+            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 mt-0.5">done</span>
           </span>
         </Ring>
         <div className="flex-1 min-w-0">
@@ -1534,7 +1528,7 @@ const LevelPicker: React.FC<{
                 </span>
               )}
             </span>
-            <span className="block text-[9px] font-bold text-slate-400">
+            <span className="block text-[10px] font-bold text-slate-400">
               {LEVELS[l].powerCap === Infinity
                 ? "Any team"
                 : `Team ⚡${LEVELS[l].powerCap} max`}
@@ -1686,7 +1680,7 @@ const TeamPick: React.FC<{
               onClick={() => toggle(f.key)}
               aria-pressed={pos >= 0}
               aria-label={f.name}
-              className={`relative min-w-0 text-left rounded-xl p-1.5 transition-all ${pos >= 0 ? "bg-red-600/25 ring-2 ring-red-500 -translate-y-0.5" : "bg-white/5 active:bg-white/10"}`}
+              className={`relative min-w-0 text-left rounded-xl p-1.5 transition-all ${pos >= 0 ? "bg-orange-500/20 ring-2 ring-orange-400 -translate-y-0.5" : "bg-white/5 active:bg-white/10"}`}
             >
               <Art
                 f={f}
@@ -1702,7 +1696,7 @@ const TeamPick: React.FC<{
                 </span>
               )}
               {pos >= 0 && (
-                <span className="absolute top-0.5 right-0.5 w-6 h-6 rounded-full bg-red-600 text-xs font-black flex items-center justify-center shadow-lg">
+                <span className="absolute top-0.5 right-0.5 w-6 h-6 rounded-full bg-orange-500 text-slate-950 text-xs font-black flex items-center justify-center shadow-lg">
                   {pos + 1}
                 </span>
               )}
@@ -1727,7 +1721,7 @@ const TeamPick: React.FC<{
                   {f.moves.map((mv, i) => (
                     <span
                       key={i}
-                      className="text-[9px]"
+                      className="text-[10px]"
                       style={{
                         opacity:
                           mv.type === banned

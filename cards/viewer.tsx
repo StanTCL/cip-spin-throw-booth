@@ -582,7 +582,7 @@ const Home: React.FC<{ badCode: boolean }> = ({ badCode }) => {
       )}
       {saved.length > 0 || hasExplored ? <Collection list={saved} cardUrl={cardUrl} addCard={form} /> : form}
 
-      <p className={`text-xs text-slate-500 text-center ${saved.length > 0 || hasExplored ? 'pb-[calc(8.5rem+env(safe-area-inset-bottom))]' : ''}`}>
+      <p className={`text-xs text-slate-500 text-center ${saved.length > 0 || hasExplored ? 'pb-[calc(6rem+env(safe-area-inset-bottom))]' : ''}`}>
         Played Spin &amp; Throw at the Common ICT Programme booth? Your code was on the screen with the QR code.
       </p>
     </div>

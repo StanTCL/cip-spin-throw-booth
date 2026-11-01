@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { toBlob } from 'html-to-image';
-import { Brain, Compass, Gem, Lightbulb, Star, Target, Trophy } from 'lucide-react';
+import { Brain, Compass, Gamepad2, Gem, Hexagon, Layers, Lightbulb, Share2, Star, Target, Trophy, X } from 'lucide-react';
 import Quest from './Quest';
 import { logPhoneUnlock } from './phoneStats';
 import { dailyTick } from './battle/dailyMissions';
@@ -441,16 +441,36 @@ const CareerPeek: React.FC<{ roleId: number; onClose: () => void; onQuiz: () => 
 type Tab = 'cards' | 'diplomas' | 'milestones' | 'missions';
 const TAB_KEY = 'cipCollectionTab';
 
+/** Play (Missions) opens first on each visit; the tab is remembered only within a visit. */
 function readTab(): Tab {
   try {
-    // "Play Missions" on a card page opens the collection on the Missions tab.
     if (new URLSearchParams(window.location.search).get('play') === 'missions') return 'missions';
-    const t = localStorage.getItem(TAB_KEY);
-    return t === 'diplomas' || t === 'milestones' || t === 'missions' ? t : 'cards';
+    const t = sessionStorage.getItem(TAB_KEY);
+    return t === 'cards' || t === 'diplomas' || t === 'milestones' ? t : 'missions';
   } catch {
-    return 'cards';
+    return 'missions';
   }
 }
+
+/** The thin row at the top: the logo, stars, careers, and saving (share). */
+const TopBar: React.FC<{ stars: number; careers: number; onShare: () => void }> = ({ stars, careers, onShare }) => (
+  <div className="flex items-center justify-between gap-2">
+    <span className="text-[19px] font-black italic tracking-tight leading-none">
+      ./level_up<span className="text-orange-400">IT</span>
+    </span>
+    <span className="flex items-center gap-1.5">
+      <span className="flex items-center gap-1 rounded-full bg-[#141B2E] px-2.5 py-1.5 text-[13px] font-black tabular-nums" aria-label={`${stars} stars`}>
+        <Star className="w-3.5 h-3.5 fill-amber-300 text-amber-300" /> {stars}
+      </span>
+      <span className="flex items-center gap-1 rounded-full bg-[#141B2E] px-2.5 py-1.5 text-[13px] font-black tabular-nums" aria-label={`${careers} of ${ROLES.length} careers`}>
+        <Layers className="w-3.5 h-3.5 text-slate-400" /> {careers}/{ROLES.length}
+      </span>
+      <button onClick={onShare} aria-label="Save my cards" data-share className="w-11 h-11 rounded-xl bg-[#141B2E] flex items-center justify-center active:bg-[#1C2540]">
+        <Share2 className="w-5 h-5 text-slate-300" />
+      </button>
+    </span>
+  </div>
+);
 
 const Title: React.FC<{ list: MyCard[]; explored?: number[] }> = ({ list, explored = [] }) => {
   const booth = new Set(list.map(({ c }) => decodeCard(c)!.roleId));
@@ -513,6 +533,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   const [saving, setSaving] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
   const [exporting, setExporting] = useState(false);
   const [linkMsg, setLinkMsg] = useState('');
+  const [shareOpen, setShareOpen] = useState(false);
   const [tab, setTabState] = useState<Tab>(readTab);
   const [peek, setPeek] = useState<number | null>(null);
   const [quiz, setQuiz] = useState<number | null>(null);
@@ -540,7 +561,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   const setTab = (t: Tab) => {
     setTabState(t);
     try {
-      localStorage.setItem(TAB_KEY, t);
+      sessionStorage.setItem(TAB_KEY, t);
     } catch {
       /* ignore */
     }
@@ -617,56 +638,35 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
     }
   };
 
-  const tabs: { id: Tab; label: string; count: string }[] = [
-    { id: 'cards', label: 'Cards', count: String(list.length + homeOnly.length) },
-    { id: 'diplomas', label: 'Diplomas', count: `${careers}/${ROLES.length}` },
-    { id: 'milestones', label: 'Goals', count: `${ms.filter((m) => m.got).length}/${ms.length}` },
-    { id: 'missions', label: 'Missions', count: `★${totalStars(loadProgress())}` },
+  const tabs: { id: Tab; label: string; Icon: typeof Star; count: string }[] = [
+    { id: 'missions', label: 'Play', Icon: Gamepad2, count: '' },
+    { id: 'cards', label: 'Cards', Icon: Layers, count: String(list.length + homeOnly.length) },
+    { id: 'diplomas', label: 'Badges', Icon: Hexagon, count: '' },
+    { id: 'milestones', label: 'Goals', Icon: Target, count: `${ms.filter((m) => m.got).length}/${ms.length}` },
   ];
   const btn = 'flex-1 px-3 py-3 rounded-2xl text-xs font-black uppercase tracking-wider';
   return (
     <div className="w-full flex flex-col gap-4">
-      <Title list={list} explored={explored} />
-
-      {/* The career quiz, right at the top */}
-      {notOwned.length > 0 && (
-        <button
-          onClick={startQuiz}
-          disabled={quizLeft <= 0}
-          className="rounded-2xl bg-[#0D1220] shadow-[inset_0_0_0_1px_rgba(148,163,184,.12)] px-3 py-2.5 text-left flex items-center gap-3 active:scale-[0.98] transition-transform disabled:opacity-60"
-        >
-          <IconTile Icon={Brain} colour="#22d3ee" size={44} />
-          <span className="flex-1 leading-snug">
-            <span className="block text-[15px] font-black text-cyan-100">Career quiz</span>
-            <span className="block text-[12px] font-bold text-slate-300">
-              {quizLeft > 0 ? `Answer 3 questions to unlock a new career · ${quizLeft} of ${QUIZ_PER_DAY} left today` : `All ${QUIZ_PER_DAY} quiz unlocks used today: more tomorrow!`}
-            </span>
-          </span>
-          {quizLeft > 0 && <span className="text-cyan-200 text-lg font-black">▸</span>}
-        </button>
-      )}
-
-      <div role="tablist" className="sticky top-0 z-10 -mx-1 px-1 py-1.5 bg-slate-950/95 backdrop-blur">
-        <div className="grid grid-cols-4 gap-1 rounded-2xl bg-white/5 p-1">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
-              className={`rounded-xl px-1 py-1.5 text-[11px] leading-tight font-black uppercase tracking-wide transition-colors ${
-                tab === t.id ? 'bg-[#1C2540] text-white shadow-[inset_0_0_0_1.5px_rgba(255,138,61,.55)]' : 'text-slate-400 active:bg-white/10'
-              }`}
-            >
-              {t.label}
-              <span className={`block text-[10px] tabular-nums ${tab === t.id ? 'text-white/80' : 'text-slate-500'}`}>{t.count}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      <TopBar stars={totalStars(loadProgress())} careers={careers} onShare={() => setShareOpen(true)} />
 
       {tab === 'cards' && (
         <div className="flex flex-col gap-4" role="tabpanel">
+          {notOwned.length > 0 && (
+            <button
+              onClick={startQuiz}
+              disabled={quizLeft <= 0}
+              className="rounded-2xl bg-[#0D1220] shadow-[inset_0_0_0_1px_rgba(148,163,184,.12)] px-3 py-2.5 text-left flex items-center gap-3 active:scale-[0.98] transition-transform disabled:opacity-60"
+            >
+              <IconTile Icon={Brain} colour="#22d3ee" size={44} />
+              <span className="flex-1 leading-snug">
+                <span className="block text-[15px] font-black text-cyan-100">Career quiz</span>
+                <span className="block text-[12px] font-bold text-slate-300">
+                  {quizLeft > 0 ? `Answer 3 questions to unlock a new career · ${quizLeft} of ${QUIZ_PER_DAY} left today` : `All ${QUIZ_PER_DAY} quiz unlocks used today: more tomorrow!`}
+                </span>
+              </span>
+              {quizLeft > 0 && <span className="text-cyan-200 text-lg font-black">▸</span>}
+            </button>
+          )}
           <div className="flex justify-center gap-1 text-[11px] font-black uppercase tracking-wider">
             {(
               [
@@ -685,7 +685,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
           </div>
           {view === 'set' && careers < ROLES.length && (
             <p className="text-center text-[12px] font-black text-cyan-200">
-              {quizLeft > 0 ? <>🧠 Quiz unlocks today: {quizLeft} of {QUIZ_PER_DAY} left · tap a ? to try</> : <>Tap a ? to see the career · win more in Missions</>}
+              Tap a ? to see the career{quizLeft > 0 ? ' and unlock it with the quiz' : ' · win more in Play'}
             </p>
           )}
           {view === 'set' ? (
@@ -714,7 +714,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
         <div className="flex flex-col gap-3" role="tabpanel">
           <Milestones list={list} explored={explored} />
           <p className="text-[11px] text-slate-500 text-center leading-snug px-3">
-            Your cards are kept on this phone. <b className="text-slate-400">Save my link</b> brings them all back on any phone, even if this browser is cleared. It moves them there, so keep the link to yourself.
+            Your cards are kept on this phone. <b className="text-slate-400">Save my link</b> (the share button at the top) brings them all back on any phone, even if this browser is cleared. It moves them there, so keep the link to yourself.
           </p>
         </div>
       )}
@@ -745,22 +745,64 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
       )}
       {quiz !== null && <Quest roleId={quiz} onClose={() => setQuiz(null)} onUnlocked={unlocked} />}
 
-      {/* Always at hand: saving, at the bottom of the screen. */}
-      <div className="fixed left-0 right-0 bottom-0 z-20 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-slate-950/90 backdrop-blur border-t border-white/10">
-        <div className="max-w-md mx-auto flex flex-col gap-1.5">
-          <div className="flex gap-2">
-            <button onClick={savePicture} disabled={saving === 'busy'} className={`${btn} bg-white/10 active:bg-white/20 disabled:opacity-60`}>
+      {/* Saving: a sheet from the share button at the top. */}
+      {shareOpen && (
+        <div className="fixed inset-0 z-30 flex items-end justify-center bg-slate-950/70 backdrop-blur-sm" onClick={() => setShareOpen(false)}>
+          <div
+            role="dialog"
+            aria-label="Save my cards"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-t-3xl bg-[#0D1220] shadow-[inset_0_1px_0_rgba(148,163,184,.15)] px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-3"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-black">Save my cards</h3>
+              <button onClick={() => setShareOpen(false)} aria-label="Close" className="w-10 h-10 rounded-xl flex items-center justify-center active:bg-white/10">
+                <X className="w-5 h-5 text-slate-400" />
+              </button>
+            </div>
+            <button onClick={savePicture} disabled={saving === 'busy'} className={`${btn} bg-orange-500 active:bg-orange-400 text-slate-950 disabled:opacity-60`}>
               {saving === 'busy' ? 'Saving…' : 'Save as a picture'}
             </button>
+            <p className="text-[12px] text-slate-400 -mt-1 px-1">All your cards and badges on one picture, to keep or share.</p>
             <button onClick={saveLink} className={`${btn} bg-white/10 active:bg-white/20`}>
               Save my link
             </button>
+            <p className="text-[12px] text-slate-400 -mt-1 px-1">Brings your cards back on any phone. Keep it to yourself: it moves the cards to whoever opens it.</p>
+            {saving === 'done' && <p className="text-xs font-semibold text-emerald-300 text-center">Saved. Look in your photos or downloads.</p>}
+            {saving === 'failed' && <p className="text-xs font-semibold text-amber-300 text-center">Couldn't save the picture here. Take a screenshot instead.</p>}
+            {linkMsg && <p className="text-xs font-semibold text-emerald-300 text-center">{linkMsg}</p>}
           </div>
-          {saving === 'done' && <p className="text-xs font-semibold text-emerald-300 text-center">Saved. Look in your photos or downloads.</p>}
-          {saving === 'failed' && <p className="text-xs font-semibold text-amber-300 text-center">Couldn't save the picture here. Take a screenshot instead.</p>}
-          {linkMsg && <p className="text-xs font-semibold text-emerald-300 text-center">{linkMsg}</p>}
         </div>
-      </div>
+      )}
+
+      {/* The tab bar, at the thumb. */}
+      <nav role="tablist" aria-label="Sections" className="fixed left-0 right-0 bottom-0 z-20 bg-[#0D1220]/95 backdrop-blur border-t border-white/10 pb-[env(safe-area-inset-bottom)]">
+        <div className="max-w-md mx-auto grid grid-cols-4">
+          {tabs.map((t) => {
+            const on = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={on}
+                data-tab={t.id}
+                onClick={() => {
+                  setTab(t.id);
+                  window.scrollTo({ top: 0 });
+                }}
+                className={`relative flex flex-col items-center gap-0.5 pt-2.5 pb-2 text-[11px] font-black transition-colors ${on ? 'text-orange-400' : 'text-slate-400 active:text-white'}`}
+              >
+                {on && <span className="absolute top-0 h-[3px] w-8 rounded-b-full bg-orange-400" />}
+                <t.Icon className="w-6 h-6" strokeWidth={on ? 2.4 : 2} fill={on && t.id === 'missions' ? 'rgba(251,146,60,.2)' : 'none'} />
+                <span className="flex items-center gap-1">
+                  {t.label}
+                  {t.count && <span className={`tabular-nums text-[10px] ${on ? 'text-orange-300/80' : 'text-slate-500'}`}>{t.count}</span>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 };

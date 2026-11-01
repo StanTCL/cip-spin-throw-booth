@@ -64,6 +64,11 @@ export function loadProgress(): MissionProgress {
   return empty();
 }
 
+/** Write the whole progress (used when a saved link brings progress from another phone). */
+export function replaceProgress(p: MissionProgress): void {
+  save(p);
+}
+
 function save(p: MissionProgress) {
   try {
     localStorage.setItem(KEY, JSON.stringify(p));

@@ -8,6 +8,7 @@ import { IconTile } from './battle/polish';
 import { BadgeCelebrations, BadgeShelf } from './Badges';
 import Missions, { DailyToast, RankBadge } from './battle/Missions';
 import { loadProgress, totalStars } from './battle/progress';
+import { encodeProgress, linkOutOfDate, markLinkSaved } from './battle/progressLink';
 import { addExplorer, explorerCards, EXPLORER_STYLE, QUIZ_PER_DAY, quizUnlocksLeft, useQuizUnlock as countQuizUnlock } from './explorer';
 import { thumbSources } from './HoloCard';
 import { phoneKeyParam } from './ownership';
@@ -33,9 +34,11 @@ export interface MyCard {
 export function collectionLink(list: MyCard[], explored: number[] = []): string {
   const m = list.map(({ c, w }) => (w ? `${c}~${w}` : c)).join('.');
   const e = explored.length ? `&e=${explored.join('.')}` : '';
+  // Missions progress (stars, stages, promotions, upgrades), so master badges travel too.
+  const g = encodeProgress(loadProgress());
   // The phone id that owns the cards: opening the link on another phone moves them there.
   const k = phoneKeyParam();
-  return `${window.location.origin}${window.location.pathname}?m=${m}${e}${k ? `&k=${k}` : ''}`;
+  return `${window.location.origin}${window.location.pathname}?m=${m}${e}${g ? `&g=${g}` : ''}${k ? `&k=${k}` : ''}`;
 }
 
 export function parseCollection(m: string): MyCard[] {
@@ -453,7 +456,7 @@ function readTab(): Tab {
 }
 
 /** The thin row at the top: the logo, stars, careers, and saving (share). */
-const TopBar: React.FC<{ stars: number; careers: number; onShare: () => void }> = ({ stars, careers, onShare }) => (
+const TopBar: React.FC<{ stars: number; careers: number; stale: boolean; onShare: () => void }> = ({ stars, careers, stale, onShare }) => (
   <div className="flex items-center justify-between gap-2">
     <span className="text-[19px] font-black italic tracking-tight leading-none">
       ./level_up<span className="text-orange-400">IT</span>
@@ -465,8 +468,9 @@ const TopBar: React.FC<{ stars: number; careers: number; onShare: () => void }> 
       <span className="flex items-center gap-1 rounded-full bg-[#141B2E] px-2.5 py-1.5 text-[13px] font-black tabular-nums" aria-label={`${careers} of ${ROLES.length} careers`}>
         <Layers className="w-3.5 h-3.5 text-slate-400" /> {careers}/{ROLES.length}
       </span>
-      <button onClick={onShare} aria-label="Save my cards" data-share className="w-11 h-11 rounded-xl bg-[#141B2E] flex items-center justify-center active:bg-[#1C2540]">
+      <button onClick={onShare} aria-label={stale ? 'Save my cards (your link is out of date)' : 'Save my cards'} data-share data-stale={stale || undefined} className="relative w-11 h-11 rounded-xl bg-[#141B2E] flex items-center justify-center active:bg-[#1C2540]">
         <Share2 className="w-5 h-5 text-slate-300" />
+        {stale && <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-orange-400 ring-2 ring-[#141B2E]" />}
       </button>
     </span>
   </div>
@@ -534,6 +538,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   const [exporting, setExporting] = useState(false);
   const [linkMsg, setLinkMsg] = useState('');
   const [shareOpen, setShareOpen] = useState(false);
+  const [, setLinkTick] = useState(0);
   const [tab, setTabState] = useState<Tab>(readTab);
   const [peek, setPeek] = useState<number | null>(null);
   const [quiz, setQuiz] = useState<number | null>(null);
@@ -567,6 +572,8 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
     }
   };
   const careers = new Set([...list.map(({ c }) => decodeCard(c)!.roleId), ...explored]).size;
+  // Missions progress changed since the link was saved (upgrades, stages…): nudge to save again.
+  const linkStale = (list.length > 0 || explored.length > 0) && linkOutOfDate(encodeProgress(loadProgress()));
   // Careers unlocked at home (quiz or packs) that aren't booth cards: they count as cards too.
   const homeOnly = explored.filter((id) => !list.some(({ c }) => decodeCard(c)?.roleId === id));
   const ms = milestones(list, explored);
@@ -626,6 +633,8 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
 
   const saveLink = async () => {
     const url = collectionLink(list, explored);
+    markLinkSaved(encodeProgress(loadProgress()));
+    setLinkTick((n) => n + 1);
     try {
       if ((await share(null, url, 'My RP SOI Collection')) === 'none') {
         await navigator.clipboard.writeText(url);
@@ -647,7 +656,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   const btn = 'flex-1 px-3 py-3 rounded-2xl text-xs font-black uppercase tracking-wider';
   return (
     <div className="w-full flex flex-col gap-4">
-      <TopBar stars={totalStars(loadProgress())} careers={careers} onShare={() => setShareOpen(true)} />
+      <TopBar stars={totalStars(loadProgress())} careers={careers} stale={linkStale} onShare={() => setShareOpen(true)} />
 
       {tab === 'cards' && (
         <div className="flex flex-col gap-4" role="tabpanel">
@@ -767,7 +776,12 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
             <button onClick={saveLink} className={`${btn} bg-white/10 active:bg-white/20`}>
               Save my link
             </button>
-            <p className="text-[12px] text-slate-400 -mt-1 px-1">Brings your cards back on any phone. Keep it to yourself: it moves the cards to whoever opens it.</p>
+            <p className="text-[12px] text-slate-400 -mt-1 px-1">
+              Brings back your cards, Missions progress, upgrades and badges on any phone. Keep it to yourself: it moves them to whoever opens it.
+            </p>
+            {linkStale && (
+              <p data-link-stale className="text-[12px] font-bold text-orange-300 px-1">Your progress has changed since you last saved your link. Save it again to keep it.</p>
+            )}
             {saving === 'done' && <p className="text-xs font-semibold text-emerald-300 text-center">Saved. Look in your photos or downloads.</p>}
             {saving === 'failed' && <p className="text-xs font-semibold text-amber-300 text-center">Couldn't save the picture here. Take a screenshot instead.</p>}
             {linkMsg && <p className="text-xs font-semibold text-emerald-300 text-center">{linkMsg}</p>}

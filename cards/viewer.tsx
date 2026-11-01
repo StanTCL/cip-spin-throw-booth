@@ -1,3 +1,4 @@
+import { applyProgressCode, encodeProgress, markLinkSaved } from './battle/progressLink';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { toBlob } from 'html-to-image';
@@ -21,7 +22,7 @@ import { addExplorer, explorerCards } from './explorer';
 import { ROLES } from './roles';
 import { prettyDay, wallOpen } from './wallHours';
 import { collect, queueRestore, type Own } from './ownership';
-import { seedDemoProgress } from './battle/progress';
+import { seedDemoProgress, loadProgress } from './battle/progress';
 import { PackDemo } from './PackDemo';
 
 /**
@@ -123,6 +124,10 @@ function importCollection(): number {
   // Careers unlocked with the home quiz travel in the same link.
   const explored = (q.get('e') || '').split('.').map(Number).filter((n) => ROLES.some((r) => r.id === n));
   if (explored.length) addExplorer(explored);
+  // Missions progress (stars, stages, promotions, upgrades) travels in the same link.
+  applyProgressCode(q.get('g'));
+  // Opened straight from a saved link: that link is up to date on this phone.
+  if (q.get('g') && encodeProgress(loadProgress()) === q.get('g')) markLinkSaved(q.get('g')!);
   // The phone id that owns these cards: it moves to this phone (and the cards with it).
   queueRestore(q.get('k'));
   // The demo phone: Missions already played (staff showing the game).

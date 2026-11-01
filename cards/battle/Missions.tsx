@@ -81,6 +81,7 @@ import {
 } from "./progress";
 import { TYPES } from "./types";
 import { drawMission } from "./draw";
+import { bossBeaten, bossMission, bossReady, nextSpot, rowOpen, STAGE_COUNT, stageCleared, stageIndex, stageLabel, stageMission, stageOpen, STAGES, stagesCleared } from "./stages";
 import { RARITY_LADDER, readyCount, upgradeStatus } from "./upgrade";
 import { EDITION_STYLE, type Edition } from "../edition";
 import { EXPLORER_STYLE } from "../explorer";
@@ -130,7 +131,7 @@ const MEDALS = ["", "🥉", "🥈", "🥇"];
 const MEDAL_NAMES = ["", "Bronze", "Silver", "Gold"];
 
 type Mode =
-  | { kind: "mission"; mission: Mission }
+  | { kind: "mission"; mission: Mission; level?: Level }
   | { kind: "daily"; daily: Daily }
   | { kind: "shift" };
 
@@ -147,7 +148,7 @@ function features(p: MissionProgress) {
     levels: p.wins > 0 || totalStars(p) > 0,
     daily: clearedCount(p) >= DAILY_UNLOCK,
     shift: missionStars(p, BOSS_ID) > 0,
-    boss: clearedCount(p) >= BOSS_UNLOCK,
+    boss: bossReady(p, "intern"),
   };
 }
 type Feature = keyof ReturnType<typeof features>;
@@ -264,7 +265,7 @@ export const Missions: React.FC<{
   const prize = prizes[0];
   // Daily missions: three small goals a day, a card pack for all three.
   const [dailyOpen, setDailyOpen] = useState(false);
-  const open: Open = { played: progress.wins > 0, dailyChallenge: on.daily, shift: on.shift, quiz: !!quiz && quiz.left > 0 };
+  const open: Open = { played: rowOpen(progress, "pro"), dailyChallenge: on.daily, shift: on.shift, quiz: !!quiz && quiz.left > 0 };
   const dm = dailyStatus(open);
 
   if (prize)
@@ -327,7 +328,7 @@ export const Missions: React.FC<{
             { id: "stars", chip: <>★ {totalStars(progress)}/{MISSIONS.length * 9}</>, label: "stars", cls: "bg-amber-400/15 text-amber-200",
               help: `Stars earned: up to 3 on each level (Intern, Pro, Expert) of all ${MISSIONS.length} missions, boss included. Your best result on each level counts.` },
             { id: "solved", chip: <>✓ {cleared}/{MISSIONS.length - 1}</>, label: "solved", cls: "bg-white/10 text-slate-200",
-              help: `Missions solved: how many of the ${MISSIONS.length - 1} ordinary missions you've won at least once. Solve ${BOSS_UNLOCK} to unlock the boss.` },
+              help: `Missions solved: how many of the ${MISSIONS.length - 1} ordinary missions you've won at least once. Clear a level's ${STAGE_COUNT} stages with ★★★ to face its boss.` },
             ...(promoted > 0
               ? [{ id: "promoted", chip: <span className="inline-flex items-center gap-1"><RankBadge rank={1} size={11} /> {promoted}</span>, label: "promoted", cls: "bg-orange-400/15 text-orange-200",
                   help: "Careers promoted by beating the boss (Junior, Senior, Lead). Promoted careers are stronger, and higher ranks are needed for Rare, Epic and Legendary upgrades." }]
@@ -410,14 +411,6 @@ export const Missions: React.FC<{
         )}
 
       {/* What unlocks next (one line) */}
-      {!on.levels && (
-        <NextUp>
-          Win a mission to unlock levels
-          <span className="inline-flex gap-1 ml-1 align-middle">
-            {LEVEL_ORDER.map((l) => <LevelMark key={l} level={l} size={16} />)}
-          </span>
-        </NextUp>
-      )}
       {on.levels && !on.daily && (
         <NextUp>
           Next: <b className="text-slate-200">Daily challenge</b> · clear {DAILY_UNLOCK} missions ({cleared}/{DAILY_UNLOCK})
@@ -547,67 +540,16 @@ export const Missions: React.FC<{
         </button>
       )}
 
-      {/* Next mission (drawn at random), with the boss level along its bottom edge */}
-      <MissionDraw
+      {/* The stage path: 5 stages a level, then its boss */}
+      <StagePath
         progress={progress}
-        levelsOn={on.levels}
-        onPlay={(m) => setMode({ kind: "mission", mission: m })}
-        boss={(() => {
-          const boss = MISSIONS.find((m) => m.id === BOSS_ID)!;
-          const strip = "relative w-full flex items-center gap-3 px-4 py-3 text-left rounded-b-3xl";
-          const stripLook = { borderTop: "1px solid rgba(248,113,113,.22)", background: "rgba(127,29,29,.22)" };
-          if (!bossOpen)
-            return (
-              <div data-boss="locked" className={strip} style={stripLook}>
-                <IconTile Icon={Skull} colour="#7f1d1d" size={38} />
-                <span className="flex-1 min-w-0">
-                  <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-red-300/80">Boss level · something big is coming</span>
-                  <span className="mt-1 flex items-center gap-1">
-                    {Array.from({ length: BOSS_UNLOCK }, (_, i) => (
-                      <i key={i} className={`block w-6 h-2 rounded-full ${i < cleared ? "bg-red-500" : "bg-white/15"}`} />
-                    ))}
-                    <span className="ml-1 text-[11px] font-black text-slate-400">
-                      {cleared}/{BOSS_UNLOCK} missions
-                    </span>
-                  </span>
-                </span>
-                <Lock className="w-5 h-5 text-red-300/70" strokeWidth={2.6} />
-              </div>
-            );
-          const fresh = isNew("boss");
-          const open = LEVEL_ORDER.filter((l) => (!on.levels ? l === "intern" : levelOpen(progress, boss.id, l)));
-          const left = open.filter((l) => !bossTriedToday(progress, l, today)).length;
-          return (
-            <button
-              data-boss="open"
-              onClick={() => {
-                see("boss");
-                setMode({ kind: "mission", mission: boss });
-              }}
-              className={`${strip} active:bg-red-900/30`}
-              style={stripLook}
-            >
-              <ProblemIcon m={boss} size={44} anim={fresh ? "m-bounce 1.2s ease-in-out infinite" : undefined} />
-              <span className="flex-1 min-w-0">
-                <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-[0.2em] text-red-300">
-                  <TriangleAlert className="w-3.5 h-3.5" strokeWidth={2.6} /> {fresh ? "Boss revealed!" : "Boss level"}
-                </span>
-                <span className="block text-[15px] font-black leading-tight truncate">{shortName(boss)}</span>
-                <span data-boss-tries className={`block text-[11px] font-black ${left ? "text-red-200/90" : "text-slate-400"}`}>
-                  {left ? `1 try per level a day · ${left} left today` : "All tries used today · back tomorrow!"}
-                </span>
-                <span className="mt-1 block">
-                  {on.levels ? <LevelChips progress={progress} m={boss} /> : <Stars n={starsOf(progress, boss.id, "intern")} />}
-                </span>
-              </span>
-              <span className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-black uppercase ${left ? "bg-red-500 text-white" : "bg-white/10 text-slate-400"}`}>Fight</span>
-              {fresh && firstNew === "boss" && <NewBadge />}
-            </button>
-          );
-        })()}
+        today={today}
+        newBoss={firstNew === "boss"}
+        onPlay={(m, level) => {
+          if (m.id === BOSS_ID) see("boss");
+          setMode({ kind: "mission", mission: m, level });
+        }}
       />
-
-      <MissionLog progress={progress} />
 
       {mode && (
         <QuizContext.Provider value={quiz}>
@@ -630,7 +572,169 @@ export const Missions: React.FC<{
   );
 };
 
-// ---------- next mission (random draw) and the mission log ----------
+// ---------- the stage path ----------
+
+/**
+ * Like a game world map: each level is a row of 5 stages and a boss. The next thing to play
+ * sits on top as one big card (the screen's one glow); the rows show how far you are.
+ */
+const StagePath: React.FC<{
+  progress: MissionProgress;
+  today: string;
+  newBoss: boolean;
+  onPlay: (m: Mission, level: Level) => void;
+}> = ({ progress, today, newBoss, onPlay }) => {
+  const spot = nextSpot(progress);
+  const rows = LEVEL_ORDER.filter((l, i) => rowOpen(progress, l) || (i > 0 && rowOpen(progress, LEVEL_ORDER[i - 1])));
+  const hero = (() => {
+    if (!spot)
+      return (
+        <div className="rounded-3xl p-4 text-center" style={{ background: SURFACE.raised, boxShadow: "inset 0 0 0 1.5px rgba(252,211,77,.5)" }}>
+          <p className="text-[18px] font-black italic uppercase text-amber-200">Every level cleared!</p>
+          <p className="text-[12px] font-bold text-slate-400 mt-1">Replay any stage below: ★★★ still wins a card pack once a day.</p>
+        </div>
+      );
+    const boss = spot.stage === "boss";
+    const m = boss ? bossMission() : stageMission(spot.level, spot.stage as number);
+    const tried = boss && bossTriedToday(progress, spot.level, today);
+    const st = starsOf(progress, m.id, spot.level);
+    const glow = boss ? "248,113,113" : "255,138,61";
+    return (
+      <div
+        data-next={boss ? "boss" : stageLabel(spot.level, spot.stage as number)}
+        className="relative rounded-3xl p-4 flex flex-col gap-3"
+        style={{ background: `radial-gradient(120% 90% at 85% 0%, rgba(${glow},.2), transparent 60%), ${SURFACE.raised}`, boxShadow: `inset 0 0 0 1.5px rgba(${glow},.5), 0 18px 44px -18px rgba(${glow},.55)` }}
+      >
+        <div className="flex items-center gap-3">
+          <ProblemIcon m={m} size={58} anim={boss && newBoss ? "m-bounce 1.2s ease-in-out infinite" : undefined} />
+          <div className="flex-1 min-w-0">
+            <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: boss ? "#fca5a5" : "#fdba74" }}>
+              {boss ? <TriangleAlert className="w-3.5 h-3.5" strokeWidth={2.6} /> : <LevelMark level={spot.level} size={14} />}
+              {boss ? `${LEVELS[spot.level].name} boss` : `Stage ${stageLabel(spot.level, spot.stage as number)} · ${LEVELS[spot.level].name}`}
+            </span>
+            <span className="block text-[18px] font-black leading-tight truncate">{shortName(m)}</span>
+            <span className="block text-[11px] font-bold text-slate-400">
+              {boss
+                ? tried
+                  ? "Today's try is used · back tomorrow"
+                  : spot.level === "expert"
+                    ? "1 try a day · the final boss"
+                    : `1 try a day · win to open ${LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(spot.level) + 1]].name}`
+                : st
+                  ? `Best ${st}★ · get ★★★ to clear it`
+                  : "Win with ★★★ to clear this stage"}
+            </span>
+          </div>
+        </div>
+        <button
+          data-play-next
+          disabled={!!tried}
+          onClick={() => onPlay(m, spot.level)}
+          className={`h-12 rounded-2xl text-[15px] font-black uppercase tracking-wide flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:opacity-45 ${boss ? "bg-red-500 text-white" : "bg-orange-500 text-slate-950"}`}
+        >
+          <Play className="w-4 h-4 fill-current" /> {boss ? "Fight the boss" : "Play"}
+        </button>
+        {boss && newBoss && <NewBadge />}
+      </div>
+    );
+  })();
+
+  return (
+    <>
+      {hero}
+      <div className="rounded-3xl p-3 flex flex-col gap-4" style={tile()}>
+        {rows.map((level) => {
+          const open = rowOpen(progress, level);
+          const done = stagesCleared(progress, level);
+          const prev = LEVEL_ORDER[LEVEL_ORDER.indexOf(level) - 1];
+          const colour = LEVELS[level].colour;
+          const bm = bossMission();
+          const bOpen = bossReady(progress, level);
+          const bWon = bossBeaten(progress, level);
+          const bTried = bossTriedToday(progress, level, today);
+          const bHere = spot?.level === level && spot.stage === "boss";
+          return (
+            <div key={level} data-row={level} className={`flex flex-col gap-2 ${open ? "" : "opacity-55"}`}>
+              <div className="flex items-center gap-2">
+                <LevelMark level={level} size={18} dim={!open} />
+                <span className="text-[12px] font-black uppercase tracking-wide" style={{ color: colour, filter: "brightness(1.3)" }}>
+                  {LEVELS[level].name}
+                </span>
+                <span className="ml-auto text-[11px] font-black text-slate-400 tabular-nums">
+                  {open ? `${done}/${STAGE_COUNT} stages${bWon ? " · boss ✓" : ""}` : `Beat the ${LEVELS[prev].name} boss to open`}
+                </span>
+              </div>
+              <div className="relative grid grid-cols-6 gap-1 items-start">
+                <span className="absolute left-[8%] right-[8%] top-[21px] h-[3px] rounded-full bg-white/10" />
+                <span className="absolute left-[8%] top-[21px] h-[3px] rounded-full transition-all" style={{ width: `${(done / STAGE_COUNT) * 84}%`, background: colour }} />
+                {STAGES[level].map((id, i) => {
+                  const m = stageMission(level, i);
+                  const op = stageOpen(progress, level, i);
+                  const cl = stageCleared(progress, level, i);
+                  const here = spot?.level === level && spot.stage === i;
+                  const label = stageLabel(level, i);
+                  return (
+                    <button
+                      key={id + i}
+                      data-stage={label}
+                      disabled={!op}
+                      onClick={() => onPlay(m, level)}
+                      aria-label={`Stage ${label}: ${shortName(m)}${cl ? ", cleared" : op ? "" : ", locked"}`}
+                      className="relative flex flex-col items-center gap-1 active:scale-95 transition-transform disabled:active:scale-100"
+                    >
+                      <span
+                        className="relative w-11 h-11 rounded-full flex items-center justify-center text-[20px]"
+                        style={{
+                          background: op ? SURFACE.top : SURFACE.panel,
+                          boxShadow: here ? "0 0 0 2.5px #fb923c, 0 0 14px -2px #f97316" : cl ? `0 0 0 2px ${colour}` : "inset 0 0 0 1px rgba(148,163,184,.2)",
+                        }}
+                      >
+                        {op ? m.icon : <Lock className="w-4 h-4 text-slate-500" strokeWidth={2.6} />}
+                        {cl && (
+                          <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-black flex items-center justify-center">✓</span>
+                        )}
+                      </span>
+                      <span className={`text-[10px] font-black tabular-nums ${here ? "text-orange-300" : "text-slate-400"}`}>{label}</span>
+                      {op ? <StarRow n={starsOf(progress, m.id, level)} size={8} /> : <span className="h-2" />}
+                    </button>
+                  );
+                })}
+                <button
+                  data-stage={`boss-${level}`}
+                  disabled={!bOpen || bTried}
+                  onClick={() => onPlay(bm, level)}
+                  aria-label={`${LEVELS[level].name} boss${bWon ? ", beaten" : bOpen ? (bTried ? ", tried today" : "") : ", locked"}`}
+                  className="relative flex flex-col items-center gap-1 active:scale-95 transition-transform disabled:active:scale-100"
+                >
+                  <span
+                    className="relative w-11 h-11 rounded-xl flex items-center justify-center text-[20px]"
+                    style={{
+                      background: bOpen ? "rgba(127,29,29,.55)" : SURFACE.panel,
+                      boxShadow: bHere && !bTried ? "0 0 0 2.5px #f87171, 0 0 14px -2px #ef4444" : bWon ? "0 0 0 2px #fcd34d" : "inset 0 0 0 1px rgba(248,113,113,.3)",
+                      opacity: bTried && !bWon ? 0.6 : 1,
+                    }}
+                  >
+                    {bOpen || bWon ? bm.icon : <Skull className="w-5 h-5 text-red-300/60" strokeWidth={2.4} />}
+                    {bWon && (
+                      <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-amber-300 text-slate-950 text-[10px] font-black flex items-center justify-center">✓</span>
+                    )}
+                  </span>
+                  <span className="text-[10px] font-black uppercase text-red-300">{bTried && bOpen && !bWon ? "Tmrw" : "Boss"}</span>
+                  <StarRow n={starsOf(progress, BOSS_ID, level)} size={8} />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+        <p className="text-[11px] font-bold text-slate-500 text-center leading-snug">
+          ★★★ clears a stage and wins a card pack (once a day). Tap any open stage to replay it.
+        </p>
+      </div>
+    </>
+  );
+};
+
+// ---------- next mission (random draw) and the mission log (not on the home screen now) ----------
 
 const LevelChips: React.FC<{ progress: MissionProgress; m: Mission }> = ({ progress, m }) => (
   <span className="flex gap-1.5">
@@ -1165,6 +1269,7 @@ const Flow: React.FC<{
       key={mission.id + (modifier ? ":daily" : "")}
       mission={mission}
       daily={mode.kind === "daily" ? mode.daily : undefined}
+      fixedLevel={mode.kind === "mission" ? mode.level : undefined}
       modifier={modifier}
       levelsOn={levelsOn}
       roster={roster}
@@ -1189,6 +1294,8 @@ function defaultLevel(p: MissionProgress, id: string): Level {
 const MissionRun: React.FC<{
   mission: Mission;
   daily?: Daily;
+  /** Played from the stage path: this level only. */
+  fixedLevel?: Level;
   modifier?: Modifier;
   levelsOn: boolean;
   roster: Fighter[];
@@ -1200,6 +1307,7 @@ const MissionRun: React.FC<{
 }> = ({
   mission,
   daily,
+  fixedLevel,
   modifier,
   levelsOn,
   roster,
@@ -1217,6 +1325,7 @@ const MissionRun: React.FC<{
   const triedToday = (l: Level) => boss && bossTriedToday(loadProgress(), l, today);
   const [level, setLevel] = useState<Level>(() => {
     if (isDaily) return "pro";
+    if (fixedLevel) return fixedLevel;
     if (!levelsOn) return "intern";
     if (boss) {
       const free = LEVEL_ORDER.filter((l) => levelOpen(progress, mission.id, l) && !bossTriedToday(progress, l, today));
@@ -1358,7 +1467,19 @@ const MissionRun: React.FC<{
       tint={isDaily ? "#22d3ee" : missionColour(mission)}
       header={<MissionHeader mission={mission} daily={daily} />}
       levelPicker={
-        !capped ? undefined : (
+        fixedLevel ? (
+          <div
+            data-stage-chip
+            className="rounded-2xl px-3 py-2.5 flex items-center justify-center gap-2 text-[13px] font-black"
+            style={{ background: `${LEVELS[fixedLevel].colour}22`, boxShadow: `inset 0 0 0 1.5px ${LEVELS[fixedLevel].colour}88` }}
+          >
+            <LevelMark level={fixedLevel} size={20} />
+            <span style={{ color: LEVELS[fixedLevel].colour, filter: "brightness(1.3)" }}>
+              {boss ? `${LEVELS[fixedLevel].name} boss` : `Stage ${stageLabel(fixedLevel, Math.max(0, stageIndex(fixedLevel, mission.id)))} · ${LEVELS[fixedLevel].name}`}
+            </span>
+            <span className="text-slate-400 text-[11px]">· {cap === Infinity ? "any team" : `team ⚡${cap} max`}</span>
+          </div>
+        ) : !capped ? undefined : (
           <LevelPicker
             mission={mission}
             progress={progress}
@@ -2121,13 +2242,13 @@ const Result: React.FC<{
   const mvpNow = { ...mvp, rank: after.ranks[mvp.roleId] ?? mvp.rank };
   const clearedBefore = clearedCount(before);
   const clearedAfter = clearedCount(after);
-  const bossJustOpened =
-    clearedBefore < BOSS_UNLOCK && clearedAfter >= BOSS_UNLOCK;
-  const nextLevelOpened =
-    !daily &&
-    won &&
-    s.level !== "expert" &&
-    !levelOpen(before, m.id, LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]);
+  // The stage path: a stage just cleared (★★★), its boss just opened, or a boss win opening the next level.
+  const sIdx = stageIndex(s.level, m.id);
+  const stageJustCleared = !daily && sIdx >= 0 && rowOpen(before, s.level) && !stageCleared(before, s.level, sIdx) && stageCleared(after, s.level, sIdx);
+  const bossJustOpened = stageJustCleared && !bossReady(before, s.level) && bossReady(after, s.level);
+  const nextLevelOpened = !daily && won && m.id === BOSS_ID && s.level !== "expert" && !bossBeaten(before, s.level);
+  void clearedBefore;
+  void clearedAfter;
 
   useEffect(() => {
     if (!won) return;
@@ -2246,7 +2367,7 @@ const Result: React.FC<{
           <span className="inline-flex items-center gap-1.5">
             <LockOpen className="w-4 h-4" strokeWidth={2.6} />
             <LevelMark level={LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]} size={18} />
-            {LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].name} level unlocked!
+            {LEVELS[LEVEL_ORDER[LEVEL_ORDER.indexOf(s.level) + 1]].name} stages unlocked!
           </span>
         </p>
       )}
@@ -2325,17 +2446,16 @@ const Result: React.FC<{
           {quiz.left > 0 && <span className="text-cyan-200 font-black">▸</span>}
         </button>
       )}
-      {won && !daily && m.track !== "boss" && (
-        <p className="text-center text-[12px] font-bold text-slate-400">
-          {clearedAfter < BOSS_UNLOCK ? (
-            <>
-              🔒 Boss: {clearedAfter}/{BOSS_UNLOCK} cleared · win it to get
-              promoted ▲
-            </>
-          ) : bossJustOpened ? (
-            <span className="text-red-200">
-              🔓 Boss unlocked! Win it to get promoted ▲
+      {won && !daily && m.track !== "boss" && sIdx >= 0 && rowOpen(after, s.level) && (
+        <p data-stage-result className="text-center text-[12px] font-bold text-slate-400">
+          {bossJustOpened ? (
+            <span className="text-red-200">🔓 All {STAGE_COUNT} stages cleared! The {LEVELS[s.level].name} boss is open · win it to get promoted ▲</span>
+          ) : stageJustCleared ? (
+            <span className="text-emerald-300">
+              ✅ Stage {stageLabel(s.level, sIdx)} cleared!{sIdx + 1 < STAGE_COUNT ? ` Next: stage ${stageLabel(s.level, sIdx + 1)}` : ""}
             </span>
+          ) : !stageCleared(after, s.level, sIdx) ? (
+            <>Get ★★★ to clear stage {stageLabel(s.level, sIdx)} and open the next one</>
           ) : null}
         </p>
       )}

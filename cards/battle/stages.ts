@@ -13,11 +13,15 @@ import { MissionProgress, starsOf } from './progress';
 
 export const STAGE_COUNT = 5;
 
-/** Intern: one mission from each diploma. Pro: the other five. Expert: the Intern five again, harder. */
+/**
+ * Intern: one mission from each diploma. Pro: the other five. Expert: the Intern five again,
+ * harder, from easiest to hardest (simulated ★★★ rates), so Suspicious payments, whose
+ * "1 round less" threat makes ★★★ rare even with Legendary cards, is the last step before the boss.
+ */
 export const STAGES: Record<Level, string[]> = {
   intern: ['launch-crash', 'messy-sheet', 'phishing', 'ticket-rush', 'odd-payments'],
   pro: ['bug-swarm', 'chatbot', 'night-login', 'wifi-down', 'new-rules'],
-  expert: ['odd-payments', 'ticket-rush', 'phishing', 'messy-sheet', 'launch-crash'],
+  expert: ['ticket-rush', 'messy-sheet', 'launch-crash', 'phishing', 'odd-payments'],
 };
 
 export const stageMission = (level: Level, i: number): Mission => MISSIONS.find((m) => m.id === STAGES[level][i])!;

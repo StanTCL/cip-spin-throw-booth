@@ -232,3 +232,46 @@ describe('bullseye accuracy', () => {
     expect(turnResult([0, 0])).toEqual({ accuracy: 0, stars: 0 });
   });
 });
+
+describe('throw estimator with missing frames', () => {
+  /**
+   * The booth laptop tracks about 24 of the camera's 30 frames, and a fast hand can blur out
+   * of a frame. Replays the normal throw at 30 fps but skips frames during the flick.
+   */
+  function playSkipping(skip: (i: number) => boolean) {
+    const engine = new GestureEngine();
+    const est = new ThrowEstimator(DEFAULT_THROW);
+    const outcomes: ThrowOutcome[] = [];
+    let t = 1000;
+    for (const s of [...hold, flick, after]) {
+      for (let i = 0; i < s.n; i++, t += 33) {
+        if (s === flick && skip(i)) continue; // this frame never reached the tracker
+        const k = s.n > 1 ? i / (s.n - 1) : 1;
+        const lerp = (r: [number, number] | undefined, d: number) => (r ? r[0] + (r[1] - r[0]) * k : d);
+        const hands: HandFrame[] = [{ t, landmarks: syntheticHand(lerp(s.cx, 0.5), lerp(s.cy, 0.55), lerp(s.size, 0.18), s.open, 4 / 3, lerp(s.tilt, 0)), handedness: 'Right', score: 1 }];
+        const r = est.update(engine.update(hands, t, ASPECT, zone));
+        if (r.outcome) outcomes.push(r.outcome);
+      }
+    }
+    return outcomes;
+  }
+
+  it('a blurry flick (only 1 frame in 3 tracked) still throws instead of returning the dart', () => {
+    const outcomes = playSkipping((i) => i % 3 !== 0);
+    expect(outcomes.map((o) => o.kind)).toEqual(['throw']);
+    expect(outcomes[0].power).toBeGreaterThan(DEFAULT_THROW.minPower);
+  });
+
+  it('every other frame missing during the flick still throws, with similar power', () => {
+    const full = playSkipping(() => false)[0] as ThrowShot;
+    const outcomes = playSkipping((i) => i % 2 === 1);
+    expect(outcomes.map((o) => o.kind)).toEqual(['throw']);
+    expect(outcomes[0].power).toBeGreaterThan(full.power * 0.6);
+  });
+
+  it('with no frames missing, power is exactly as before', () => {
+    const plain = play([...hold, flick, after]).outcomes[0];
+    const viaSkip = playSkipping(() => false)[0];
+    expect(viaSkip.power).toBe(plain.power);
+  });
+});

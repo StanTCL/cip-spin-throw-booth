@@ -539,6 +539,14 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
               <span className={stats ? fpsTone : ''}>{stats ? `${fps.toFixed(0)} fps` : '–'}</span>
             </div>
             {!replay && (
+              // What the webcam delivers. Close to Tracking = the camera is the limit (add light);
+              // well above Tracking = the laptop is the limit (tracking can't keep up).
+              <div className="flex justify-between gap-3">
+                <span>Camera</span>
+                <span className="text-slate-300">{stats ? `${stats.cameraFps.toFixed(0)} fps · ${stats.width}×${stats.height}` : '–'}</span>
+              </div>
+            )}
+            {!replay && (
               <div className="flex justify-between gap-3 min-w-0">
                 <span>Engine</span>
                 <span className="truncate">{info ? (info.delegate === 'GPU' ? 'Graphics card' : 'Processor') + ` · ${stats ? stats.inferMs.toFixed(0) : '–'} ms` : '–'}</span>

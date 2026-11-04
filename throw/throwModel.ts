@@ -165,9 +165,20 @@ const KEEP_MS = 1500;
 const STILL_SPEED = 0.35; // board heights per second
 const STILL_GROW = 0.6; // palm growth per second
 
-/** Approach speed at `end` (fit over the previous WINDOW_MS). */
+/** Longest stretch the fit may widen to when frames are missing (blur, or the laptop falling behind). */
+const MAX_WINDOW_MS = 200;
+
+/**
+ * Approach speed at `end` (fit over the previous WINDOW_MS). If fewer than 3 frames landed in
+ * that window, the fit uses the last 3 frames instead, as long as they span no more than
+ * MAX_WINDOW_MS. With no frames missing this never triggers, so normal throws are unchanged.
+ */
 function approachAt(samples: Sample[], end: number): number {
-  const w = samples.filter((s) => s.t > end - WINDOW_MS - 1 && s.t <= end);
+  let w = samples.filter((s) => s.t > end - WINDOW_MS - 1 && s.t <= end);
+  if (w.length < 3) {
+    const last3 = samples.filter((s) => s.t <= end).slice(-3);
+    if (last3.length === 3 && end - last3[0].t <= MAX_WINDOW_MS) w = last3;
+  }
   return w.length >= 3 ? slope(w.map((s) => s.t), w.map((s) => s.lp)) : 0;
 }
 

@@ -1,3 +1,4 @@
+import { applyProgressCode, encodeProgress, markLinkSaved } from './battle/progressLink';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { toBlob } from 'html-to-image';
@@ -21,7 +22,7 @@ import { addExplorer, explorerCards } from './explorer';
 import { ROLES } from './roles';
 import { prettyDay, wallOpen } from './wallHours';
 import { collect, queueRestore, type Own } from './ownership';
-import { seedDemoProgress } from './battle/progress';
+import { seedDemoProgress, loadProgress } from './battle/progress';
 import { PackDemo } from './PackDemo';
 
 /**
@@ -123,6 +124,10 @@ function importCollection(): number {
   // Careers unlocked with the home quiz travel in the same link.
   const explored = (q.get('e') || '').split('.').map(Number).filter((n) => ROLES.some((r) => r.id === n));
   if (explored.length) addExplorer(explored);
+  // Missions progress (stars, stages, promotions, upgrades) travels in the same link.
+  applyProgressCode(q.get('g'));
+  // Opened straight from a saved link: that link is up to date on this phone.
+  if (q.get('g') && encodeProgress(loadProgress()) === q.get('g')) markLinkSaved(q.get('g')!);
   // The phone id that owns these cards: it moves to this phone (and the cards with it).
   queueRestore(q.get('k'));
   // The demo phone: Missions already played (staff showing the game).
@@ -305,7 +310,7 @@ const WallPanel: React.FC<{ word: string; card: CardData }> = ({ word, card }) =
         <span>Show my nickname and card on the wall. Anyone with the wall's link can see it.</span>
       </label>
       {problem && <p className="text-sm font-semibold text-amber-300">{problem}</p>}
-      <button type="submit" disabled={!agree || !name.trim() || sending} className="px-4 py-3 rounded-2xl bg-red-600 active:bg-red-500 disabled:opacity-50 text-sm font-black uppercase tracking-wider">
+      <button type="submit" disabled={!agree || !name.trim() || sending} className="px-4 py-3 rounded-2xl bg-orange-500 active:bg-orange-400 text-slate-950 disabled:opacity-50 text-sm font-black uppercase tracking-wider">
         {sending ? 'Joining…' : 'Join the wall'}
       </button>
     </form>
@@ -416,7 +421,7 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
               setOwn('checking');
               setTries((t) => t + 1);
             }}
-            className="self-start mt-1 px-4 py-2 rounded-xl bg-red-600 active:bg-red-500 text-xs font-black uppercase tracking-wider"
+            className="self-start mt-1 px-4 py-2 rounded-xl bg-orange-500 active:bg-orange-400 text-slate-950 text-xs font-black uppercase tracking-wider"
           >
             Try again
           </button>
@@ -433,7 +438,7 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
 
       {!taken && (
       <div className="flex flex-wrap justify-center gap-2">
-        <button onClick={savePicture} disabled={saving === 'busy'} className={`${btn} bg-red-600 active:bg-red-500 disabled:opacity-60`}>
+        <button onClick={savePicture} disabled={saving === 'busy'} className={`${btn} bg-orange-500 active:bg-orange-400 text-slate-950 disabled:opacity-60`}>
           {saving === 'busy' ? 'Saving…' : 'Save picture'}
         </button>
         <a href="?play=missions" className={`${btn} bg-gradient-to-r from-orange-500 to-amber-500 text-slate-950 active:opacity-80`}>
@@ -551,7 +556,7 @@ const Home: React.FC<{ badCode: boolean }> = ({ badCode }) => {
               spellCheck={false}
               className={`flex-1 min-w-0 bg-slate-900 border border-white/15 rounded-xl px-3 py-3 ${words ? 'text-base tracking-[0.04em]' : 'text-lg tracking-[0.12em]'} font-black text-white placeholder:text-slate-600`}
             />
-            <button type="submit" disabled={busy} className="px-4 rounded-xl bg-red-600 active:bg-red-500 disabled:opacity-60 text-sm font-black uppercase">
+            <button type="submit" disabled={busy} className="px-4 rounded-xl bg-orange-500 active:bg-orange-400 text-slate-950 disabled:opacity-60 text-sm font-black uppercase">
               {busy ? '…' : 'Open'}
             </button>
           </div>
@@ -559,10 +564,18 @@ const Home: React.FC<{ badCode: boolean }> = ({ badCode }) => {
         </form>
   );
 
+  // "Collection loaded" is only news for a moment.
+  const [loadedNote, setLoadedNote] = useState(IMPORTED > 0);
+  useEffect(() => {
+    if (!loadedNote) return;
+    const t = window.setTimeout(() => setLoadedNote(false), 5000);
+    return () => window.clearTimeout(t);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div className="flex flex-col items-center gap-6 w-full max-w-md">
       {saved.length === 0 && !hasExplored && <Header title="My RP SOI Collection" />}
-      {IMPORTED > 0 && (
+      {IMPORTED > 0 && loadedNote && (
         <p className="w-full rounded-xl bg-emerald-500/15 text-emerald-200 text-sm font-semibold px-4 py-3 text-center">
           Collection loaded: {IMPORTED} {IMPORTED === 1 ? 'card' : 'cards'} added to this phone.
         </p>
@@ -574,7 +587,7 @@ const Home: React.FC<{ badCode: boolean }> = ({ badCode }) => {
       )}
       {saved.length > 0 || hasExplored ? <Collection list={saved} cardUrl={cardUrl} addCard={form} /> : form}
 
-      <p className={`text-xs text-slate-500 text-center ${saved.length > 0 || hasExplored ? 'pb-[calc(8.5rem+env(safe-area-inset-bottom))]' : ''}`}>
+      <p className={`text-xs text-slate-500 text-center ${saved.length > 0 || hasExplored ? 'pb-[calc(6rem+env(safe-area-inset-bottom))]' : ''}`}>
         Played Spin &amp; Throw at the Common ICT Programme booth? Your code was on the screen with the QR code.
       </p>
     </div>
@@ -637,7 +650,7 @@ const ExplorerView: React.FC<{ roleId: number }> = ({ roleId }) => {
         <div className="absolute rounded-full pointer-events-none" style={{ width: width * 1.3, height: width * 1.3, background: 'radial-gradient(circle, #22d3ee55 0%, transparent 65%)', filter: 'blur(8px)' }} />
         <HoloCard card={{ roleId, edition: 'common', serial: 0, accuracy: 0, correct: 0, questions: 0 }} width={width} explorer autoMotion idle />
       </div>
-      <button onClick={savePicture} disabled={saving === 'busy'} className="px-4 py-3 rounded-2xl text-sm font-black uppercase tracking-wider bg-red-600 active:bg-red-500 disabled:opacity-60">
+      <button onClick={savePicture} disabled={saving === 'busy'} className="px-4 py-3 rounded-2xl text-sm font-black uppercase tracking-wider bg-orange-500 active:bg-orange-400 text-slate-950 disabled:opacity-60">
         {saving === 'busy' ? 'Saving…' : 'Save picture'}
       </button>
       <p className="text-xs text-slate-500 text-center -mt-2">Tap the card to turn it over · tilt your phone to make it shine</p>

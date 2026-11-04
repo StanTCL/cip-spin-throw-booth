@@ -64,6 +64,11 @@ export function loadProgress(): MissionProgress {
   return empty();
 }
 
+/** Write the whole progress (used when a saved link brings progress from another phone). */
+export function replaceProgress(p: MissionProgress): void {
+  save(p);
+}
+
 function save(p: MissionProgress) {
   try {
     localStorage.setItem(KEY, JSON.stringify(p));
@@ -206,7 +211,7 @@ export function seedDemoProgress(): void {
   const y = new Date(Date.now() - 86_400_000);
   const p = (n: number) => String(n).padStart(2, '0');
   const stars: Record<string, number> = {
-    'launch-crash:intern': 3, 'launch-crash:pro': 2, 'bug-swarm:intern': 2, 'messy-sheet:intern': 2,
+    'launch-crash:intern': 3, 'launch-crash:pro': 2, 'bug-swarm:intern': 2, 'messy-sheet:intern': 3,
     'phishing:intern': 3, 'phishing:pro': 1, 'ticket-rush:intern': 1, 'odd-payments:intern': 2,
   };
   save({

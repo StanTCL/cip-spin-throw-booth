@@ -121,7 +121,7 @@ const Quest: React.FC<Props> = ({ roleId, onClose, onUnlocked }) => {
                   <b>{picked === q.answer ? 'Correct! ' : 'Not quite. '}</b>
                   {q.explain}
                 </p>
-                <button onClick={next} className="py-3 rounded-2xl bg-red-600 active:bg-red-500 text-sm font-black uppercase tracking-wider">
+                <button onClick={next} className="py-3 rounded-2xl bg-orange-500 active:bg-orange-400 text-slate-950 text-sm font-black uppercase tracking-wider">
                   {step < 2 ? 'Next question' : 'See my result'}
                 </button>
               </>
@@ -137,7 +137,7 @@ const Quest: React.FC<Props> = ({ roleId, onClose, onUnlocked }) => {
               The <b className="text-white">{role.name}</b> Explorer card is in your set. Win it in a rarity edition by playing Spin &amp; Throw at the booth!
             </p>
             <div className="w-full flex gap-2">
-              <button onClick={onClose} className="flex-1 py-3 rounded-2xl bg-red-600 active:bg-red-500 text-sm font-black uppercase tracking-wider">
+              <button onClick={onClose} className="flex-1 py-3 rounded-2xl bg-orange-500 active:bg-orange-400 text-slate-950 text-sm font-black uppercase tracking-wider">
                 See my set
               </button>
               <a href={`?x=${roleId}`} className="flex-1 py-3 rounded-2xl bg-white/10 active:bg-white/20 text-sm font-black uppercase tracking-wider text-center">
@@ -156,7 +156,7 @@ const Quest: React.FC<Props> = ({ roleId, onClose, onUnlocked }) => {
             <p className="text-xl font-black">{right === 2 ? 'So close!' : 'Good try!'}</p>
             <p className="text-sm text-slate-400">You need all 3 to unlock it. Every try has new questions, and you've just learned the answers.</p>
             <div className="w-full flex gap-2">
-              <button onClick={retry} className="flex-1 py-3 rounded-2xl bg-red-600 active:bg-red-500 text-sm font-black uppercase tracking-wider">
+              <button onClick={retry} className="flex-1 py-3 rounded-2xl bg-orange-500 active:bg-orange-400 text-slate-950 text-sm font-black uppercase tracking-wider">
                 Try again
               </button>
               <button onClick={onClose} className="flex-1 py-3 rounded-2xl bg-white/10 active:bg-white/20 text-sm font-black uppercase tracking-wider">

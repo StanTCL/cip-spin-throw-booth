@@ -9,6 +9,14 @@ import type { GoalId } from "./dailyMissions";
  * All CSS and SVG: no pictures to download.
  */
 
+/** Shared dark layers (lighter = closer): page, tiles, raised panels, selected/tracks. */
+export const SURFACE = { page: "#070A14", panel: "#0D1220", raised: "#141B2E", top: "#1C2540", line: "rgba(148,163,184,.12)" };
+/** A plain tile: no glow. A coloured ring only when it needs the player (ready to claim, etc.). */
+export const tile = (ring?: string): React.CSSProperties => ({
+  background: SURFACE.panel,
+  boxShadow: ring ? `inset 0 0 0 1.5px ${ring}` : `inset 0 0 0 1px ${SURFACE.line}`,
+});
+
 export const GOAL_LOOK: Record<GoalId, { Icon: LucideIcon; colour: string }> = {
   play2: { Icon: Gamepad2, colour: "#38bdf8" },
   win1: { Icon: Trophy, colour: "#f59e0b" },

@@ -310,15 +310,18 @@ describe('limits on new cards', () => {
     expect(bossTriedToday(loadProgress(), 'pro', '2026-11-02')).toBe(true);
     expect(bossTriedToday(loadProgress(), 'expert', '2026-11-02')).toBe(false);
   });
-  it('the quiz unlocks at most 5 careers a day', async () => {
+  it('the quiz unlocks at most 3 careers a day', async () => {
     fakeStorage();
     const { quizUnlocksLeft, useQuizUnlock, QUIZ_PER_DAY } = await import('../explorer');
-    expect(quizUnlocksLeft()).toBe(QUIZ_PER_DAY);
+    expect(QUIZ_PER_DAY).toBe(3);
+    expect(quizUnlocksLeft()).toBe(3);
+    useQuizUnlock();
+    expect(quizUnlocksLeft()).toBe(2);
     for (let i = 0; i < 5; i++) useQuizUnlock();
     expect(quizUnlocksLeft()).toBe(0);
     // A new day: the count starts again.
-    store.cipQuizUnlocks = JSON.stringify({ date: '2000-01-01', count: 5 });
-    expect(quizUnlocksLeft()).toBe(5);
+    store.cipQuizUnlocks = JSON.stringify({ date: '2000-01-01', count: 3 });
+    expect(quizUnlocksLeft()).toBe(3);
   });
 });
 

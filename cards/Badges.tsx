@@ -3,52 +3,96 @@ import { createPortal } from 'react-dom';
 import confetti from 'canvas-confetti';
 import { Lock } from 'lucide-react';
 import { decodeCard } from './code';
+import { EDITIONS, type Edition } from './edition';
+import { loadProgress } from './battle/progress';
 import { ROLES, TRACKS, type TrackId } from './roles';
 
 /**
- * Diploma badges (the card website, Diplomas tab):
- *  - a silver badge for each diploma: collect all 5 of its careers (booth cards, quiz or packs);
- *  - the gold CIP badge: all five silver badges, so every career in the Common ICT Programme.
- * Each badge has a front (the diploma) and a back (./level_upIT), and flips over when earned or tapped.
+ * Diploma badges (the card website, Diplomas tab), each in two tiers:
+ *  - a diploma (DTECH, DAAA, DCDF, DECM, DFT): the badge (silver) for collecting all 5 of its
+ *    careers (booth cards, quiz or packs); the master badge (gold) for all 5 at Epic or better
+ *    (booth rarity or upgraded in Missions);
+ *  - CIP: the badge for all 25 careers, the master badge for all 25 at Epic or better.
+ * Each badge has a front and a back (./level_upIT, silver or gold), and flips when earned or tapped.
  * Kept on this phone only (no database).
  */
 
 export type BadgeId = TrackId | 'cip';
+export type Tier = 0 | 1 | 2; // none, silver, gold
 export const BADGE_IDS: BadgeId[] = ['it', 'ai', 'cyber', 'cloud', 'fintech', 'cip'];
 
 const FILE: Record<BadgeId, string> = { it: 'dtech', ai: 'daaa', cyber: 'dcdf', cloud: 'decm', fintech: 'dft', cip: 'cip' };
 const base = `${import.meta.env.BASE_URL}cards/`;
-const front = (id: BadgeId) => `${base}badge-${FILE[id]}.webp`;
-const back = (id: BadgeId) => `${base}badge-back-${id === 'cip' ? 'gold' : 'silver'}.webp`;
+/**
+ * The front picture for a tier. The art supplied: silver diploma badges and the gold CIP badge.
+ * Gold diploma badges (badge-dtech-gold.webp…) and a silver CIP badge (badge-cip-silver.webp) are
+ * used when added; until then the other picture is shown with a gold or silver wash.
+ */
+const SUPPLIED: Record<BadgeId, 'silver' | 'gold'> = { it: 'silver', ai: 'silver', cyber: 'silver', cloud: 'silver', fintech: 'silver', cip: 'gold' };
+const frontFile = (id: BadgeId, tier: 'silver' | 'gold') => (SUPPLIED[id] === tier ? `${base}badge-${FILE[id]}.webp` : `${base}badge-${FILE[id]}-${tier}.webp`);
+const frontFallback = (id: BadgeId) => `${base}badge-${FILE[id]}.webp`;
+const back = (tier: 'silver' | 'gold') => `${base}badge-back-${tier}.webp`;
 
 export const badgeName = (id: BadgeId) => (id === 'cip' ? 'CIP' : TRACKS[id].abbr);
 export const badgeColour = (id: BadgeId) => (id === 'cip' ? '#fde047' : TRACKS[id].colour);
+const GOLD = '#fde047';
+const tierName = (t: Tier) => (t === 2 ? 'gold' : 'silver');
 
-/** Which badges this collection has earned. */
-export function earnedBadges(list: { c: string }[], explored: number[]): Set<BadgeId> {
+/** The careers a badge covers. */
+const careersOf = (id: BadgeId) => (id === 'cip' ? ROLES : ROLES.filter((r) => r.track === id));
+
+export interface BadgeState {
+  tier: Tier;
+  /** Careers collected / at Epic or better, out of `total`. */
+  have: number;
+  epic: number;
+  total: number;
+}
+
+/** Every badge's tier and progress for this collection. */
+export function badgeStates(list: { c: string }[], explored: number[], upgrades: Partial<Record<number, Edition>> = loadProgress().upgrades): Record<BadgeId, BadgeState> {
   const have = new Set<number>(explored);
+  const best = new Map<number, number>();
+  const rank = (e: Edition) => EDITIONS.indexOf(e);
   for (const { c } of list) {
     const d = decodeCard(c);
-    if (d) have.add(d.roleId);
+    if (!d) continue;
+    have.add(d.roleId);
+    best.set(d.roleId, Math.max(best.get(d.roleId) ?? -1, rank(d.edition)));
   }
-  const got = new Set<BadgeId>();
-  for (const t of Object.keys(TRACKS) as TrackId[]) if (ROLES.filter((r) => r.track === t).every((r) => have.has(r.id))) got.add(t);
-  if (got.size === 5) got.add('cip');
-  return got;
+  for (const [id, e] of Object.entries(upgrades)) if (e) best.set(Number(id), Math.max(best.get(Number(id)) ?? -1, rank(e)));
+  const out = {} as Record<BadgeId, BadgeState>;
+  for (const id of BADGE_IDS) {
+    const cs = careersOf(id);
+    const n = cs.filter((r) => have.has(r.id)).length;
+    const epic = cs.filter((r) => have.has(r.id) && (best.get(r.id) ?? -1) >= rank('epic')).length;
+    out[id] = { have: n, epic, total: cs.length, tier: epic === cs.length ? 2 : n === cs.length ? 1 : 0 };
+  }
+  return out;
+}
+
+/** Careers at Epic or better (all 25). An upgraded career is always one the player has. */
+export const epicCareers = (list: { c: string }[], upgrades: Partial<Record<number, Edition>> = loadProgress().upgrades) =>
+  badgeStates(list, Object.keys(upgrades).map(Number), upgrades).cip.epic;
+
+/** The badges earned at any tier (silver or gold). */
+export function earnedBadges(list: { c: string }[], explored: number[], upgrades?: Partial<Record<number, Edition>>): Set<BadgeId> {
+  const st = badgeStates(list, explored, upgrades);
+  return new Set(BADGE_IDS.filter((b) => st[b].tier > 0));
 }
 
 const SEEN = 'cipBadgesSeen';
-function seen(): BadgeId[] {
+function seen(): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(SEEN) || '[]');
-    return Array.isArray(v) ? v : [];
+    return Array.isArray(v) ? v.map((x: string) => (x.includes(':') ? x : `${x}:silver`)) : [];
   } catch {
     return [];
   }
 }
-function markSeen(id: BadgeId) {
+function markSeen(key: string) {
   try {
-    localStorage.setItem(SEEN, JSON.stringify([...new Set([...seen(), id])]));
+    localStorage.setItem(SEEN, JSON.stringify([...new Set([...seen(), key])]));
   } catch {
     /* ignore */
   }
@@ -68,29 +112,67 @@ const CSS = `
 @keyframes bd-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
 `;
 
+/** A badge's front for a tier: its own art when there is some, else the other tier's art with a wash. */
+const BadgeFront: React.FC<{ id: BadgeId; tier: 'silver' | 'gold'; dim?: boolean; className?: string; style?: React.CSSProperties }> = ({ id, tier, dim, className, style }) => {
+  const [fallback, setFallback] = useState(SUPPLIED[id] !== tier && missing.has(`${id}-${tier}`));
+  const src = fallback ? frontFallback(id) : frontFile(id, tier);
+  const wash = fallback && !dim;
+  return (
+    <span className={`relative block ${className ?? ''}`} style={style}>
+      <img
+        src={src}
+        alt=""
+        draggable={false}
+        className="w-full h-full block"
+        onError={() => {
+          missing.add(`${id}-${tier}`);
+          setFallback(true);
+        }}
+        style={dim ? { filter: 'grayscale(1) brightness(.4)', opacity: 0.75 } : undefined}
+      />
+      {wash && (
+        <span
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            clipPath: HEX,
+            WebkitClipPath: HEX,
+            mixBlendMode: tier === 'gold' ? 'overlay' : 'color',
+            background: tier === 'gold' ? 'linear-gradient(135deg, #fef08a, #f59e0b 50%, #b45309)' : '#cbd5e1',
+            opacity: tier === 'gold' ? 0.85 : 1,
+          }}
+        />
+      )}
+    </span>
+  );
+};
+/** Tier pictures not supplied yet (so the fallback is used straight away next time). */
+const missing = new Set<string>();
+
 /** A badge, small (for the shelf). Not earned: dark and locked. */
-export const BadgeIcon: React.FC<{ id: BadgeId; earned: boolean; size?: number; onClick?: () => void }> = ({ id, earned, size = 56, onClick }) => (
+export const BadgeIcon: React.FC<{ id: BadgeId; tier: Tier; size?: number; onClick?: () => void }> = ({ id, tier, size = 56, onClick }) => (
   <button
     onClick={onClick}
     data-badge={id}
-    data-earned={earned ? '1' : '0'}
+    data-tier={tier}
     className="relative flex flex-col items-center gap-1 active:scale-95 transition-transform"
-    aria-label={`${badgeName(id)} badge${earned ? '' : ' (not earned yet)'}`}
+    aria-label={`${badgeName(id)} ${tier === 2 ? 'master badge' : 'badge'}${tier === 0 ? ' (not earned yet)' : ''}`}
   >
     <span className="relative inline-flex" style={{ width: size, height: size }}>
-      {earned && <span className="absolute -inset-2 rounded-full" style={{ background: `radial-gradient(circle, ${badgeColour(id)}55, transparent 68%)` }} />}
-      <img
-        src={front(id)}
-        alt=""
-        draggable={false}
-        className="relative"
-        style={{ width: size, height: size, filter: earned ? undefined : 'grayscale(1) brightness(.35)', opacity: earned ? 1 : 0.7 }}
-      />
+      {tier > 0 && <span className="absolute -inset-2 rounded-full" style={{ background: `radial-gradient(circle, ${tier === 2 ? GOLD : badgeColour(id)}${tier === 2 ? '77' : '55'}, transparent 68%)` }} />}
+      <BadgeFront id={id} tier={tier === 2 ? 'gold' : 'silver'} dim={tier === 0} className="relative" style={{ width: size, height: size }} />
     </span>
-    {!earned && <Lock className="absolute top-[28%] w-4 h-4 text-slate-300" strokeWidth={2.6} />}
-    <span className="text-[10px] font-black tracking-wide" style={{ color: earned ? badgeColour(id) : '#64748b', filter: earned ? 'brightness(1.25)' : undefined }}>
+    {tier === 0 && <Lock className="absolute top-[28%] w-4 h-4 text-slate-300" strokeWidth={2.6} />}
+    <span className="text-[10px] font-black tracking-wide leading-none" style={{ color: tier ? badgeColour(id) : '#64748b', filter: tier ? 'brightness(1.25)' : undefined }}>
       {badgeName(id)}
     </span>
+    {tier === 2 && (
+      <span
+        className="rounded px-1 text-[8px] font-black uppercase leading-[11px] text-slate-950"
+        style={{ background: tier === 2 ? 'linear-gradient(90deg,#fef08a,#f59e0b)' : 'linear-gradient(90deg,#f1f5f9,#94a3b8)' }}
+      >
+        Master
+      </span>
+    )}
   </button>
 );
 
@@ -98,14 +180,17 @@ export const BadgeIcon: React.FC<{ id: BadgeId; earned: boolean; size?: number; 
  * A badge, big, full screen: spins in and flips (front: the diploma, back: ./level_upIT).
  * `celebrate`: just earned (title, confetti). Tap the badge to flip it.
  */
-export const BadgeView: React.FC<{ id: BadgeId; earned: boolean; celebrate?: boolean; onClose: () => void }> = ({ id, earned, celebrate, onClose }) => {
+export const BadgeView: React.FC<{ id: BadgeId; state: BadgeState; celebrate?: boolean; onClose: () => void }> = ({ id, state, celebrate, onClose }) => {
   const [flipped, setFlipped] = useState(false);
   const size = Math.min(300, Math.round(window.innerWidth * 0.72));
-  const colour = badgeColour(id);
+  const tier = state.tier;
+  const earned = tier > 0;
+  const metal = tier === 2 ? 'gold' : 'silver';
+  const colour = tier === 2 ? GOLD : id === 'cip' ? '#e2e8f0' : badgeColour(id);
   useEffect(() => {
     if (!celebrate) return;
     const t = window.setTimeout(() => {
-      confetti({ particleCount: id === 'cip' ? 220 : 130, spread: 100, startVelocity: 45, origin: { y: 0.42 }, colors: [colour, '#ffffff', '#f97316', '#fde047'] });
+      confetti({ particleCount: tier === 2 ? 220 : 130, spread: 100, startVelocity: 45, origin: { y: 0.42 }, colors: [colour, '#ffffff', '#f97316', '#fde047'] });
       navigator.vibrate?.([40, 40, 40, 40, 160]);
     }, 1300);
     // Show the back during the spin-in, then settle on the front.
@@ -124,7 +209,7 @@ export const BadgeView: React.FC<{ id: BadgeId; earned: boolean; celebrate?: boo
       <div className="absolute inset-0 pointer-events-none" style={{ background: `radial-gradient(circle at 50% 42%, ${colour}40, transparent 60%)` }} />
       {celebrate && (
         <p className="relative text-[13px] font-black uppercase tracking-[0.3em]" style={{ color: colour, animation: 'bd-fade 400ms ease-out both' }}>
-          {id === 'cip' ? 'Master badge earned!' : 'Badge earned!'}
+          {tier === 2 ? 'Master badge earned!' : 'Badge earned!'}
         </p>
       )}
       <div className="relative" style={{ width: size, height: size }}>
@@ -160,19 +245,23 @@ export const BadgeView: React.FC<{ id: BadgeId; earned: boolean; celebrate?: boo
                     style={{
                       clipPath: HEX,
                       WebkitClipPath: HEX,
-                      background: !earned ? '#1e293b' : id === 'cip' ? 'linear-gradient(90deg, #92400e, #fde047 45%, #d97706)' : 'linear-gradient(90deg, #475569, #e2e8f0 45%, #94a3b8)',
+                      background: !earned ? '#1e293b' : tier === 2 ? 'linear-gradient(90deg, #92400e, #fde047 45%, #d97706)' : 'linear-gradient(90deg, #475569, #e2e8f0 45%, #94a3b8)',
                       transform: `translateZ(${z}px)`,
                     }}
                   />
                 );
               })}
-              {[front(id), back(id)].map((src, i) => (
+              {[0, 1].map((i) => (
                 <div
                   key={i}
                   className="absolute inset-0"
                   style={{ backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden', transform: `${i ? 'rotateY(180deg) ' : ''}translateZ(${(size * EDGE) / 2 + 0.5}px)` }}
                 >
-                  <img src={src} alt="" draggable={false} className="w-full h-full" style={earned ? undefined : { filter: 'grayscale(1) brightness(.45)' }} />
+                  {i === 0 ? (
+                    <BadgeFront id={id} tier={metal} dim={!earned} className="w-full h-full" />
+                  ) : (
+                    <img src={back(metal)} alt="" draggable={false} className="w-full h-full" style={earned ? undefined : { filter: 'grayscale(1) brightness(.45)' }} />
+                  )}
                   {earned && (
                     <div className="absolute inset-0 pointer-events-none overflow-hidden" style={{ clipPath: HEX, WebkitClipPath: HEX }}>
                       <div className="absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent" style={{ animation: 'bd-shine 3s ease-in-out infinite' }} />
@@ -186,16 +275,15 @@ export const BadgeView: React.FC<{ id: BadgeId; earned: boolean; celebrate?: boo
       </div>
       <div className="relative flex flex-col items-center gap-1" style={{ animation: 'bd-fade 400ms 500ms ease-out both' }}>
         <p className="text-2xl font-black italic uppercase tracking-tight" style={{ color: earned ? colour : '#cbd5e1', filter: earned ? 'brightness(1.2)' : undefined }}>
-          {id === 'cip' ? 'CIP master badge' : `${badgeName(id)} badge`}
+          {badgeName(id)} {tier === 2 ? 'master badge' : 'badge'}
         </p>
         <p className="text-[13px] font-bold text-slate-300 max-w-xs leading-snug">
-          {id === 'cip'
-            ? earned
-              ? 'You met all 25 careers across every School of Infocomm diploma. That’s the Common ICT Programme: try everything first, then choose!'
-              : 'Earn all five diploma badges (every one of the 25 careers) to unlock it.'
-            : earned
-              ? `You met all ${careers} careers of the ${TRACKS[id].diploma}.`
-              : `Collect all ${careers} careers of the ${TRACKS[id].diploma} to earn it.`}
+          {(() => {
+            const what = id === 'cip' ? 'all 25 careers of the Common ICT Programme' : `all 5 careers of the ${TRACKS[id].diploma}`;
+            if (tier === 2) return `Every one of ${what}, at Epic or better. You're a master!`;
+            if (tier === 1) return `You met ${what}. Next: get them all to Epic or better (upgrade them in Missions) for the ${badgeName(id)} master badge. Epic so far: ${state.epic}/${state.total}.`;
+            return `Collect ${what} for the ${badgeName(id)} badge (${state.have}/${state.total}). Then get them all to Epic or better for the master badge.`;
+          })()}
         </p>
         <p className="text-[11px] font-bold text-slate-500 mt-1">Tap the badge to turn it over</p>
       </div>
@@ -209,51 +297,58 @@ export const BadgeView: React.FC<{ id: BadgeId; earned: boolean; celebrate?: boo
 
 /** The badge shelf for the Diplomas tab: tap a badge to see it big and turn it over. */
 export const BadgeShelf: React.FC<{ list: { c: string }[]; explored: number[] }> = ({ list, explored }) => {
-  const earned = earnedBadges(list, explored);
+  const st = badgeStates(list, explored);
   const [view, setView] = useState<BadgeId | null>(null);
-  const silver = BADGE_IDS.filter((b) => b !== 'cip');
+  const silver = BADGE_IDS.filter((b) => st[b].tier >= 1).length;
+  const gold = BADGE_IDS.filter((b) => st[b].tier === 2).length;
   return (
     <div className="rounded-3xl p-3 flex flex-col gap-2" style={{ background: 'rgba(255,255,255,.04)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08)' }}>
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Diploma badges</p>
-        <p className="text-[11px] font-black text-slate-300 tabular-nums">
-          {silver.filter((b) => earned.has(b)).length}/5{earned.has('cip') ? ' · CIP ★' : ''}
+        <p className="text-[11px] font-black tabular-nums">
+          <span className="text-slate-200">Badges {silver}/6</span> · <span className="text-amber-300">Master {gold}/6</span>
         </p>
       </div>
-      <div className="grid grid-cols-6 gap-1 items-end">
-        {silver.map((b) => (
-          <BadgeIcon key={b} id={b} earned={earned.has(b)} size={50} onClick={() => setView(b)} />
+      <div className="grid grid-cols-6 gap-1 items-start">
+        {BADGE_IDS.map((b) => (
+          <BadgeIcon key={b} id={b} tier={st[b].tier} size={50} onClick={() => setView(b)} />
         ))}
-        <BadgeIcon id="cip" earned={earned.has('cip')} size={56} onClick={() => setView('cip')} />
       </div>
-      <p className="text-[11px] font-bold text-slate-500 leading-snug">Collect all 5 careers of a diploma for its silver badge. All five badges unlock the gold CIP badge.</p>
-      {view && <BadgeView id={view} earned={earned.has(view)} onClose={() => setView(null)} />}
+      <p className="text-[11px] font-bold text-slate-500 leading-snug">
+        Badge: collect every career of a diploma (or all 25 for CIP). Master badge: get them all to Epic or better.
+      </p>
+      {view && <BadgeView id={view} state={st[view]} onClose={() => setView(null)} />}
     </div>
   );
 };
 
 /**
- * Watches the collection: a badge just earned (not celebrated on this phone yet) gets its moment,
- * wherever the player is. The gold CIP badge comes last. Mount once (the collection).
+ * Watches the collection: a badge tier just earned (not celebrated on this phone yet) gets its
+ * moment, wherever the player is. Silver before gold, CIP last. Mount once (the collection).
  */
 export const BadgeCelebrations: React.FC<{ list: { c: string }[]; explored: number[] }> = ({ list, explored }) => {
-  const earned = earnedBadges(list, explored);
-  const [queue, setQueue] = useState<BadgeId[]>([]);
-  const key = [...earned].join(',');
+  const st = badgeStates(list, explored);
+  const [queue, setQueue] = useState<{ id: BadgeId; tier: Tier }[]>([]);
+  const key = BADGE_IDS.map((b) => st[b].tier).join('');
   useEffect(() => {
     const done = seen();
-    setQueue(BADGE_IDS.filter((b) => earned.has(b) && !done.includes(b)));
+    const due: { id: BadgeId; tier: Tier }[] = [];
+    for (const t of [1, 2] as Tier[]) for (const b of BADGE_IDS) if (st[b].tier >= t && !done.includes(`${b}:${tierName(t)}`)) due.push({ id: b, tier: t });
+    // A tier skipped straight to gold: show just the gold moment, and count silver as seen.
+    const out = due.filter((d) => !(d.tier === 1 && st[d.id].tier === 2));
+    for (const d of due) if (d.tier === 1 && st[d.id].tier === 2) markSeen(`${d.id}:silver`);
+    setQueue(out);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const now = queue[0];
   if (!now) return null;
   return (
     <BadgeView
-      key={now}
-      id={now}
-      earned
+      key={`${now.id}:${now.tier}`}
+      id={now.id}
+      state={{ ...st[now.id], tier: now.tier }}
       celebrate
       onClose={() => {
-        markSeen(now);
+        markSeen(`${now.id}:${tierName(now.tier)}`);
         setQueue((q) => q.slice(1));
       }}
     />

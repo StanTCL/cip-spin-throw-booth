@@ -32,7 +32,7 @@ export const EXPLORER_STYLE = { name: 'Explorer', colour: '#a5f3fc', colour2: '#
  * Quiz unlocks are limited to a few a day (counted on this phone, by the phone's date), so the
  * set fills up over several visits. Only successful unlocks count; wrong tries are free.
  */
-export const QUIZ_PER_DAY = 5;
+export const QUIZ_PER_DAY = 3;
 const QUIZ_KEY = 'cipQuizUnlocks';
 
 /** This phone's date, YYYY-MM-DD. */

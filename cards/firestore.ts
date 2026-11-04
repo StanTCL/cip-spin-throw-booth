@@ -207,12 +207,10 @@ export function createFirestoreStore(config: Config): CardStore {
     async submitShift(day: string, p: string, name: string, best: number) {
       const ref = doc(db, 'shifts', `${day}_${p}`);
       // Raise an existing entry (never touching "hidden", which only staff set); else add one.
-      try {
-        await updateDoc(ref, { name, best, key: shiftKey(day, best), at: serverTimestamp() });
-      } catch (e) {
-        if (!String((e as { code?: string })?.code).includes('not-found')) throw e;
-        await setDoc(ref, { day, p, name, best, key: shiftKey(day, best), at: serverTimestamp(), hidden: false });
-      }
+      // Look first: an update of a missing entry is refused by the rules as "permission denied"
+      // (not "not found"), so the first score of the day would never be saved.
+      if ((await getDoc(ref)).exists()) await updateDoc(ref, { name, best, key: shiftKey(day, best), at: serverTimestamp() });
+      else await setDoc(ref, { day, p, name, best, key: shiftKey(day, best), at: serverTimestamp(), hidden: false });
     },
 
     async topShifts(day: string, n: number) {

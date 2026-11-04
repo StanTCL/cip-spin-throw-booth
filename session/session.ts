@@ -8,7 +8,9 @@
  *
  * Two modes (a booth setting):
  *   - challenge (default): the full Spin & Throw flow.
- *   - freeplay: the wheel as it was before, endless spins, no darts.
+ *   - freeplay (Spin only): the wheel as it was before, endless spins, no darts.
+ *   - throwplay (Throw only): Pinch and Throw on its own, round after round (darts per round =
+ *     the questions-per-player setting), no wheel, no card.
  */
 import { BoothSettings, DEFAULT_SETTINGS } from './settings';
 import type { CardData } from '../cards/params';
@@ -33,6 +35,8 @@ export interface Session {
   card: CardData | null;
   /** The player name chosen at the start (shown with their card on the big screen). */
   nickname: string;
+  /** Throw only: rounds played so far (a new round clears the board). */
+  round?: number;
 }
 
 export interface SessionState {
@@ -57,11 +61,11 @@ export const DEFAULT_CONFIG: SessionConfig = DEFAULT_SETTINGS;
 
 export function newSession(config: SessionConfig): Session {
   return {
-    stage: config.mode === 'freeplay' ? 'spin' : 'attract',
+    stage: config.mode === 'freeplay' ? 'spin' : config.mode === 'throwplay' ? 'throw' : 'attract',
     questionIds: [],
     marks: [],
     correct: 0,
-    dartsEarned: 0,
+    dartsEarned: config.mode === 'throwplay' ? config.questionsPerPlayer : 0,
     dartScore: 0,
     cardId: null,
     card: null,
@@ -138,6 +142,9 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
 
     case 'throwDone':
       if (session.stage !== 'throw') return state;
+      // Throw only: straight into another round (no card), counting players served.
+      if (config.mode === 'throwplay')
+        return { ...state, session: { ...session, dartScore: action.score, round: (session.round ?? 0) + 1 }, playersServed: state.playersServed + 1 };
       return { ...state, session: { ...session, stage: 'reveal', dartScore: action.score } };
 
     case 'next': {
@@ -153,7 +160,10 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
     case 'updateSettings': {
       const nextConfig = { ...config, ...action.patch };
       // A new mode starts a fresh session; anything else applies to the current player.
-      const session = nextConfig.mode !== config.mode ? newSession(nextConfig) : state.session;
+      let session = nextConfig.mode !== config.mode ? newSession(nextConfig) : state.session;
+      // Throw only: a new darts-per-round number applies from the next round.
+      if (nextConfig.mode === 'throwplay' && nextConfig.questionsPerPlayer !== config.questionsPerPlayer)
+        session = { ...session, dartsEarned: nextConfig.questionsPerPlayer, round: (session.round ?? 0) + 1 };
       return { ...state, config: nextConfig, session };
     }
 

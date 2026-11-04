@@ -307,17 +307,24 @@ const StaffMenu: React.FC = () => {
       <Section title="Game flow">
         <Seg
           label="Mode"
-          hint={s.mode === 'freeplay' ? 'the wheel on its own' : 'wheel → darts → throw'}
+          hint={
+            s.mode === 'freeplay'
+              ? 'the wheel on its own: unlimited questions, no darts or card'
+              : s.mode === 'throwplay'
+                ? 'darts on their own: unlimited rounds, no wheel or card'
+                : 'wheel → darts → card'
+          }
           value={s.mode}
           options={[
             { value: 'challenge', label: 'Challenge' },
-            { value: 'freeplay', label: 'Freeplay' },
+            { value: 'freeplay', label: 'Spin only' },
+            { value: 'throwplay', label: 'Throw only' },
           ]}
           onChange={(v) => set({ mode: v })}
         />
         <Seg
-          label="Wheel questions per player"
-          hint="= most darts: 1 per correct answer"
+          label={s.mode === 'throwplay' ? 'Darts per round' : 'Wheel questions per player'}
+          hint={s.mode === 'throwplay' ? 'Throw only: darts in each round' : '= most darts: 1 per correct answer'}
           value={s.questionsPerPlayer}
           options={CHOICES.questionsPerPlayer.map((v) => ({ value: v, label: String(v) }))}
           onChange={(v) => set({ questionsPerPlayer: v })}

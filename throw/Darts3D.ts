@@ -132,6 +132,12 @@ export class Darts3D {
   private template = makeDartModel();
   private shadowMat: THREE.MeshBasicMaterial;
   private flights: Flight[] = [];
+  /**
+   * Draw only when something changed. The darts scene shares the graphics card with the
+   * hand tracker, and redrawing an unchanged scene 60 times a second slows the tracker down.
+   */
+  private dirty = true;
+  private wasMoving = false;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -153,9 +159,15 @@ export class Darts3D {
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
     if (!w || !h) return;
-    if (this.renderer.getPixelRatio() !== dpr) this.renderer.setPixelRatio(dpr);
+    if (this.renderer.getPixelRatio() !== dpr) {
+      this.renderer.setPixelRatio(dpr);
+      this.dirty = true;
+    }
     const size = this.renderer.getSize(new THREE.Vector2());
-    if (size.x !== w || size.y !== h) this.renderer.setSize(w, h, false);
+    if (size.x !== w || size.y !== h) {
+      this.renderer.setSize(w, h, false);
+      this.dirty = true;
+    }
   }
 
   /**
@@ -182,6 +194,7 @@ export class Darts3D {
     // Keep the board tidy: the oldest stuck darts go.
     const stuck = this.flights.filter((x) => x.landed);
     if (stuck.length >= MAX_STUCK) this.remove(stuck[0]);
+    this.dirty = true;
   }
 
   private place(f: Flight, tSec: number): THREE.Vector3 {
@@ -201,6 +214,7 @@ export class Darts3D {
     (f.shadow.material as THREE.Material).dispose();
     f.shadow.geometry.dispose();
     this.flights = this.flights.filter((x) => x !== f);
+    this.dirty = true;
   }
 
   clear(): void {
@@ -209,6 +223,13 @@ export class Darts3D {
 
   render(now: number): void {
     this.resize();
+    // A dart is in the air or still wobbling: keep drawing. Once everything is still, draw one
+    // more frame (the final resting pose), then nothing until the next throw or a resize.
+    const moving = this.flights.some((f) => !f.landed || now - f.landT < WOBBLE_MS);
+    const settle = this.wasMoving && !moving;
+    this.wasMoving = moving;
+    if (!moving && !settle && !this.dirty) return;
+    this.dirty = false;
     for (const f of this.flights) {
       const u = (now - f.t0) / f.dur;
       if (!f.landed) {

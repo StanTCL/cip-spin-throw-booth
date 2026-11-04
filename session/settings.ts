@@ -3,7 +3,8 @@
  * menu (the ` key). They never change the wheel itself. Saved in this browser.
  */
 
-export type Mode = 'freeplay' | 'challenge';
+/** challenge: the full flow. freeplay: the wheel on its own (Spin only). throwplay: darts on their own (Throw only). */
+export type Mode = 'freeplay' | 'challenge' | 'throwplay';
 
 export type ButtonAction = 'ok' | 'a' | 'b' | 'c' | 'd' | 'left' | 'right';
 export type Binding = { kind: 'key'; key: string } | { kind: 'pad'; button: number };
@@ -138,7 +139,7 @@ export function normalizeSettings(raw: unknown): BoothSettings {
     if (b) buttons[a] = b;
   }
   return {
-    mode: pick(r.mode, ['freeplay', 'challenge'] as Mode[], d.mode),
+    mode: pick(r.mode, ['freeplay', 'challenge', 'throwplay'] as Mode[], d.mode),
     questionsPerPlayer: pick(r.questionsPerPlayer, CHOICES.questionsPerPlayer, d.questionsPerPlayer),
     playZone: pick(r.playZone, CHOICES.playZone, d.playZone),
     buttons,

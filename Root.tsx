@@ -128,7 +128,7 @@ const Root: React.FC = () => {
       break;
     case 'throw':
       screen = (
-        <ThrowTest dartsEarned={session.dartsEarned} zoneSize={config.playZone} onZoneChange={setZone} onContinue={throwDone} visualizerStyle={config.visualizerStyle} musicAllowed={config.sound === 'full'} />
+        <ThrowTest dartsEarned={session.dartsEarned} zoneSize={config.playZone} onZoneChange={setZone} onContinue={throwDone} visualizerStyle={config.visualizerStyle} musicAllowed={config.sound === 'full'} freePlay={config.mode === 'throwplay'} round={session.round ?? 0} />
       );
       break;
     case 'reveal':

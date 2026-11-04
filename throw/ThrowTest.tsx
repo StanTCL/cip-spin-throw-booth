@@ -47,6 +47,10 @@ interface Props {
   visualizerStyle?: VisualizerStyle;
   /** This station may play music (staff menu → Sound → Full). */
   musicAllowed?: boolean;
+  /** Throw only (staff menu → Mode): no card at the end, just another round. */
+  freePlay?: boolean;
+  /** Throw only: changes for each new round, which clears the board (the camera stays on). */
+  round?: number;
 }
 
 interface Turn {
@@ -98,7 +102,7 @@ const PowerMeter: React.FC<{ p: ThrowParams; last: number | null; live: number |
   );
 };
 
-const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onContinue, visualizerStyle = 'halo', musicAllowed = true }) => {
+const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onContinue, visualizerStyle = 'halo', musicAllowed = true, freePlay = false, round = 0 }) => {
   const showViz = useMusicShown().viz;
   const [boothLook] = useState(readBoothLook);
   const { params, throwParams, tuningOpen, replay, practice: labPractice } = useLab();
@@ -160,7 +164,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
     setLast(null);
     turnRef.current = { thrown: 0, landed: 0, total: 0, finished: false, accuracies: [] };
     setTurn({ scores: [], thrown: 0, finished: false });
-  }, [replay?.run, labPractice]);
+  }, [replay?.run, labPractice, round]);
 
   // The board is drawn every animation frame, so darts fly smoothly whatever the camera rate.
   useEffect(() => {
@@ -356,7 +360,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
       <Arrangeable id="throw.header" label="Title" origin="top left" className="relative z-10">
       <BoothHeader
         look={look}
-        subtitle={`Spin & Throw · Part 2 · Pinch & Throw${practice ? ' · Practice' : ''}`}
+        subtitle={freePlay ? `Pinch & Throw · Free play · Round ${round + 1}` : `Spin & Throw · Part 2 · Pinch & Throw${practice ? ' · Practice' : ''}`}
         right={
           replay && (
           <div className="flex items-center gap-3 rounded-full border border-amber-400/40 bg-amber-400/10 pl-4 pr-1.5 py-1 min-w-0">
@@ -448,7 +452,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
                       </div>
                     ))}
                   </div>
-                  <p className="text-sm font-bold text-slate-300">Press [ENTER] to see your card</p>
+                  <p className="text-sm font-bold text-slate-300">{freePlay ? 'Press [ENTER] to play again' : 'Press [ENTER] to see your card'}</p>
                   <div className="w-48 h-1.5 rounded-full overflow-hidden bg-white/10">
                     <div className="h-full rounded-full origin-left bg-white/60" style={{ animation: `cip-countdown ${AUTO_CONTINUE_S}s linear forwards` }} />
                   </div>
@@ -570,7 +574,7 @@ const ThrowTest: React.FC<Props> = ({ dartsEarned, zoneSize, onZoneChange, onCon
             onClick={() => onContinue(turnRef.current.total)}
             className="mt-auto flex items-center justify-center gap-3 px-6 py-3 bg-red-600 hover:bg-red-500 rounded-2xl text-lg font-black uppercase italic tracking-tighter shadow-lg shadow-red-600/30 transition-all active:scale-95 flex-shrink-0"
           >
-            {turn.finished ? 'See my card' : 'Continue'} <ArrowRight className="w-5 h-5" />
+            {turn.finished ? (freePlay ? 'Play again' : 'See my card') : 'Continue'} <ArrowRight className="w-5 h-5" />
             <span className="opacity-50 text-xs font-bold not-italic">[ENTER]</span>
           </button>
           )}

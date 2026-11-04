@@ -118,3 +118,31 @@ describe('testing shortcut: darts for a jumped-to turn', () => {
     expect(sessionReducer(initialState({}), { type: 'goto', stage: 'throw', darts: 9 }).session.dartsEarned).toBe(1);
   });
 });
+
+describe('Throw only (throwplay)', () => {
+  it('starts on the darts with darts-per-round darts, and loops round after round with no card', () => {
+    let s = initialState({ mode: 'throwplay', questionsPerPlayer: 3 });
+    expect(s.session.stage).toBe('throw');
+    expect(s.session.dartsEarned).toBe(3);
+    s = sessionReducer(s, { type: 'throwDone', score: 64 });
+    expect(s.session.stage).toBe('throw');
+    expect(s.session.round).toBe(1);
+    expect(s.session.card).toBeNull();
+    expect(s.playersServed).toBe(1);
+    s = sessionReducer(s, { type: 'throwDone', score: 20 });
+    expect(s.session.round).toBe(2);
+  });
+  it('a new darts-per-round number starts a fresh round', () => {
+    let s = initialState({ mode: 'throwplay', questionsPerPlayer: 3 });
+    s = sessionReducer(s, { type: 'updateSettings', patch: { questionsPerPlayer: 5 } });
+    expect(s.session.dartsEarned).toBe(5);
+    expect(s.session.round).toBe(1);
+  });
+  it('switching modes from the staff menu', () => {
+    let s = initialState({ mode: 'challenge' });
+    s = sessionReducer(s, { type: 'updateSettings', patch: { mode: 'throwplay' } });
+    expect(s.session.stage).toBe('throw');
+    s = sessionReducer(s, { type: 'updateSettings', patch: { mode: 'freeplay' } });
+    expect(s.session.stage).toBe('spin');
+  });
+});

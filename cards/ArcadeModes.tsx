@@ -180,6 +180,13 @@ export const ArcadeModes: React.FC<{ onActiveChange?: (active: boolean) => void 
   const incident = useMemo(() => INCIDENTS[Math.floor(Math.random() * INCIDENTS.length)], [roundKey]);
   const relay = useMemo(() => RELAYS[Math.floor(Math.random() * RELAYS.length)], [roundKey]);
   const currentPuzzle = puzzles[index];
+  const initialPuzzleOrder = useMemo(() => {
+    if (!currentPuzzle) return [] as number[];
+    const order = shuffled(currentPuzzle.steps.map((_, i) => i));
+    // Never hand the player a puzzle that is already solved.
+    if (order.every((n, i) => n === i)) order.push(order.shift()!);
+    return order;
+  }, [currentPuzzle]);
 
   useEffect(() => { onActiveChange?.(mode !== null); }, [mode, onActiveChange]);
   useEffect(() => {
@@ -219,7 +226,7 @@ export const ArcadeModes: React.FC<{ onActiveChange?: (active: boolean) => void 
     if (quickAnswered >= 8) finish(Math.round((points / 8) * 100));
     else setIndex((n) => n + 1);
   };
-  const puzzleSteps = shuffle.length ? shuffle : currentPuzzle ? currentPuzzle.steps.map((_, i) => i).reverse() : [];
+  const puzzleSteps = shuffle.length ? shuffle : initialPuzzleOrder;
   const moveStep = (at: number, delta: number) => {
     const target = at + delta;
     if (feedback || target < 0 || target >= puzzleSteps.length) return;
@@ -295,8 +302,8 @@ export const ArcadeModes: React.FC<{ onActiveChange?: (active: boolean) => void 
       </div>
       {mode === 'quick' && (() => {
         const q = questions[index % questions.length];
-        const choices = shuffled(selectQuickChoices(q.right).map((id) => ROLES.find((r) => r.id === id)!));
-        // Stable per-question visual order is supplied below by a deterministic sorting key.
+        const choices = selectQuickChoices(q.right).map((id) => ROLES.find((r) => r.id === id)!);
+        // Stable order across timer re-renders; no option jumps while the player chooses.
         choices.sort((a, b) => ((a.id * 17 + index) % 37) - ((b.id * 17 + index) % 37));
         return <><h3 className="text-base font-bold">{q.situation}</h3><div className="flex flex-col gap-2">
           {choices.map((r) => <button type="button" disabled={!!feedback} className={choiceClass} key={r.id} onClick={() => answerQuick(r.id)}>{r.name}</button>)}
@@ -317,6 +324,7 @@ export const ArcadeModes: React.FC<{ onActiveChange?: (active: boolean) => void 
         <h3 className="font-black">{incident.title}</h3>
         <p className="text-sm text-slate-300">{incident.setup}</p>
         <p className="text-xs font-black text-orange-200">Risk level: {incidentRisk === 0 ? 'Controlled' : incidentRisk === 1 ? 'Elevated' : 'Critical'}</p>
+        {incidentRisk > 0 && <p className="text-xs text-amber-200">Earlier decisions increased the risk. The team must now contain the consequences before recovering.</p>}
         <h4 className="font-bold">{incident.stages[index].question}</h4>
         <div className="flex flex-col gap-2">{incident.stages[index].options.map((v) => <button key={v.text} type="button" className={choiceClass} disabled={!!feedback} onClick={() => selectIncident(v)}>{v.text}</button>)}</div>
       </>}

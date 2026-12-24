@@ -26,7 +26,7 @@ export interface Move {
 
 export interface Fighter {
   key: string; // unique in a team
-  roleId: number; // 0 = CIP Student
+  roleId: number; // 0 = CIP Intern universal starter (existing save compatibility)
   name: string;
   track: TrackId | null;
   edition: Edition | 'explorer' | 'starter';
@@ -172,11 +172,11 @@ export function specialistBonus(types: SkillType[]): number {
   return SPECIALIST_POWER[new Set(types).size] ?? 0;
 }
 
-/** The starter card everyone has: a CIP student tries a bit of everything. */
+/** The existing, automatically issued CIP Intern starter card (technical ID 0). */
 export const STARTER: Fighter = {
   key: 'cip',
   roleId: 0,
-  name: 'CIP Student',
+  name: 'CIP Intern',
   track: null,
   edition: 'starter',
   power: 3,

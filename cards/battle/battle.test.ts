@@ -84,6 +84,19 @@ describe('missions content', () => {
   });
 });
 
+describe('CIP Intern universal starter compatibility', () => {
+  it('keeps its existing technical identity and game balance', () => {
+    expect(STARTER.roleId).toBe(0);
+    expect(STARTER.name).toBe('CIP Intern');
+    expect(STARTER.edition).toBe('starter');
+    expect(STARTER.power).toBe(3);
+    const restored = makeFighter(0, 'starter');
+    expect(restored.name).toBe('CIP Intern');
+    expect(restored.roleId).toBe(0);
+    expect(restored.moves).toEqual(STARTER.moves);
+  });
+});
+
 describe('turn-based rules', () => {
   const m = missionById('messy-sheet')!;
   const analyst = makeFighter(6, 'common'); // Data Analyst: all Data skills

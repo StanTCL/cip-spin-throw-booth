@@ -1,7 +1,7 @@
 # ./level_upIT — Founding badges and non-repetitive game modes (proposal)
 
 Date: 2026-12-24
-Status: Founding badge compatibility patch; game modes are proposals requiring review and testing.
+Status: Draft PR. Founding-badge compatibility and all four arcade modes implemented in source; QA/build unresolved, no deployment.
 
 ## Immutable founding awards (implemented in cards/Badges.tsx)
 - Five SOI silver badges: cards 01–05, 06–10, 11–15, 16–20, 21–25.
@@ -15,7 +15,7 @@ Status: Founding badge compatibility patch; game modes are proposals requiring r
 - Existing celebration-seen markers under cipBadgesSeen only control animation, not ownership. Do not use them as an award database.
 - Preserve existing encoded codes and collection links.
 
-## Mode plan: reuse existing missions rather than repeating the same quiz
+## Four playable arcade modes added (source implemented; not production-approved)\n\nImplementation: `cards/ArcadeModes.tsx` under the existing phone collection Play tab, with `cards/arcadeModes.test.ts` content checks. Quick Draw is a 60-second, up-to-eight-question career match. Puzzle Lab contains three reordering puzzles drawn from five workflows. Incident Response contains three-stage decision paths from three scenario cases; risky choices raise the risk level and provide consequence feedback (not yet a fully branching narrative graph). Diploma Relay draws one of three cases and asks the player to choose all five diploma specialisms in a justified sequence.\n\nAll four run in the browser, have separate on-device percentage best scores, and deliberately give **no cards, rarity upgrades, badge progress, XP, or Firebase writes**. The existing Missions component is hidden during an arcade round and reappears when the player returns to the mode menu. No spin/throw booth logic, claim-code format, or approved card art is changed. Questions are instructional drafts for SOI subject-team review.\n\n## Further mode development ideas (not implemented)\n\n### Mode plan: reuse existing missions rather than repeating the same quiz
 Existing modes observed in repository: normal Missions across Intern/Pro/Expert, daily challenges, endless shift, boss battles, home unlock quizzes, and collectible packs. Do not recreate them.
 
 ### A. Career Match (short, 1–2 min)

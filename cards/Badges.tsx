@@ -5,7 +5,7 @@ import { Lock } from 'lucide-react';
 import { decodeCard } from './code';
 import { EDITIONS, type Edition } from './edition';
 import { loadProgress } from './battle/progress';
-import { ROLES, TRACKS, type TrackId } from './roles';
+import { TRACKS, type TrackId } from './roles';
 
 /**
  * Diploma badges (the card website, Diplomas tab), each in two tiers:
@@ -38,8 +38,28 @@ export const badgeColour = (id: BadgeId) => (id === 'cip' ? '#fde047' : TRACKS[i
 const GOLD = '#fde047';
 const tierName = (t: Tier) => (t === 2 ? 'gold' : 'silver');
 
-/** The careers a badge covers. */
-const careersOf = (id: BadgeId) => (id === 'cip' ? ROLES : ROLES.filter((r) => r.track === id));
+/**
+ * Founding Collection (2026): these are permanent, versioned badge requirements.
+ *
+ * DO NOT derive existing badge requirements from ROLES. Adding careers in later
+ * expansions must never revoke an earned 5-career diploma or 25-career CIP badge.
+ * Future collection badges should have their own IDs and requirement sets.
+ *
+ * IDs are immutable even if a career's title/content receives an owner correction.
+ * CIP Student (battle starter, roleId 0) and future collectible CIP Intern (101)
+ * are outside this founding-career achievement set.
+ */
+export const FOUNDING_BADGE_ROLE_IDS: Record<BadgeId, readonly number[]> = {
+  it: [1, 2, 3, 4, 5],
+  ai: [6, 7, 8, 9, 10],
+  cyber: [11, 12, 13, 14, 15],
+  cloud: [16, 17, 18, 19, 20],
+  fintech: [21, 22, 23, 24, 25],
+  cip: Array.from({ length: 25 }, (_, i) => i + 1),
+};
+
+/** Stable founding-career requirements; never expands when ROLES grows. */
+const careersOf = (id: BadgeId): readonly number[] => FOUNDING_BADGE_ROLE_IDS[id];
 
 export interface BadgeState {
   tier: Tier;
@@ -64,8 +84,8 @@ export function badgeStates(list: { c: string }[], explored: number[], upgrades:
   const out = {} as Record<BadgeId, BadgeState>;
   for (const id of BADGE_IDS) {
     const cs = careersOf(id);
-    const n = cs.filter((r) => have.has(r.id)).length;
-    const epic = cs.filter((r) => have.has(r.id) && (best.get(r.id) ?? -1) >= rank('epic')).length;
+    const n = cs.filter((careerId) => have.has(careerId)).length;
+    const epic = cs.filter((careerId) => have.has(careerId) && (best.get(careerId) ?? -1) >= rank('epic')).length;
     out[id] = { have: n, epic, total: cs.length, tier: epic === cs.length ? 2 : n === cs.length ? 1 : 0 };
   }
   return out;

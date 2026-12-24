@@ -101,7 +101,7 @@ function frameColours(f: Fighter): [string, string] {
   return [EDITION_STYLE[f.edition].colour, EDITION_STYLE[f.edition].colour2];
 }
 
-/** The card's picture (or the CIP Student badge). */
+/** The card's picture (or the default CIP Intern starter art). */
 export const Art: React.FC<{ f: Fighter; className?: string; style?: React.CSSProperties }> = ({ f, className = '', style }) => {
   const [i, setI] = useState(0);
   const [c1, c2] = frameColours(f);
@@ -113,7 +113,7 @@ export const Art: React.FC<{ f: Fighter; className?: string; style?: React.CSSPr
         {f.roleId === 0 ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
             <span className="text-[2em] font-black italic text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-orange-400 to-amber-300 pr-1">CIP</span>
-            <span className="text-[0.6em] font-black uppercase tracking-widest text-white/70">Student</span>
+            <span className="text-[0.6em] font-black uppercase tracking-widest text-white/70">Intern</span>
           </div>
         ) : i < srcs.length ? (
           <img src={srcs[i]} alt="" draggable={false} onError={() => setI(i + 1)} className="absolute inset-0 w-full h-full object-cover" />

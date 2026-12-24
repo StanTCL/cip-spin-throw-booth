@@ -7,6 +7,7 @@ import { dailyTick } from './battle/dailyMissions';
 import { IconTile } from './battle/polish';
 import { BadgeCelebrations, BadgeShelf } from './Badges';
 import Missions, { DailyToast, RankBadge } from './battle/Missions';
+import ArcadeModes from './ArcadeModes';
 import { loadProgress, totalStars } from './battle/progress';
 import { encodeProgress, linkOutOfDate, markLinkSaved } from './battle/progressLink';
 import { addExplorer, explorerCards, EXPLORER_STYLE, QUIZ_PER_DAY, quizUnlocksLeft, useQuizUnlock as countQuizUnlock } from './explorer';
@@ -540,6 +541,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   const [shareOpen, setShareOpen] = useState(false);
   const [, setLinkTick] = useState(0);
   const [tab, setTabState] = useState<Tab>(readTab);
+  const [arcadeActive, setArcadeActive] = useState(false);
   const [peek, setPeek] = useState<number | null>(null);
   const [quiz, setQuiz] = useState<number | null>(null);
   const [explored, setExplored] = useState<number[]>(explorerCards);
@@ -739,10 +741,13 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
         </div>
       )}
 
-      {tab === 'missions' && <Missions list={list} explored={explored} quiz={notOwned.length ? { left: quizLeft, open: startQuiz } : null} onUnlockMore={startQuiz} onProgress={() => {
+      {tab === 'missions' && <div className="flex flex-col gap-4" role="tabpanel">
+        <ArcadeModes onActiveChange={setArcadeActive} />
+        {!arcadeActive && <Missions list={list} explored={explored} quiz={notOwned.length ? { left: quizLeft, open: startQuiz } : null} onUnlockMore={startQuiz} onProgress={() => {
             setMissionTick((n) => n + 1);
             setExplored(explorerCards());
           }} />}
+      </div>}
 
       <DailyToast />
       <BadgeCelebrations list={list} explored={explored} />

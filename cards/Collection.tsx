@@ -7,6 +7,7 @@ import { dailyTick } from './battle/dailyMissions';
 import { IconTile } from './battle/polish';
 import { BadgeCelebrations, BadgeShelf } from './Badges';
 import Missions, { DailyToast, RankBadge } from './battle/Missions';
+import ArcadeModes from './ArcadeModes';
 import { loadProgress, totalStars } from './battle/progress';
 import { encodeProgress, linkOutOfDate, markLinkSaved } from './battle/progressLink';
 import { addExplorer, explorerCards, EXPLORER_STYLE, QUIZ_PER_DAY, quizUnlocksLeft, useQuizUnlock as countQuizUnlock } from './explorer';
@@ -540,6 +541,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   const [shareOpen, setShareOpen] = useState(false);
   const [, setLinkTick] = useState(0);
   const [tab, setTabState] = useState<Tab>(readTab);
+  const [arcadeActive, setArcadeActive] = useState(false);
   const [peek, setPeek] = useState<number | null>(null);
   const [quiz, setQuiz] = useState<number | null>(null);
   const [explored, setExplored] = useState<number[]>(explorerCards);
@@ -660,6 +662,17 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
 
       {tab === 'cards' && (
         <div className="flex flex-col gap-4" role="tabpanel">
+          <div data-starter-card="cip-intern" className="rounded-2xl border border-orange-400/30 bg-gradient-to-r from-orange-950/40 to-slate-900 px-3 py-3 flex items-center gap-3">
+            <div className="w-12 h-16 shrink-0 rounded-md border border-orange-300/40 bg-slate-950 flex flex-col items-center justify-center text-orange-300">
+              <span className="text-lg font-black italic leading-none">CIP</span>
+              <span className="text-[9px] font-black uppercase tracking-wider">Intern</span>
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-[13px] font-black text-orange-100">CIP Intern · Your starter card</p>
+              <p className="text-[11px] text-slate-300 leading-snug">Automatically yours when you open the game. Play Missions to use its skills; collect the 25 SOI career cards to earn diploma badges.</p>
+            </div>
+            <span className="text-[10px] font-bold text-orange-200">Owned</span>
+          </div>
           {notOwned.length > 0 && (
             <button
               onClick={startQuiz}
@@ -728,10 +741,13 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
         </div>
       )}
 
-      {tab === 'missions' && <Missions list={list} explored={explored} quiz={notOwned.length ? { left: quizLeft, open: startQuiz } : null} onUnlockMore={startQuiz} onProgress={() => {
+      {tab === 'missions' && <div className="flex flex-col gap-4" role="tabpanel">
+        <ArcadeModes onActiveChange={setArcadeActive} />
+        {!arcadeActive && <Missions list={list} explored={explored} quiz={notOwned.length ? { left: quizLeft, open: startQuiz } : null} onUnlockMore={startQuiz} onProgress={() => {
             setMissionTick((n) => n + 1);
             setExplored(explorerCards());
           }} />}
+      </div>}
 
       <DailyToast />
       <BadgeCelebrations list={list} explored={explored} />

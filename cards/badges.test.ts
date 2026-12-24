@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { badgeStates, earnedBadges, epicCareers } from './Badges';
+import { FOUNDING_BADGE_ROLE_IDS, badgeStates, earnedBadges, epicCareers } from './Badges';
 import { encodeCard } from './code';
 import { ROLES } from './roles';
 
@@ -41,4 +41,30 @@ describe('diploma badges: silver and gold', () => {
     expect(Object.values(st).every((b) => b.tier === 2)).toBe(true);
     expect(epicCareers([], ups)).toBe(25);
   });
+  it('founding badge requirements remain immutable if the career catalogue expands', () => {
+    // This simulates a later expansion without changing production role IDs.
+    const base = ROLES.slice();
+    const original = FOUNDING_BADGE_ROLE_IDS.it;
+    try {
+      ROLES.push({
+        ...base[0],
+        id: 26,
+        track: 'it',
+        name: 'Product Manager',
+        art: '26.png',
+      });
+      const firstFive = [1, 2, 3, 4, 5];
+      const st = badgeStates([], firstFive, {});
+      expect(st.it.tier).toBe(1);
+      expect(st.it.total).toBe(5);
+      expect(st.cip.total).toBe(25);
+      expect(original).toEqual([1, 2, 3, 4, 5]);
+      expect(badgeStates([], Array.from({ length: 25 }, (_, i) => i + 1), {}).cip.tier).toBe(1);
+      const epicUpgrades = Object.fromEntries(firstFive.map((id) => [id, 'epic'])) as Ups;
+      expect(badgeStates([], firstFive, epicUpgrades).it.tier).toBe(2);
+    } finally {
+      ROLES.splice(0, ROLES.length, ...base);
+    }
+  });
+
 });

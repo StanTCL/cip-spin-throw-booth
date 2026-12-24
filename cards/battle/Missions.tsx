@@ -1229,7 +1229,7 @@ type Owned = ReadonlyMap<number, PackRarity>;
 const ownedMap = (roster: Fighter[]): Owned =>
   new Map(roster.filter((f) => f.edition !== "starter").map((f) => [f.roleId, f.edition as PackRarity]));
 
-/** Your team to pick from: the CIP Student plus your best version of each career you have. */
+/** Your team to pick from: the automatically issued CIP Intern starter plus collected careers. */
 function buildRoster(list: MyCard[], explored: number[], progress: MissionProgress): Fighter[] {
   const booth = list
     .map(({ c }) => decodeCard(c))

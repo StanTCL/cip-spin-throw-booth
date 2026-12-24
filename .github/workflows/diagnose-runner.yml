@@ -1,0 +1,19 @@
+name: Diagnose Actions runner availability
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/diagnose-runner.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  minimal-runner-probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Identify runner
+        run: |
+          echo "Runner allocated"
+          echo "OS: $RUNNER_OS"
+          echo "Run id: $GITHUB_RUN_ID"
+          node --version
+          echo "RUNNER_READY=true" >> "$GITHUB_STEP_SUMMARY"

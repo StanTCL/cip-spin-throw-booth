@@ -10,7 +10,7 @@ Status: Founding badge compatibility patch; game modes are proposals requiring r
 - CIP gold Master badge: all cards 01–25 at Epic or higher.
 - These exact career IDs are locked as "Founding Collection 2026". Do not change them when new careers appear.
 - Future additional careers get separate set badges, not retroactively expanded founding badges.
-- CIP Student roleId 0 (existing battle starter) is NOT the separately proposed collectible CIP Intern #101.
+- CIP Intern is already the starter card given to every player who opens the game link, without requiring a booth spin/throw. The current code calls the starter `CIP Student`, using `roleId: 0`; this is an implementation naming mismatch, not evidence that a second CIP collectible is needed. In the 25 + 1 collection, CIP Intern is the one additional unique identity, but its technical ID can remain 0 until a carefully versioned numbering migration is approved. Do not create another CIP card #101 now.
 - Earned status currently derives from card collection, Explorer unlocks, and upgrades. Those are transferred with the existing saved collection/progress link. Losing local browser data *and* the link still loses progress: durable account/server-side achievement records are a future feature, not part of this fix.
 - Existing celebration-seen markers under cipBadgesSeen only control animation, not ownership. Do not use them as an award database.
 - Preserve existing encoded codes and collection links.
@@ -31,7 +31,7 @@ Existing modes observed in repository: normal Missions across Intern/Pro/Expert,
 
 ### C. Diploma Relay (2–4 min)
 - A sequence where five different diplomas contribute to a shared problem.
-- Use the CIP Student starter as the common link; ask why each field matters.
+- Use the already-issued CIP Intern starter (currently named `CIP Student` in the battle engine) as the common link; ask why each field matters.
 - Bonus for varied relevant careers, not highest rarity.
 
 ### D. Puzzle Lab (2–3 min)

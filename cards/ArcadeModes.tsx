@@ -219,7 +219,7 @@ export const ArcadeModes: React.FC<{ onActiveChange?: (active: boolean) => void 
     if (quickAnswered >= 8) finish(Math.round((points / 8) * 100));
     else setIndex((n) => n + 1);
   };
-  const puzzleSteps = shuffle.length ? shuffle : currentPuzzle ? currentPuzzle.steps.map((_, i) => i) : [];
+  const puzzleSteps = shuffle.length ? shuffle : currentPuzzle ? currentPuzzle.steps.map((_, i) => i).reverse() : [];
   const moveStep = (at: number, delta: number) => {
     const target = at + delta;
     if (feedback || target < 0 || target >= puzzleSteps.length) return;

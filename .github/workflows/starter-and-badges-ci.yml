@@ -1,0 +1,23 @@
+name: Starter and founding-badge regression checks
+on:
+  pull_request:
+    paths:
+      - 'cards/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/starter-and-badges-ci.yml'
+  workflow_dispatch:
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --reporter=dot
+      - run: npm run build

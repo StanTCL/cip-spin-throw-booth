@@ -137,9 +137,16 @@ const CardBack: React.FC = () => {
 };
 
 const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped = false, idle = false, tapToFlip = true, autoMotion = false, explorer = false, className, style }, ref) => {
-  const role = roleById(card.roleId);
-  const track = TRACKS[role.track];
-  const ed = explorer ? EXPLORER_STYLE : EDITION_STYLE[card.edition];
+  // Card 00 is a permanent starter, not one of the 25 collectible career roles.
+  const starter = card.roleId === 0;
+  const role: Role = starter ? {
+    ...roleById(1), id: 0, name: 'CIP Student', art: '00.png',
+    does: 'Kickstart your IT learning journey through real projects',
+    skills: ['Problem Solving', 'Creativity', 'Teamwork', 'Digital Literacy'],
+    ability: 'Hands on: gain valuable life experience',
+  } : roleById(card.roleId);
+  const track: Track = starter ? { ...TRACKS.it, colour: '#f97316', diploma: 'Common ICT Programme' } : TRACKS[role.track];
+  const ed = starter ? { name: 'Starter', colour: '#f97316', colour2: '#dc2626' } : explorer ? EXPLORER_STYLE : EDITION_STYLE[card.edition];
   const [artTry, setArtTry] = useState(0);
   const artSrcs = artSources(role.art);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -323,7 +330,7 @@ const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped 
     <div
       ref={rootRef}
       className={`holo ${className ?? ''}`}
-      data-edition={explorer ? 'uncommon' : card.edition}
+      data-edition={starter ? 'starter' : explorer ? 'uncommon' : card.edition}
       style={{ width, fontSize: width / 20, ['--ed' as string]: ed.colour, ['--ed2' as string]: ed.colour2, ['--track' as string]: track.colour, ...style }}
       onPointerMove={(e) => (e.pointerType === 'mouse' || m.current.down) && aim(e)}
       onPointerDown={(e) => {
@@ -360,10 +367,10 @@ const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped 
             </div>
             <div className="holo__strip">
               <b>{ed.name}</b>
-              <span>{explorer ? 'Unlocked by quiz' : formatSerial(card.serial)}</span>
+              <span>{starter ? 'Card 00' : explorer ? 'Unlocked by quiz' : formatSerial(card.serial)}</span>
             </div>
           </div>
-          {card.edition !== 'common' && <div className="holo__shine" />}
+          {(starter || card.edition !== 'common') && <div className="holo__shine" />}
           {card.edition === 'legendary' && <div className="holo__foil" style={{ opacity: 'calc(0.06 + var(--hyp) * 0.2)' }} />}
           {card.edition === 'legendary' && <div className="holo__sparkle" />}
           <div className="holo__glare" />
@@ -374,7 +381,9 @@ const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped 
               <CardBack />
             </div>
             <div className="holo__strip">
-              {explorer ? (
+              {starter ? (
+                <><span>Permanent starter card</span><span>Card 00</span></>
+              ) : explorer ? (
                 <>
                   <span>Explorer card</span>
                   <span>Win it at the booth</span>

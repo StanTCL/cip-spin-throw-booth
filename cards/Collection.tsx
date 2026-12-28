@@ -10,7 +10,9 @@ import Missions, { DailyToast, RankBadge } from './battle/Missions';
 import { loadProgress, totalStars } from './battle/progress';
 import { encodeProgress, linkOutOfDate, markLinkSaved } from './battle/progressLink';
 import { addExplorer, explorerCards, EXPLORER_STYLE, QUIZ_PER_DAY, quizUnlocksLeft, useQuizUnlock as countQuizUnlock } from './explorer';
-import { thumbSources } from './HoloCard';
+import HoloCard, { HoloCardHandle, thumbSources } from './HoloCard';
+import { Art } from './battle/parts';
+import { makeFighter } from './battle/engine';
 import { phoneKeyParam } from './ownership';
 import { decodeCard } from './code';
 import { Edition, EDITION_STYLE, EDITIONS } from './edition';
@@ -50,6 +52,41 @@ export function parseCollection(m: string): MyCard[] {
     })
     .filter((x): x is MyCard => !!x);
 }
+
+/** Card 00 is always available and never changes the career count. */
+const StarterMini: React.FC<{ onOpen?: () => void }> = ({ onOpen }) => {
+  const body = <>
+    <Art f={makeFighter(0, 'starter')} className="w-full" />
+    <span className="block mt-1 text-[11px] font-bold leading-tight truncate">CIP Student</span>
+    <span className="block text-[10px] font-black uppercase tracking-wider text-orange-400">Starter · Card 00</span>
+  </>;
+  return onOpen ? <button type="button" data-starter-card="00" aria-label="Preview CIP Student card" className="block w-full min-w-0 text-left active:scale-95 transition-transform" onClick={onOpen}>{body}</button> :
+    <div data-starter-card="00" className="min-w-0">{body}</div>;
+};
+
+const StarterPreview: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const card = useRef<HoloCardHandle>(null);
+  const getWidth = () => Math.max(100, Math.min(320, window.innerWidth - 48, (window.innerHeight - 180) / 1.53));
+  const [width, setWidth] = useState(getWidth);
+  useEffect(() => {
+    const resize = () => setWidth(getWidth());
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('resize', resize);
+    window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('resize', resize); window.removeEventListener('keydown', key); };
+  }, [onClose]);
+  return <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/90 backdrop-blur-sm" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label="CIP Student card preview" className="w-full max-w-md flex flex-col items-center gap-3 p-4 overflow-y-auto" style={{ maxHeight: '100dvh' }} onClick={(e) => e.stopPropagation()}>
+      <div className="w-full flex items-center justify-between">
+        <h2 className="text-lg font-black">CIP Student · Card 00</h2>
+        <button type="button" autoFocus aria-label="Close preview" className="w-10 h-10 rounded-xl bg-white/10 font-black" onClick={onClose}>×</button>
+      </div>
+      <HoloCard ref={card} card={{ roleId: 0, edition: 'common', serial: 0, accuracy: 0, correct: 0, questions: 0 }} width={width} idle tapToFlip />
+      <button type="button" className="py-2 px-4 rounded-xl font-black bg-white/10" onClick={() => card.current?.flip()}>Flip card</button>
+      <p className="text-xs text-slate-400">Tap the card to turn it over.</p>
+    </div>
+  </div>;
+};
 
 const Mini: React.FC<{ entry: MyCard; href?: string }> = ({ entry, href }) => {
   const card = decodeCard(entry.c)!;
@@ -264,7 +301,7 @@ const Milestones: React.FC<{ list: MyCard[]; explored?: number[] }> = ({ list, e
  * careers show the card (its best edition, ×2 for doubles); the rest are empty "?" slots,
  * so all 25 fit on one phone screen, like a sticker album.
  */
-const Album: React.FC<{ list: MyCard[]; explored?: number[]; cardUrl?: (c: string, w?: string) => string; onPeek?: (roleId: number) => void }> = ({ list, explored = [], cardUrl, onPeek }) => {
+const Album: React.FC<{ list: MyCard[]; explored?: number[]; cardUrl?: (c: string, w?: string) => string; onPeek?: (roleId: number) => void; onStarter?: () => void }> = ({ list, explored = [], cardUrl, onPeek, onStarter }) => {
   const byRole = new Map<number, { entry: MyCard; edition: Edition; n: number }>();
   for (const e of list) {
     const d = decodeCard(e.c)!;
@@ -283,6 +320,10 @@ const Album: React.FC<{ list: MyCard[]; explored?: number[]; cardUrl?: (c: strin
   );
   return (
     <div className="w-full flex flex-col gap-2">
+      <div className="grid items-center gap-1.5" style={{ gridTemplateColumns: '2.6rem repeat(5, minmax(0, 1fr))' }}>
+        <b className="text-[10px] font-black text-orange-400">CIP</b>
+        <div style={{ gridColumn: 'span 2', maxWidth: 120 }}><StarterMini onOpen={onStarter} /></div>
+      </div>
       {(Object.keys(TRACKS) as TrackId[]).map((t) => {
         const tr = TRACKS[t];
         const careers = ROLES.filter((r) => r.track === t);
@@ -541,6 +582,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
   const [, setLinkTick] = useState(0);
   const [tab, setTabState] = useState<Tab>(readTab);
   const [peek, setPeek] = useState<number | null>(null);
+  const [starterOpen, setStarterOpen] = useState(false);
   const [quiz, setQuiz] = useState<number | null>(null);
   const [explored, setExplored] = useState<number[]>(explorerCards);
   const [, setMissionTick] = useState(0);
@@ -649,7 +691,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
 
   const tabs: { id: Tab; label: string; Icon: typeof Star; count: string }[] = [
     { id: 'missions', label: 'Play', Icon: Gamepad2, count: '' },
-    { id: 'cards', label: 'Cards', Icon: Layers, count: String(list.length + homeOnly.length) },
+    { id: 'cards', label: 'Cards', Icon: Layers, count: String(list.length + homeOnly.length + 1) },
     { id: 'diplomas', label: 'Badges', Icon: Hexagon, count: '' },
     { id: 'milestones', label: 'Goals', Icon: Target, count: `${ms.filter((m) => m.got).length}/${ms.length}` },
   ];
@@ -698,9 +740,10 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
             </p>
           )}
           {view === 'set' ? (
-            <Album list={list} explored={explored} cardUrl={cardUrl} onPeek={setPeek} />
+            <Album list={list} explored={explored} cardUrl={cardUrl} onPeek={setPeek} onStarter={() => setStarterOpen(true)} />
           ) : (
             <div className="grid grid-cols-3 gap-3">
+              <StarterMini onOpen={() => setStarterOpen(true)} />
               {list.map((e) => (
                 <Mini key={e.c} entry={e} href={cardUrl(e.c, e.w)} />
               ))}
@@ -736,6 +779,7 @@ export const Collection: React.FC<{ list: MyCard[]; cardUrl: (c: string, w?: str
       <DailyToast />
       <BadgeCelebrations list={list} explored={explored} />
       {exporting && <ExportSheet ref={sheet} list={list} explored={explored} />}
+      {starterOpen && <StarterPreview onClose={() => setStarterOpen(false)} />}
       {peek !== null && (
         <CareerPeek
           roleId={peek}

@@ -106,16 +106,11 @@ export const Art: React.FC<{ f: Fighter; className?: string; style?: React.CSSPr
   const [i, setI] = useState(0);
   const [c1, c2] = frameColours(f);
   const track = f.track ? TRACKS[f.track] : null;
-  const srcs = f.roleId ? thumbSources(roleById(f.roleId).art) : [];
+  const srcs = f.roleId === 0 ? thumbSources('00.png') : thumbSources(roleById(f.roleId).art);
   return (
     <div className={`rounded-lg p-[3px] ${className}`} style={{ background: `linear-gradient(150deg, ${c1}, ${c2})`, ...style }}>
       <div className="relative aspect-[2/3] rounded-md overflow-hidden" style={{ background: `radial-gradient(circle at 50% 35%, ${track ? track.colour : '#f97316'}aa, #020617 75%)` }}>
-        {f.roleId === 0 ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="text-[2em] font-black italic text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-orange-400 to-amber-300 pr-1">CIP</span>
-            <span className="text-[0.6em] font-black uppercase tracking-widest text-white/70">Student</span>
-          </div>
-        ) : i < srcs.length ? (
+        {i < srcs.length ? (
           <img src={srcs[i]} alt="" draggable={false} onError={() => setI(i + 1)} className="absolute inset-0 w-full h-full object-cover" />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center p-1 text-center text-[0.7em] font-black uppercase leading-tight">{f.name}</div>

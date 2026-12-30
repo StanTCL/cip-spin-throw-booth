@@ -13,6 +13,8 @@ Your questions and layout carry over: they are saved in Chrome for `localhost:30
 
 **Installing an update:** close the black `run.bat` window, copy everything from the new zip's `spin-throw` folder over your folder (your `nodejs`, `node_modules` and downloaded `public/media` and `public/models` stay), then double-click **`fetch-media.bat`** once. It re-links your downloaded media in a second, without internet. Then start `run.bat` again.
 
+**Checking the offline media:** double-click **`check-media.bat`**. It lists what is downloaded, what is missing (those still load online only) and what is no longer used, such as pictures of questions that were changed or removed. Answer Y to move the unused ones to `public/media/_unused` (nothing is deleted). Questions edited in Game Admin live in that laptop's browser: export the bank and drag the file onto the .bat so its pictures count too.
+
 ## How the game flows (challenge mode)
 
 Start screen (press OK) → **your wheel** for the set number of questions → "N darts!" (one per correct answer, minimum 1; moves on after 8 s or on OK) → Pinch and Throw intro → throw practice → card → QR → next player. Screens after the darts are placeholders until their phases are built; each says which phase.

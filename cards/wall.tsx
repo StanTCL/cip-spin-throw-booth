@@ -18,7 +18,9 @@ import { EDITION_STYLE } from './edition';
 import { ROLES, roleById, TRACKS } from './roles';
 import { EDITIONS } from './edition';
 import { errorText, loadStore, storeKind, today, WallCard } from './store';
-import { CIP } from './pathwayContent';
+import { CIP, DIPLOMA_INFO } from './pathwayContent';
+import QrCode from './QrCode';
+import { loadSettings } from '../session/settings';
 import { displayWordCode } from './words';
 import { TrackId } from './roles';
 
@@ -252,11 +254,41 @@ const Spotlight: React.FC<{ card: WallCard | null; isNew: boolean; height: numbe
 
 /**
  * One start, five paths, 25 careers: the Common ICT Programme in the centre, beams of light
- * out to the five diplomas, and from each diploma to its careers. Careers that players on the
- * wall have drawn glow, with how many and the latest nickname.
+ * out to the five diplomas, and from each diploma to its careers.
+ *
+ * Looks (being tried out; pick one in the web address, nothing else changes):
+ *  - ?map=names (default): careers players drew glow, with the latest nickname and "+N".
+ *  - ?map=light ("Light up the map"): no names on the map. Careers glow brighter the more players
+ *    drew them today (×N), each diploma shows how many chose it, the busiest path is marked
+ *    "Today's favourite", and careers nobody has drawn yet wait with a "?" ("Be the first").
+ *    When a player gets a card, a light runs CIP → diploma → career and their nickname shows
+ *    there for a few seconds.
+ *  Extras: ?mapqr=right|top (a "Scan to play" QR), ?maptip=bubble|caption (a one-line "what you
+ *  learn" for one diploma at a time). ?pulse=1 plays the light run for the newest card on load.
+ *  The diploma boxes keep their size: every extra sits outside them.
  */
+const MAP_Q = new URLSearchParams(window.location.search);
+const MAP_LOOK: 'names' | 'light' = MAP_Q.get('map') === 'light' ? 'light' : 'names';
+const MAP_QR = MAP_Q.get('mapqr') === 'right' || MAP_Q.get('mapqr') === 'top' ? MAP_Q.get('mapqr') : null;
+const MAP_TIP = MAP_Q.get('maptip') === 'bubble' || MAP_Q.get('maptip') === 'caption' ? MAP_Q.get('maptip') : null;
+const MAP_FORCE_PULSE = MAP_Q.get('pulse') === '1';
+const PULSE_MS = 6000;
+const cardTime = (c: WallCard) => c.claimedAt ?? c.createdAt ?? 0;
+
+/** Every few seconds, the next item (for rotating lines). */
+function useTick(ms: number, on: boolean) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    const id = window.setInterval(() => setN((x) => x + 1), ms);
+    return () => window.clearInterval(id);
+  }, [ms, on]);
+  return n;
+}
+
 const Constellation: React.FC<{ cards: WallCard[]; active: boolean }> = ({ cards, active }) => {
   const tracks = Object.values(TRACKS);
+  const light = MAP_LOOK === 'light';
   const players = useMemo(() => {
     const m = new Map<number, { n: number; latest: string }>();
     for (const c of cards) {
@@ -266,6 +298,43 @@ const Constellation: React.FC<{ cards: WallCard[]; active: boolean }> = ({ cards
     }
     return m;
   }, [cards]);
+  const maxN = Math.max(1, ...[...players.values()].map((p) => p.n));
+  const perTrack = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const c of cards) {
+      const t = roleById(c.roleId)?.track;
+      if (t) m.set(t, (m.get(t) ?? 0) + 1);
+    }
+    return m;
+  }, [cards]);
+  const favourite = [...perTrack.entries()].sort((a, b) => b[1] - a[1])[0];
+  const undrawn = ROLES.filter((r) => !players.has(r.id));
+
+  // A player just got a card: a light runs to their career and their nickname shows there.
+  const [pulse, setPulse] = useState<{ roleId: number; name: string; key: number } | null>(null);
+  const lastSeen = useRef<number | null>(null);
+  useEffect(() => {
+    if (!light || !cards.length) return;
+    const newest = cards.reduce((a, b) => (cardTime(b) > cardTime(a) ? b : a));
+    const t = cardTime(newest);
+    const first = lastSeen.current === null;
+    if (first && !MAP_FORCE_PULSE) {
+      lastSeen.current = t;
+      return;
+    }
+    if (!first && t <= (lastSeen.current ?? 0)) return;
+    lastSeen.current = t;
+    setPulse({ roleId: newest.roleId, name: newest.nickname || 'A new player', key: Date.now() });
+  }, [cards, light]);
+  useEffect(() => {
+    if (!pulse) return;
+    const id = window.setTimeout(() => setPulse(null), PULSE_MS);
+    return () => window.clearTimeout(id);
+  }, [pulse]);
+
+  const tick = useTick(7000, active && (light || !!MAP_TIP));
+  const tipTrack = tracks[tick % tracks.length];
+  const firstToFind = undrawn.length ? undrawn[tick % undrawn.length] : null;
 
   // Positions in % of the scene (an ellipse, wider than tall).
   const cx = 50;
@@ -281,13 +350,16 @@ const Constellation: React.FC<{ cards: WallCard[]; active: boolean }> = ({ cards
     const spread = 12.5;
     return {
       t,
+      i,
       d,
       careers: careers.map((r, k) => ({ r, p: pos(dipAngle(i) + (k - (careers.length - 1) / 2) * spread, 41, 40) })),
     };
   });
+  const pulseNode = pulse ? nodes.find((n) => n.careers.some((c) => c.r.id === pulse.roleId)) : undefined;
+  const pulseJob = pulseNode?.careers.find((c) => c.r.id === pulse?.roleId);
 
   return (
-    <div className={`wall-path ${active ? 'is-on' : ''}`}>
+    <div className={`wall-path ${active ? 'is-on' : ''} ${light ? 'wall-path--light' : ''}`}>
       <svg className="wall-path__beams" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         {nodes.map(({ t, d, careers }, i) => (
           <g key={t.id}>
@@ -295,12 +367,25 @@ const Constellation: React.FC<{ cards: WallCard[]; active: boolean }> = ({ cards
             <line x1={cx} y1={cy} x2={d.x} y2={d.y} stroke="#fff" pathLength={100} className="wall-path__spark" style={{ animationDelay: `${i * 0.6}s` }} />
             {careers.map(({ r, p }, k) => (
               <g key={r.id}>
-                <line x1={d.x} y1={d.y} x2={p.x} y2={p.y} stroke={t.colour} className="wall-path__beam" style={{ animationDelay: `${0.8 + i * 0.25 + k * 0.08}s` }} />
+                <line
+                  x1={d.x}
+                  y1={d.y}
+                  x2={p.x}
+                  y2={p.y}
+                  stroke={t.colour}
+                  className="wall-path__beam"
+                  style={{ animationDelay: `${0.8 + i * 0.25 + k * 0.08}s`, ...(light && !players.has(r.id) ? { strokeOpacity: 0.18 } : {}) }}
+                />
                 <line x1={d.x} y1={d.y} x2={p.x} y2={p.y} stroke="#fff" pathLength={100} className="wall-path__spark wall-path__spark--small" style={{ animationDelay: `${1.6 + i * 0.6 + k * 0.35}s` }} />
               </g>
             ))}
           </g>
         ))}
+        {pulse && pulseNode && pulseJob && (
+          <g key={pulse.key} className="wall-path__run" style={{ color: pulseNode.t.colour }}>
+            <polyline points={`${cx},${cy} ${pulseNode.d.x},${pulseNode.d.y} ${pulseJob.p.x},${pulseJob.p.y}`} pathLength={100} fill="none" stroke="#fff" className="wall-path__run-line" />
+          </g>
+        )}
       </svg>
 
       <div className="wall-path__cip" style={{ left: `${cx}%`, top: `${cy}%` }}>
@@ -309,36 +394,105 @@ const Constellation: React.FC<{ cards: WallCard[]; active: boolean }> = ({ cards
         <span>{CIP.name}</span>
       </div>
 
-      {nodes.map(({ t, d, careers }, i) => (
-        <React.Fragment key={t.id}>
-          <div className="wall-path__dip" style={{ left: `${d.x}%`, top: `${d.y}%`, ['--c' as string]: t.colour, animationDelay: `${0.4 + i * 0.25}s` }}>
-            <span>Diploma in</span>
-            <b>{t.name}</b>
+      {nodes.map(({ t, d, careers }, i) => {
+        const chose = perTrack.get(t.id) ?? 0;
+        const isFav = light && favourite && favourite[0] === t.id && favourite[1] > 0;
+        return (
+          <React.Fragment key={t.id}>
+            <div
+              className={`wall-path__dip ${MAP_TIP === 'bubble' && tipTrack.id === t.id ? 'is-spot' : ''}`}
+              style={{ left: `${d.x}%`, top: `${d.y}%`, ['--c' as string]: t.colour, animationDelay: `${0.4 + i * 0.25}s` }}
+            >
+              <span>Diploma in</span>
+              <b>{t.name}</b>
+              {/* Outside the box (absolutely placed), so the box keeps its size. */}
+              {isFav && <i className="wall-path__fav">★ Today's favourite</i>}
+              {light && (
+                <i className="wall-path__dipcount">
+                  {chose ? (
+                    <>
+                      <b>{chose}</b> chose this path today
+                    </>
+                  ) : (
+                    'No one yet today'
+                  )}
+                </i>
+              )}
+            </div>
+            {careers.map(({ r, p }, k) => {
+              const pl = players.get(r.id);
+              const glow = pl ? 0.35 + 0.65 * (pl.n / maxN) : 0;
+              const isPulse = pulse?.roleId === r.id;
+              return (
+                <div
+                  key={r.id}
+                  className={`wall-path__job ${pl ? 'has-players' : ''} ${light && !pl ? 'is-undrawn' : ''} ${isPulse ? 'is-pulse' : ''}`}
+                  style={{
+                    left: `${p.x}%`,
+                    top: `${p.y}%`,
+                    ['--c' as string]: t.colour,
+                    ['--g' as string]: String(glow),
+                    animationDelay: `${1 + i * 0.25 + k * 0.08}s`,
+                  }}
+                >
+                  <b>{r.name}</b>
+                  {!light && pl && (
+                    <span>
+                      {pl.latest}
+                      {pl.n > 1 ? ` +${pl.n - 1}` : ''}
+                    </span>
+                  )}
+                  {light && pl && <em className="wall-path__n">×{pl.n}</em>}
+                  {light && !pl && <em className="wall-path__q">?</em>}
+                  {isPulse && (
+                    <i key={pulse!.key} className="wall-path__hello">
+                      <b>{pulse!.name}</b> just became {/^[AEIOU]/i.test(r.name) ? 'an' : 'a'} {r.name}!
+                    </i>
+                  )}
+                </div>
+              );
+            })}
+          </React.Fragment>
+        );
+      })}
+
+      {MAP_TIP === 'bubble' && (
+        <div key={`s${tick}`} className="wall-path__tip" style={{ ['--c' as string]: tipTrack.colour }}>
+          <span>Spotlight · Diploma in</span>
+          <b>{tipTrack.name}</b>
+          <p>{DIPLOMA_INFO[tipTrack.id as TrackId].learn}</p>
+        </div>
+      )}
+
+      {MAP_QR && (
+        <div className={`wall-path__qr wall-path__qr--${MAP_QR}`}>
+          <QrCode text={loadSettings().cardSiteUrl || 'https://stantcl.github.io/level-upit-career'} size={MAP_QR === 'top' ? 118 : 150} />
+          <div>
+            <b>Scan to play</b>
+            <span>Missions, your cards and today's board, on your phone</span>
           </div>
-          {careers.map(({ r, p }, k) => {
-            const pl = players.get(r.id);
-            return (
-              <div
-                key={r.id}
-                className={`wall-path__job ${pl ? 'has-players' : ''}`}
-                style={{ left: `${p.x}%`, top: `${p.y}%`, ['--c' as string]: t.colour, animationDelay: `${1 + i * 0.25 + k * 0.08}s` }}
-              >
-                <b>{r.name}</b>
-                {pl && (
-                  <span>
-                    {pl.latest}
-                    {pl.n > 1 ? ` +${pl.n - 1}` : ''}
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </React.Fragment>
-      ))}
+        </div>
+      )}
 
       <div className="wall-path__caption">
         <b>One start. Five paths. {ROLES.length} careers.</b>
-        <span>Every School of Infocomm journey begins with the {CIP.name}.</span>
+        {MAP_TIP === 'caption' ? (
+          <span key={`t${tick}`} className="wall-path__line">
+            <em style={{ color: tipTrack.colour }}>{tipTrack.name}:</em> {DIPLOMA_INFO[tipTrack.id as TrackId].learn}
+          </span>
+        ) : light ? (
+          <span key={`f${tick}`} className="wall-path__line">
+            {firstToFind ? (
+              <>
+                Not found yet today: <em style={{ color: TRACKS[firstToFind.track].colour }}>{firstToFind.name}</em> · be the first!
+              </>
+            ) : (
+              <>All {ROLES.length} careers discovered today!</>
+            )}
+          </span>
+        ) : (
+          <span>Every School of Infocomm journey begins with the {CIP.name}.</span>
+        )}
       </div>
     </div>
   );
@@ -687,6 +841,55 @@ const css = `
 .wall-path__job span { display: block; margin-top: 2px; font-size: 11px; font-weight: 900; color: var(--c); filter: brightness(1.3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wall-path__job.has-players { background: color-mix(in srgb, var(--c) 22%, #020617); border-color: var(--c); box-shadow: 0 0 16px color-mix(in srgb, var(--c) 60%, transparent); }
 .wall-path__job.has-players b { color: #fff; }
+.wall-path__job { --g: 0; }
+/* Light up the map */
+.wall-path--light .wall-path__job.has-players { background: color-mix(in srgb, var(--c) calc(12% + 30% * var(--g)), #020617);
+  box-shadow: 0 0 calc(8px + 26px * var(--g)) color-mix(in srgb, var(--c) calc(30% + 60% * var(--g)), transparent); }
+.wall-path--light .wall-path__job.is-undrawn { opacity: 1; border-style: dashed; border-color: color-mix(in srgb, var(--c) 35%, transparent); }
+.wall-path--light .wall-path__job.is-undrawn b { color: #64748b; }
+.is-on.wall-path--light .wall-path__job.is-undrawn { animation: node-in-dim .6s ease-out forwards; }
+@keyframes node-in-dim { from { opacity: 0; transform: translate(-50%, -50%) scale(.6); } to { opacity: .75; transform: translate(-50%, -50%); } }
+.wall-path__n, .wall-path__q { position: absolute; top: -9px; right: -10px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px;
+  font-style: normal; font-size: 12px; font-weight: 900; line-height: 22px; text-align: center; }
+.wall-path__n { background: var(--c); color: #020617; box-shadow: 0 0 10px var(--c); }
+.wall-path__q { background: #0f172a; color: #94a3b8; border: 1px dashed #475569; }
+.wall-path__dipcount, .wall-path__fav { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; font-style: normal; pointer-events: none; }
+.wall-path__dipcount { top: calc(100% + 6px); padding: 3px 10px; border-radius: 99px; background: rgba(2,6,23,.85); border: 1px solid color-mix(in srgb, var(--c) 50%, transparent);
+  font-size: 11px; font-weight: 700; color: #cbd5e1; }
+.wall-path__dipcount b { display: inline !important; font-size: 13px !important; color: var(--c) !important; filter: brightness(1.3); }
+.wall-path__fav { bottom: calc(100% + 6px); padding: 3px 10px; border-radius: 99px; background: linear-gradient(90deg, #f59e0b, #fde047); color: #1a1200;
+  font-size: 11px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; box-shadow: 0 0 18px rgba(253,224,71,.6); }
+/* The light run to a new player's career */
+.wall-path__run-line { stroke-width: 6; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-dasharray: 14 86; stroke-dashoffset: 14;
+  filter: drop-shadow(0 0 6px currentColor) drop-shadow(0 0 14px currentColor); animation: run-go 1.6s ease-in forwards; }
+@keyframes run-go { to { stroke-dashoffset: -86; } }
+.wall-path__job.is-pulse { z-index: 3; animation: job-pop 1s 1.4s ease-out both !important; opacity: 1;
+  box-shadow: 0 0 0 3px #fff, 0 0 40px 10px var(--c) !important; background: color-mix(in srgb, var(--c) 45%, #020617) !important; }
+@keyframes job-pop { 0% { transform: translate(-50%, -50%) scale(1); } 40% { transform: translate(-50%, -50%) scale(1.35); } 100% { transform: translate(-50%, -50%) scale(1.15); } }
+.wall-path__hello { position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%); white-space: nowrap; font-style: normal;
+  padding: 8px 14px; border-radius: 14px; background: #fff; color: #020617; font-size: 15px; font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.45);
+  animation: hello-in .5s 1.5s ease-out both, hello-out .6s 5.2s ease-in forwards; }
+.wall-path__hello b { display: inline !important; color: var(--c) !important; filter: brightness(.8); font-size: 15px !important; }
+@keyframes hello-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes hello-out { to { opacity: 0; } }
+/* Extras */
+.wall-path__tip { position: absolute; left: 0; top: 2%; width: 300px; padding: 12px 16px; border-radius: 16px; background: rgba(2,6,23,.9);
+  border: 2px solid var(--c); box-shadow: 0 0 26px color-mix(in srgb, var(--c) 45%, transparent); animation: tip-in .6s ease-out both; z-index: 2; }
+@keyframes tip-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.wall-path__tip span { display: block; font-size: 10px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: #94a3b8; }
+.wall-path__tip b { display: block; font-size: 18px; font-weight: 900; color: var(--c); filter: brightness(1.25); line-height: 1.15; }
+.wall-path__tip p { margin: 6px 0 0; font-size: 14px; font-weight: 600; line-height: 1.4; color: #e2e8f0; }
+/* The diploma in the spotlight: a stronger glow only, so the box keeps its size. */
+.wall-path__dip.is-spot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 45%, transparent), 0 0 46px 8px color-mix(in srgb, var(--c) 70%, transparent); }
+.wall-path__qr { position: absolute; display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 18px; background: rgba(2,6,23,.9);
+  border: 2px solid rgba(249,115,22,.6); box-shadow: 0 0 30px rgba(249,115,22,.35); z-index: 2; }
+.wall-path__qr b { display: block; font-size: 22px; font-weight: 900; font-style: italic; text-transform: uppercase; color: #fff; line-height: 1.05; }
+.wall-path__qr span { display: block; max-width: 170px; margin-top: 4px; font-size: 12px; font-weight: 600; color: #94a3b8; line-height: 1.3; }
+.wall-path__qr--right { right: 0; bottom: 7%; }
+.wall-path__qr--top { right: 0; top: 0; flex-direction: row-reverse; text-align: right; }
+.wall-path__line { animation: tip-in .6s ease-out both; max-width: min(1000px, 56%); }
+.wall-path--light .wall-path__job { padding-right: 16px; }
+.wall-path__line em { font-style: normal; font-weight: 800; }
 .wall-path__caption { position: absolute; left: 0; right: 0; bottom: -2%; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
 .wall-path__caption b { font-size: 26px; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -0.03em; padding-right: .15em;
   background: linear-gradient(90deg, #dc2626, #f97316, #f59e0b); -webkit-background-clip: text; background-clip: text; color: transparent; }

@@ -64,7 +64,9 @@ const AnimeBackground: React.FC<{
   placement?: 'right' | 'centre';
   /** How strong the whole effect is, 0–1 (lower = quieter, behind busy content). */
   strength?: number;
-}> = ({ placement = 'right', strength = 1 }) => {
+  /** Fade down and hide the round hub, for screens with their own centre (the TV map's CIP circle). */
+  quiet?: boolean;
+}> = ({ placement = 'right', strength = 1, quiet = false }) => {
   const root = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const spinRef = useRef<HTMLDivElement>(null);
@@ -206,7 +208,7 @@ const AnimeBackground: React.FC<{
   }, [dots]);
 
   return (
-    <div ref={root} className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true" style={{ opacity: strength }}>
+    <div ref={root} className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true" style={{ opacity: quiet ? strength * 0.35 : strength, transition: 'opacity .8s ease' }}>
       {/* The dot wheel: on the right, or big in the middle */}
       <div
         ref={boardRef}
@@ -233,7 +235,7 @@ const AnimeBackground: React.FC<{
             />
           ))}
           {/* Hub */}
-          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ width: '16%', height: '16%', border: '3px solid rgba(249,115,22,.5)', boxShadow: '0 0 30px rgba(249,115,22,.25)' }} />
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ width: '16%', height: '16%', border: '3px solid rgba(249,115,22,.5)', boxShadow: '0 0 30px rgba(249,115,22,.25)', opacity: quiet ? 0 : 1, transition: 'opacity .8s ease' }} />
         </div>
         {/* Burst where the throw lands */}
         <div ref={burstRef} className="absolute rounded-full" style={{ width: '8%', height: '8%', marginLeft: '-4%', marginTop: '-4%', opacity: 0, background: 'radial-gradient(circle, rgba(253,186,116,.9), rgba(249,115,22,.4) 45%, transparent 70%)' }} />

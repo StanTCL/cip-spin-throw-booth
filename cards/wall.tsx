@@ -708,7 +708,7 @@ const Wall: React.FC = () => {
     <div className={`wall-root ${LIGHT ? 'wall-root--light' : ''}`}>
       <div className="wall-sky" />
       {/* The start screen's animation behind the cards (?bg=side / ?bg=off) */}
-      {BG && <AnimeBackground placement={BG === 'centre' ? 'centre' : 'right'} strength={BG === 'centre' ? 0.55 : 0.8} />}
+      {BG && <AnimeBackground placement={BG === 'centre' ? 'centre' : 'right'} strength={BG === 'centre' ? 0.55 : 0.8} quiet={showPath} />}
       <header className="wall-head">
         <Arrangeable id="wall.title" label="Title" origin="top left" className="min-w-0">
           <p className="wall-brand">./level_upIT · School of Infocomm</p>

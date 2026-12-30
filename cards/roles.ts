@@ -59,7 +59,7 @@ export const ROLES: Role[] = [
   r(1, 'it', 'Software Engineer', 'Designs and builds the programs people use every day.', 'Programming | Problem Solving | App Development | Debugging', 'Clean Code: fixes one bug instantly'),
   r(2, 'it', 'Web & Mobile Developer', 'Builds websites and apps that work beautifully on every screen.', 'Responsive Design | Frontend Coding | App Development | UI Thinking', 'Responsive: fits any screen'),
   r(3, 'it', 'Automation Engineer', 'Builds digital workflows that save time and reduce repetitive work.', 'Process Design | RPA Tools | Problem Solving | Testing', 'Auto Flow: gets routine work done fast'),
-  r(4, 'it', 'Game Developer', 'Designs and builds games people love to play.', 'Game Design | Game Engines | 3D Graphics | Playtesting', 'Level Up: powers up the whole team'),
+  r(4, 'it', 'Game Developer', 'Creates interactive and immersive digital experiences.', 'Programming | Game Design | Creativity | Testing', 'Game On: brings virtual worlds to life'),
   r(5, 'it', 'Software QA Tester', 'Checks software carefully before it reaches users.', 'Test Planning | Bug Tracking | Automation | Quality Checks', 'Bug Hunt: reveals hidden flaws'),
   r(6, 'ai', 'Data Analyst', 'Turns data into clear insights.', 'Data Cleaning | Visualisation | Analytics | Storytelling', 'Insight: spots the hidden trend'),
   r(7, 'ai', 'Data Scientist', 'Uses models to explore and predict outcomes.', 'Statistics | Python | Modelling | Experiments', 'Forecast: sees one turn ahead'),

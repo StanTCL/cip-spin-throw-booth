@@ -193,14 +193,45 @@ export function createFirestoreStore(config: Config): CardStore {
 
     async releaseCard(word: string) {
       await updateDoc(doc(cards, word), { owner: deleteField(), ownedAt: deleteField() });
+      // So the freed card's QR can show in the booth's "Missed your card?" box again.
+      await deleteDoc(doc(db, 'scans', word)).catch(() => {});
     },
 
+    // Collected (an owner) or scanned (a phone opened it, firestore.rules: scans/{word}).
     watchCard(word: string, cb: (collected: boolean) => void) {
-      return onSnapshot(
+      let owned = false;
+      let scanned = false;
+      const send = () => cb(owned || scanned);
+      const a = onSnapshot(
         doc(cards, word),
-        (snap) => cb(snap.exists() && typeof snap.get('owner') === 'string'),
-        () => cb(false),
+        (snap) => {
+          owned = snap.exists() && typeof snap.get('owner') === 'string';
+          send();
+        },
+        () => {
+          owned = false;
+          send();
+        },
       );
+      const b = onSnapshot(
+        doc(db, 'scans', word),
+        (snap) => {
+          scanned = snap.exists();
+          send();
+        },
+        () => {},
+      );
+      return () => {
+        a();
+        b();
+      };
+    },
+
+    async markScanned(word: string) {
+      const ref = doc(db, 'scans', word);
+      // Recorded once: a second scan finds it there (and the rules allow no change).
+      if ((await getDoc(ref)).exists()) return;
+      await setDoc(ref, { at: serverTimestamp() });
     },
 
     // ---- Endless shift leaderboard (firestore.rules: shifts/{day}_{phone id})

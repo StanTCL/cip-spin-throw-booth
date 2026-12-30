@@ -113,6 +113,17 @@ service cloud.firestore {
         && request.resource.data.hidden is bool;
     }
 
+    // A phone opened a card's page (its QR was scanned). The booth then takes that QR off its
+    // "Missed your card?" box, even before the card reaches the database. Holds only the time.
+    match /scans/{word} {
+      allow get, list: if true;
+      allow create: if request.auth != null
+        && word.matches('^[a-z]+-[a-z]+-([0-9]+-)?[0-9]+$')
+        && request.resource.data.keys().hasOnly(['at'])
+        && request.resource.data.at == request.time;
+      allow delete: if isBooth();
+    }
+
     match /cards/{word} {
       // Anyone can look a card up and see the wall.
       allow get, list: if true;

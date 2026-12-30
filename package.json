@@ -12,6 +12,7 @@
     "preview": "vite preview --port 3000",
     "test": "vitest run",
     "fetch-media": "node scripts/fetch-media.mjs",
+    "check-media": "node scripts/check-media.mjs",
     "build:site": "node scripts/build-site.mjs"
   },
   "dependencies": {

@@ -121,8 +121,13 @@ export interface CardStore {
   takeCard(word: string, p: string): Promise<void>;
   /** Booth: free a card so a phone can collect it again (e.g. the player lost their phone). */
   releaseCard(word: string): Promise<void>;
-  /** Booth: whether a card has been collected on a phone yet (live). Returns a function that stops watching. */
+  /**
+   * Booth: whether a card has been collected or scanned on a phone yet (live), so its QR can
+   * leave the "Missed your card?" box. Returns a function that stops watching.
+   */
   watchCard(word: string, cb: (collected: boolean) => void): () => void;
+  /** Phone: this card's page was opened (its QR scanned). Recorded once; works before the card is in the database. */
+  markScanned(word: string): Promise<void>;
   /** Phone: put (or raise) this phone's Endless shift score on today's board. */
   submitShift(day: string, p: string, name: string, best: number): Promise<void>;
   /** The day's leaderboard, best first (hidden entries included; callers drop them). */
@@ -222,6 +227,7 @@ const TEST_MUSIC = 'cipTestDbTvMusic';
 const TEST_UNLOCKS = 'cipTestDbUnlocks';
 const TEST_PHONES = 'cipTestDbPhones';
 const TEST_SHIFTS = 'cipTestDbShifts';
+const TEST_SCANS = 'cipTestDbScans';
 /** The test database's stand-in for a phone's anonymous sign-in (clear it to "be" another phone). */
 export const TEST_UID = 'cipTestDbPhoneUid';
 
@@ -233,7 +239,7 @@ class TestStore implements CardStore {
   constructor() {
     const ping = () => this.listeners.forEach((f) => f());
     window.addEventListener('storage', (e) => {
-      if (e.key === TEST_DB || e.key === TEST_AUTH) ping();
+      if (e.key === TEST_DB || e.key === TEST_AUTH || e.key === TEST_SCANS) ping();
     });
     this.channel?.addEventListener('message', ping);
   }
@@ -429,12 +435,33 @@ class TestStore implements CardStore {
     const db = this.read();
     if (!db[word]) throw Object.assign(new Error('No such card'), { code: 'not-found' });
     const { owner: _o, ownedAt: _a, ...rest } = db[word];
+    const scans = this.scans();
+    delete scans[word];
+    localStorage.setItem(TEST_SCANS, JSON.stringify(scans));
     db[word] = rest;
     this.write(db);
   }
 
+  private scans(): Record<string, number> {
+    try {
+      return JSON.parse(localStorage.getItem(TEST_SCANS) || '{}') || {};
+    } catch {
+      return {};
+    }
+  }
+
+  async markScanned(word: string) {
+    await this.wait();
+    const all = this.scans();
+    if (all[word]) return;
+    all[word] = Date.now();
+    localStorage.setItem(TEST_SCANS, JSON.stringify(all));
+    this.listeners.forEach((f) => f());
+    this.channel?.postMessage('scan');
+  }
+
   watchCard(word: string, cb: (collected: boolean) => void) {
-    const send = () => cb(typeof this.read()[word]?.owner === 'string');
+    const send = () => cb(typeof this.read()[word]?.owner === 'string' || !!this.scans()[word]);
     this.listeners.add(send);
     send();
     return () => {

@@ -21,7 +21,8 @@ import { Collection, MyCard as CollectionCard, parseCollection } from './Collect
 import { addExplorer, explorerCards } from './explorer';
 import { ROLES } from './roles';
 import { prettyDay, wallOpen } from './wallHours';
-import { collect, queueRestore, type Own } from './ownership';
+import { collect, markScanned, queueRestore, type Own } from './ownership';
+import { countBoothCard } from './boothDupes';
 import { seedDemoProgress, loadProgress } from './battle/progress';
 import { PackDemo } from './PackDemo';
 
@@ -332,6 +333,12 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
   const locks = !!word && storeKind() !== 'none';
   const [own, setOwn] = useState<Own | 'checking'>(locks ? 'checking' : 'open');
   const [tries, setTries] = useState(0);
+  const [dupe, setDupe] = useState(false);
+  // Scanned: the booth takes this QR off its "Missed your card?" box (even before the card
+  // reaches the database, or if it turns out to be someone else's).
+  useEffect(() => {
+    if (locks) void markScanned(word!);
+  }, [locks, word]);
   useEffect(() => {
     document.title = `${role.name} · ${ed.name} card · My RP SOI Collection`;
   }, [role.name, ed.name]);
@@ -343,11 +350,15 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
     }
     let alive = true;
     const had = myCards().find((x) => x.c === code)?.o === 1;
+    // Had this career already (another booth card, a quiz unlock or a pack card)?
+    const hadCareer = myCards().some((x) => x.c !== code && decodeCard(x.c)?.roleId === card.roleId) || explorerCards().includes(card.roleId);
     collect(word!, code, !had).then((o) => {
       if (!alive) return;
       setOwn(o);
       if (o === 'taken') dropCard(code);
       else keepCard(code, word ?? undefined, o === 'mine');
+      // Just collected and confirmed as this phone's: a repeat career counts towards upgrades.
+      if (o === 'mine' && !had && countBoothCard(word!, card.roleId, hadCareer)) setDupe(true);
       setCollected(myCards().length);
     });
     return () => {
@@ -426,6 +437,12 @@ const CardView: React.FC<{ card: CardData; word: string | null }> = ({ card, wor
             Try again
           </button>
           <p className="text-xs text-slate-500">Not yours? Play Spin &amp; Throw at the CIP booth to win your own card!</p>
+        </div>
+      )}
+      {dupe && (
+        <div data-dupe className="w-full max-w-sm rounded-2xl bg-[#0D1220] shadow-[inset_0_0_0_1.5px_rgba(251,191,36,.5)] px-4 py-3 text-center">
+          <p className="text-base font-black text-amber-200">🃏 Duplicate: +1 for {role.name}</p>
+          <p className="text-sm text-slate-300 mt-1">You already had this career, so this card counts towards upgrading it in Missions.</p>
         </div>
       )}
       <div ref={wrap} className="relative flex items-center justify-center">

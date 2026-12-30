@@ -77,6 +77,22 @@ let ready: Promise<{ store: CardStore; p: string } | null> | null = null;
  * Sign this phone in and make sure it has a phone id it owns. null = the lock can't be used
  * right now (no database, offline, or Anonymous sign-in off in Firebase).
  */
+/**
+ * A phone opened this card's page (its QR was scanned): tell the booth, so the QR leaves its
+ * "Missed your card?" box. Needs only the phone's anonymous sign-in, not the card in the
+ * database yet. Best effort: does nothing offline.
+ */
+export async function markScanned(word: string): Promise<void> {
+  try {
+    const store = await loadStore();
+    if (!store) return;
+    await store.phoneSignIn();
+    await store.markScanned(word);
+  } catch (e) {
+    console.warn('Scan not recorded:', e);
+  }
+}
+
 export function myPhone(): Promise<{ store: CardStore; p: string } | null> {
   if (!ready) {
     ready = (async () => {

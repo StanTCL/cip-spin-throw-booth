@@ -33,7 +33,7 @@ function wallUrls(): string[] {
   return [...urls];
 }
 
-export const WallOffline: React.FC<{ light?: boolean }> = ({ light }) => {
+export const WallOffline: React.FC<{ light?: boolean; inline?: boolean }> = ({ light, inline }) => {
   const [ready, setReady] = useState(false);
   const [state, setState] = useState<{ done: number; total: number; saved: number; finished?: boolean } | null>(null);
   const supported = 'serviceWorker' in navigator && window.isSecureContext;
@@ -47,7 +47,7 @@ export const WallOffline: React.FC<{ light?: boolean }> = ({ light }) => {
       .catch(() => setReady(false));
   }, [supported]);
 
-  if (!supported) return null;
+  if (!supported) return inline ? <small>This browser can't save the TV for offline (it needs https).</small> : null;
   const save = async () => {
     const reg = await navigator.serviceWorker.ready;
     const ch = new MessageChannel();
@@ -61,9 +61,9 @@ export const WallOffline: React.FC<{ light?: boolean }> = ({ light }) => {
       ? `✓ Saved for offline (${state.saved} files)`
       : `Saving… ${state.done}/${state.total}`;
   return (
-    <button onClick={save} disabled={!ready || (!!state && !state.finished)} className={`wall-offline ${light ? 'wall-music--light' : ''}`} title="Keep a copy of the wall, card pictures and music on this computer">
+    <button onClick={save} disabled={!ready || (!!state && !state.finished)} className={inline ? 'tv-btn' : `wall-offline ${light ? 'wall-music--light' : ''}`} title="Keep a copy of the wall, card pictures and music on this computer">
       {label}
-      <style>{'.wall-offline { position: absolute; right: 18px; bottom: 46px; z-index: 30; border-radius: 999px; padding: 6px 14px; font: 800 12px/1 Inter, system-ui, sans-serif; color: #cbd5e1; background: rgba(15,23,42,.75); border: 1px solid rgba(255,255,255,.12); cursor: pointer; opacity: .45; } .wall-offline:hover { opacity: 1 }'}</style>
+      {!inline && <style>{'.wall-offline { position: absolute; right: 18px; bottom: 46px; z-index: 30; border-radius: 999px; padding: 6px 14px; font: 800 12px/1 Inter, system-ui, sans-serif; color: #cbd5e1; background: rgba(15,23,42,.75); border: 1px solid rgba(255,255,255,.12); cursor: pointer; opacity: .45; } .wall-offline:hover { opacity: 1 }'}</style>}
     </button>
   );
 };

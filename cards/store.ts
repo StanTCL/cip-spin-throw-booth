@@ -3,6 +3,7 @@ import { DEFAULT_WALL_LAST_DAY, isDay, wallOpen } from './wallHours';
 import { CardData } from './params';
 import { encodeCard, decodeCard } from './code';
 import { Edition, isEdition } from './edition';
+import { addGrowth, CareerCounts, emptyCounts, Growth } from './tv/growth';
 
 /**
  * The card database: every card handed out, so a word code (BRAVE-PENGUIN-42) can open a
@@ -99,6 +100,15 @@ export interface CardStore {
   logUnlock(kind: PhoneUnlock, roleId: number): Promise<void>;
   /** Wall: cards unlocked on phones today, and on all days. */
   countUnlocks(day: string): Promise<{ today: number; all: number }>;
+  /** TV tree: each career's booth cards and phone unlocks (all days, and on `day`) and its Legendary cards. */
+  countCareers(day: string): Promise<CareerCounts>;
+  /**
+   * TV tree: each new booth card and phone unlock as it arrives (live), not the ones already
+   * there when it starts. Returns a function that stops watching.
+   */
+  watchGrowth(onGrow: (g: Growth) => void): () => void;
+  /** TV time-lapse: every booth card and phone unlock on these days (YYYY-MM-DD). */
+  growthOn(days: string[]): Promise<Growth[]>;
   /** TV: tell the booth laptops whether the theme song is playing on the TV, and where. */
   setTvMusic(s: { playing: boolean; pos: number; dur: number }): Promise<void>;
   /** Booth: follow the TV's theme song (live). Returns a function that stops watching. */
@@ -144,7 +154,7 @@ export interface CardStore {
 }
 
 export const BOOTH_EMAIL: string = firebaseConfig.boothEmail || 'booth@cip-spin-throw.app';
-export const WALL_LIMIT = 200;
+export const WALL_LIMIT = 300; // the TV's card sphere holds the newest 300
 export const NICKNAME_RE = /^[A-Za-z0-9 ._-]{2,16}$/;
 
 export function firebaseConfigured(): boolean {
@@ -216,6 +226,18 @@ export function toWallCard(raw: Record<string, unknown>, ms: (v: unknown) => num
     claimedAt: 'claimedAt' in raw ? ms(raw.claimedAt) : undefined,
     owner: typeof raw.owner === 'string' ? raw.owner : undefined,
   };
+}
+
+/** A stored card as a leaf for the TV tree (null if it's broken). */
+export function cardGrowth(id: string, raw: Record<string, unknown>, ms: (v: unknown) => number | null): Growth | null {
+  if (typeof raw.roleId !== 'number' || typeof raw.day !== 'string') return null;
+  return { kind: 'card', id, roleId: raw.roleId, day: raw.day, at: ms(raw.createdAt) ?? 0, legendary: raw.edition === 'legendary' };
+}
+
+/** A stored phone unlock as a leaf for the TV tree (null if it's broken). */
+export function unlockGrowth(id: string, raw: Record<string, unknown>, ms: (v: unknown) => number | null): Growth | null {
+  if (typeof raw.roleId !== 'number' || typeof raw.day !== 'string') return null;
+  return { kind: 'phone', id, roleId: raw.roleId, day: raw.day, at: ms(raw.at) ?? 0, legendary: false };
 }
 
 // ---------------------------------------------------------------- test database
@@ -340,14 +362,59 @@ class TestStore implements CardStore {
   }
 
   async logUnlock(kind: PhoneUnlock, roleId: number) {
-    const list = JSON.parse(localStorage.getItem(TEST_UNLOCKS) || '[]') as { day: string }[];
-    list.push({ day: today(), kind, roleId } as { day: string });
+    const list = this.unlocks();
+    list.push({ day: today(), kind, roleId, at: Date.now() });
     localStorage.setItem(TEST_UNLOCKS, JSON.stringify(list));
     this.channel?.postMessage('changed');
   }
 
+  private unlocks(): Record<string, unknown>[] {
+    try {
+      const v: unknown = JSON.parse(localStorage.getItem(TEST_UNLOCKS) || '[]');
+      return Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === 'object') : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** Every booth card and phone unlock in the test database, as leaves. */
+  private growth(): Growth[] {
+    const ms = (v: unknown) => (typeof v === 'number' ? v : null);
+    const cards = Object.entries(this.read()).map(([id, raw]) => cardGrowth(id, raw, ms));
+    const phones = this.unlocks().map((raw, i) => unlockGrowth(`u${i}`, raw, ms));
+    return [...cards, ...phones].filter((g): g is Growth => !!g);
+  }
+
+  async countCareers(day: string) {
+    let c = emptyCounts();
+    for (const g of this.growth()) c = addGrowth(c, g, day);
+    return c;
+  }
+
+  watchGrowth(onGrow: (g: Growth) => void) {
+    const seen = new Set(this.growth().map((g) => g.kind + g.id));
+    const check = () => {
+      for (const g of this.growth()) {
+        if (seen.has(g.kind + g.id)) continue;
+        seen.add(g.kind + g.id);
+        onGrow(g);
+      }
+    };
+    this.listeners.add(check);
+    const onStorage = (e: StorageEvent) => e.key === TEST_UNLOCKS && check();
+    window.addEventListener('storage', onStorage);
+    return () => {
+      this.listeners.delete(check);
+      window.removeEventListener('storage', onStorage);
+    };
+  }
+
+  async growthOn(days: string[]) {
+    return this.growth().filter((g) => days.includes(g.day));
+  }
+
   async countUnlocks(day: string) {
-    const list = JSON.parse(localStorage.getItem(TEST_UNLOCKS) || '[]') as { day: string }[];
+    const list = this.unlocks();
     return { today: list.filter((x) => x.day === day).length, all: list.length };
   }
 

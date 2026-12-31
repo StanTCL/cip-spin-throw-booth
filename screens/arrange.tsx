@@ -62,7 +62,7 @@ function save() {
 export const LAYER_KEY = "cipScreenLayers_v1";
 export const LAYER_DEFAULTS: Record<string, string[]> = {
   throw: ["throw.board", "throw.panel", "throw.header", "throw.visualizer", "throw.lyrics", "throw.music"],
-  wall: ["wall.cards", "wall.title", "wall.stats", "wall.legend", "wall.lyrics", "wall.music"],
+  wall: ["wall.tree.title", "wall.tree.stats", "wall.tree.tag", "wall.sphere.title", "wall.sphere.stats", "wall.sphere.qr", "wall.lyrics"],
 };
 /** z-index of layer 1 (all layers stay below pop-ups and the staff menu). */
 const LAYER_BASE = 11;

@@ -73,14 +73,19 @@ After the darts, each player gets a collectible ./level_upIT career card: one of
 
 **Several game stations, one big screen:** run the game on each laptop, sign each one in (staff menu → Database and wall) and give each a different **Station number** (staff menu → Cards and QR codes). Card numbers then never clash (station 2's cards are #2-0001, #2-0002, …). When several players' cards arrive together, the wall gives each a turn in the spotlight ("Next up: …").
 
-**The participant wall:** The wall page (`wall.html` on the card website) shows those cards live on any screen, newest first: track colours, a gold glow for Legendary cards, new cards slide in, and counters for players today, players so far (all days) and Legendary cards today. Nicknames are 2–16 letters, numbers, spaces, dots or dashes, with a rude-word check; one nickname per card, and it can't be changed afterwards. If something slips through, staff menu → **Take a card off the wall** with the code shown under that card. Nothing else personal is collected.
+**The participant wall (the booth TV):** The wall page (`wall.html` on the card website) shows two scenes, live:
+
+- **The growing tree** (the main scene): CIP is the root, the five diplomas are glowing limbs woven together as the trunk, and the 25 careers spread across the canopy. Every booth card and every career unlocked on a phone adds a leaf to its career, duplicates included, and the tree never resets (all days count, so it's already full when the TV opens). Today's leaves glow brighter; each Legendary card gets a prism firefly; every 50 leaves a career grows a flower that ripens into a fruit, falls and sprouts; new careers keep shooting off the top (100 more titles, `cards/tv/careers.ts`). When a player's card arrives on the wall, its holo card shows for 3 seconds, then the camera follows the light from CIP to their career and "Nickname just became a …" shows. Cards that arrive together queue up; with 3 or more waiting, each plays faster.
+- **The card sphere** (only when the TV is idle: no card for 3 minutes, changeable): the newest 300 wall cards on a huge drifting sphere, with a QR code to the card website. A card that arrives then lands on the sphere with a ripple, and the TV zooms back into the tree for its flight.
+
+Top right, one pair at a time: explorers today (and so far), Legendary today (and so far), careers unlocked on phones, and pathways explored (every leaf). Names on the TV are the nicknames only (the fun name each player gets at the booth, or the one they typed). Nicknames are 2–16 letters, numbers, spaces, dots or dashes, with a rude-word check; one nickname per card, and it can't be changed afterwards. If something slips through, staff menu → **Take a card off the wall** with the code shown under that card. Nothing else personal is collected.
 
 **Wall hours:** a player who skipped the name at the booth can add one later from their card page on the phone, but only **8am–8pm Singapore time**. Outside those hours the phone says the wall is closed for the night. The last event day is **9 January 2027**: after 8pm that day no phone can join the wall again. To change it: staff menu → Database and wall → **Last event day** (Reset goes back to 9 Jan). Firebase enforces both (`firestore.rules`), so a phone's clock can't get around them. The booth's own cards and names save at any time.
 
 **The Pathway of Light** (CIP → diploma → career) shows what each card means:
 - **Phone card page:** under the card, three glowing steps: *Start* (Common ICT Programme: what Year 1 covers), *Choose* (the card's diploma: what you learn), *Become* (the career: a day in the job, its four skills, where people work), with links to RP's pages.
 - **Booth reveal:** a small CIP → diploma → career strip under "You could be a…".
-- **Wall:** every 2½ minutes (when nobody is joining) the rings fade into a 30-second map: CIP in the centre, beams to the five diplomas and their 25 careers; careers that players on the wall have drawn glow with their nickname. `wall.html?scene=path` keeps this map on screen.
+- **Wall:** the growing tree, with the card sphere when the TV is idle (above). `wall.html?scene=tree` or `?scene=cards` keeps one scene on screen. The tree counts each career once when the TV opens and every 30 minutes (125 small counts), and adds new leaves live in between.
 - **Wording:** all in `cards/pathwayContent.ts`. CIP and diploma facts follow RP's pages; the "day in the job" and "where you could work" lines are drafts for the course teams to check.
 
 ### Card website (free, one-time setup, GitHub Pages)
@@ -161,7 +166,7 @@ Nothing is kept after the tab is closed, and nothing is saved unless you press S
 - **Game flow, Buttons, Cards and QR codes, Database and wall** as before, plus **Sound at this station**.
 - **Big screen:** choose white background, pathway-map-only and the music button; **Open the big screen** or **Copy link**.
 - **Offline media → Download all media to this station:** downloads every question picture, the theme song, background video, logo and the hand model into the project folder (including questions added in Wheel admin), showing progress; afterwards the station works with Wi-Fi off. Same as fetch-media.bat, but from the menu.
-- **The big screen** has its own **⬇ Save for offline** button (bottom left of the wall): one press with internet keeps a copy of the wall page, its code, every card picture and the booth music on that computer, so the wall still opens and plays music if the Wi-Fi drops (live cards still need internet).
+- **The big screen** has its own **⬇ Save for offline** button (on the TV's settings screen, press **`**): one press with internet keeps a copy of the wall page, its code, every card picture and the booth music on that computer, so the wall still opens and plays music if the Wi-Fi drops (live cards still need internet).
 - The phone card website and Missions have nothing to set on the day.
 
 
@@ -231,7 +236,7 @@ To throw away what Chrome has saved and start again from these files, use **Relo
 | Address | What it does |
 | --- | --- |
 | `/card.html` | The card website on this laptop (type a code, or add `?c=CODE`) |
-| `/wall.html` | The participant wall on this laptop (`?theme=light` white background, `?scene=path` the Pathway of Light map) |
+| `/wall.html` | The participant wall on this laptop (`?scene=tree` the growing tree only, `?scene=cards` the card sphere only) |
 | `?testdb=1` / `?testdb=0` | Switches the test database (in this Chrome only) on or off |
 | `?stage=throw&darts=5` | Opens the throw screen with a turn of 5 darts (1–5) |
 | `?stage=throw` | Opens a screen directly (`attract`, `spin`, `dartsEarned`, `tutorial`, `throw`, `reveal`, `claim`). Used once, then removed from the address |
@@ -265,10 +270,10 @@ Pinned: `@mediapipe/tasks-vision` 1.1.1. Its WebAssembly files are copied into `
 
 ## Music on the wheel screen and the dart page
 
-**TV music and layout:** the TV has the same music player as the booth (play / pause, progress you can click to jump, time, lyrics on/off, volume) at the bottom left, and the lyrics come in word by word, big and white with no box, along the bottom. Press play once each morning. To move, resize and layer the TV's parts (Title, Counters, Cards, Diploma key, Lyrics, Music player), press **`** on the TV's keyboard: dashed boxes with − / + / ↺ and **⬇ L1–L6 ⬆** appear, like the booth's Arrange; press **`** again or **Done** to finish. Saved in the TV's browser. "Save for offline" is now at the bottom right.
+**TV keys and settings:** press **`** on the TV's keyboard for the settings screen: how long the TV waits with no card before the card sphere (a slider, 20 seconds to 10 minutes, 3 minutes to start), Classic or Pixel leaves, the music player (the same as the booth's: play / pause, progress you can click to jump, time, lyrics on/off, volume; press play once each morning), **Save for offline**, and **Move and resize parts** (the titles, numbers, tagline, QR code and lyrics: dashed boxes with − / + / ↺, like the booth's Arrange; press **`** or **Done** to finish). Esc or **`** closes it. While the song plays, its lyrics come in word by word along the top. Press **\\** for the time-lapse: the tree regrows, the leaves from before pop back on, then a clock runs through the three event days (7–9 Jan, or the last three days before then) and every card and phone unlock replays in about 30 seconds (one database read per card and unlock of those days, each time it plays). Moving the mouse shows these two keys for 5 seconds. Settings are saved in the TV's browser.
 
 **Demo links (no database, nothing saved online):**
-- TV with made-up cards: `wall.html?demo=30` (any number from 10 to 50). A new demo player joins every 25 seconds, so the spotlight shows too. The demo never tells the booth laptops about its music.
+- TV with made-up cards: `wall.html?demo=30` (any number from 10 to 50). A new demo player joins every 25 seconds (a holo card and a flight, or a landing on the sphere), a demo phone unlock adds a leaf every 11 seconds, and the tree has made-up leaves. The demo never tells the booth laptops about its music.
 - Phone with a few playable cards: `?m=AY2K7WX5E.WT38GAH47.47C0WS57G.XRNK9QS67.VB1VT6D1S` on the card website (five cards, one per diploma: Software Engineer Epic, Data Analyst Rare, Security Analyst Legendary, Cloud Engineer Uncommon, FinTech Developer Common). They're added to that phone's collection, with the quiz, goals and Missions to play. Demo cards aren't in the database, so they can't join the TV wall.
 
 **Nudging with the arrow keys (every page: start, wheel, dart page, TV):** while arranging, click a part's dashed box (or its yellow label) to select it: it gets a solid outline and "arrows to nudge". The arrow keys then move it 1 px at a time, or 10 px with **Shift**. **Esc** deselects. Dragging also selects the part you drag.

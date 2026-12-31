@@ -7,6 +7,7 @@ import {
   deleteDoc,
   deleteField,
   doc,
+  DocumentData,
   getCountFromServer,
   getDoc,
   getDocs,
@@ -14,6 +15,7 @@ import {
   limit,
   onSnapshot,
   orderBy,
+  Query,
   query,
   serverTimestamp,
   setDoc,
@@ -23,7 +25,9 @@ import {
 } from 'firebase/firestore';
 import { CardData } from './params';
 import { closesAtMs, DEFAULT_WALL_LAST_DAY, isDay } from './wallHours';
-import { BOOTH_EMAIL, CardStore, cardFields, shiftKey, ShiftEntry, today, toShift, toWallCard, WALL_LIMIT, WallCard } from './store';
+import { BOOTH_EMAIL, CardStore, cardFields, cardGrowth, shiftKey, ShiftEntry, today, toShift, toWallCard, unlockGrowth, WALL_LIMIT, WallCard } from './store';
+import { CareerCounts, Growth } from './tv/growth';
+import { ROLES } from './roles';
 
 /**
  * The card database on Firebase Firestore (free Spark plan). Loaded only when
@@ -133,6 +137,62 @@ export function createFirestoreStore(config: Config): CardStore {
       const unlocks = collection(db, 'unlocks');
       const [d, all] = await Promise.all([getCountFromServer(query(unlocks, where('day', '==', day))), getCountFromServer(unlocks)]);
       return { today: d.data().count, all: all.data().count };
+    },
+
+    async countCareers(day: string) {
+      // Equality filters only (no extra indexes). 5 small counts per career, 125 in all: the TV
+      // asks once when it opens and every 30 minutes; new leaves in between come from watchGrowth.
+      const unlocks = collection(db, 'unlocks');
+      const n = async (q: Query<DocumentData>) => (await getCountFromServer(q)).data().count;
+      const rows = await Promise.all(
+        ROLES.map(async (r) => {
+          const [cardsAll, cardsToday, legend, phone, phoneToday] = await Promise.all([
+            n(query(cards, where('roleId', '==', r.id))),
+            n(query(cards, and(where('roleId', '==', r.id), where('day', '==', day)))),
+            n(query(cards, and(where('roleId', '==', r.id), where('edition', '==', 'legendary')))),
+            n(query(unlocks, where('roleId', '==', r.id))),
+            n(query(unlocks, and(where('roleId', '==', r.id), where('day', '==', day)))),
+          ]);
+          return [r.id, { cards: cardsAll, cardsToday, legend, phone, phoneToday }] as const;
+        }),
+      );
+      const out: CareerCounts = {};
+      for (const [id, c] of rows) out[id] = c;
+      return out;
+    },
+
+    watchGrowth(onGrow) {
+      // The newest few of each (a new one shows up as "added"); the first answer is what's already there.
+      const watch = (q: Query<DocumentData>, toGrowth: (id: string, d: Record<string, unknown>) => Growth | null) => {
+        let first = true;
+        const seen = new Set<string>();
+        return onSnapshot(
+          q,
+          (snap) => {
+            for (const ch of snap.docChanges()) {
+              if (ch.type !== 'added' || seen.has(ch.doc.id)) continue;
+              seen.add(ch.doc.id);
+              if (first) continue;
+              const g = toGrowth(ch.doc.id, ch.doc.data({ serverTimestamps: 'estimate' }));
+              if (g) onGrow(g);
+            }
+            first = false;
+          },
+          () => {},
+        );
+      };
+      const stopCards = watch(query(cards, orderBy('createdAt', 'desc'), limit(25)), (id, d) => cardGrowth(id, d, ms));
+      const stopPhones = watch(query(collection(db, 'unlocks'), orderBy('at', 'desc'), limit(25)), (id, d) => unlockGrowth(id, d, ms));
+      return () => {
+        stopCards();
+        stopPhones();
+      };
+    },
+
+    async growthOn(days: string[]) {
+      // One read per card and unlock on those days: only when the time-lapse is played.
+      const [c, u] = await Promise.all([getDocs(query(cards, where('day', 'in', days))), getDocs(query(collection(db, 'unlocks'), where('day', 'in', days)))]);
+      return [...c.docs.map((d) => cardGrowth(d.id, d.data(), ms)), ...u.docs.map((d) => unlockGrowth(d.id, d.data(), ms))].filter((g): g is Growth => !!g);
     },
 
     async setTvMusic(m: { playing: boolean; pos: number; dur: number }) {

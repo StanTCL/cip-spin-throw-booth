@@ -1,0 +1,150 @@
+/* The TV (wall.html): the growing tree and the card sphere on a 1920 × 1080 stage, scaled to fit. */
+
+.tv-root { position: fixed; inset: 0; overflow: hidden; background: #020617; color: #fff; font-family: Inter, system-ui, sans-serif; }
+.tv-stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; }
+.tv-scene { position: absolute; inset: 0; transform-origin: 50% 50%; }
+.tv-scene.is-off { visibility: hidden; }
+.tv-layer { position: absolute; inset: 0; overflow: hidden; isolation: isolate; z-index: 0; }
+
+/* ---------------------------------------------------------------- HUD (both scenes) */
+.tv-title { position: absolute; left: 44px; top: 28px; z-index: 9; }
+.tv-title small { display: block; font-size: 13px; font-weight: 800; letter-spacing: .25em; color: #94a3b8; text-transform: uppercase; }
+.tv-title b { display: block; font-size: 72px; line-height: 1; font-weight: 900; font-style: italic; letter-spacing: -.04em; text-transform: uppercase;
+  background: linear-gradient(90deg, #dc2626, #f97316, #f59e0b); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: .1em; }
+.tv-title span { display: block; margin-top: 6px; font-size: 22px; font-weight: 700; color: #e2e8f0; }
+.tv-title--card { left: 28px; top: 22px; z-index: 2000; background: rgba(2,6,23,.82); backdrop-filter: blur(8px); padding: 14px 22px 16px; border-radius: 16px; }
+.tv-title--card small, .tv-title--card span { text-shadow: 0 2px 12px #020617; }
+
+.tv-stats { position: relative; min-width: 320px; text-align: right; background: rgba(2,6,23,.8); padding: 14px 22px; border-radius: 16px; }
+.tv-stats--frost { background: rgba(2,6,23,.82); backdrop-filter: blur(8px); }
+.tv-stats > div { display: none; }
+.tv-stats > div.on { display: block; animation: tv-tick .5s ease; }
+.tv-stats b { display: block; font-size: 68px; font-weight: 900; font-style: italic; line-height: 1; color: #fff; transition: color .4s; font-variant-numeric: tabular-nums; }
+.tv-stats b.up { color: #fdba74; }
+.tv-stats span { display: block; font-size: 14px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #94a3b8; }
+.tv-stats i { display: block; font-style: normal; font-size: 14px; font-weight: 700; margin-top: 4px; color: #cbd5e1; }
+@keyframes tv-tick { from { opacity: 0; transform: translateY(8px); } }
+
+.tv-tag { position: absolute; bottom: 36px; right: 36px; z-index: 9; max-width: 760px; text-align: right; background: rgba(2,6,23,.8); padding: 14px 20px; border-radius: 16px; transition: opacity .6s; }
+.tv-tag.away { opacity: 0; }
+.tv-tag b { display: block; font-size: 40px; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: -.02em; color: #fff; line-height: 1.05; text-shadow: 0 2px 18px #020617; }
+.tv-tag b em { font-style: normal; display: inline; font-size: 1.25em; line-height: .8; padding: 0 .04em;
+  background: linear-gradient(90deg, #dc2626, #f97316, #f59e0b); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+.tv-tag span { display: block; margin-top: 6px; font-size: 18px; font-weight: 600; color: #cbd5e1; text-shadow: 0 2px 12px #020617; }
+
+.tv-qr { position: absolute; right: 28px; bottom: 22px; z-index: 2000; display: flex; gap: 16px; align-items: center; width: 400px; padding: 14px 18px; border-radius: 16px; background: rgba(2,6,23,.82); backdrop-filter: blur(8px); }
+.tv-qr b { display: block; font-size: 26px; font-weight: 900; font-style: italic; text-transform: uppercase; color: #fff; line-height: 1.05; }
+.tv-qr span { display: block; margin-top: 6px; font-size: 21px; font-weight: 700; color: #e2e8f0; line-height: 1.25; }
+.tv-qr > div:first-child { flex: none; padding: 7px; background: #fff; border-radius: 10px; }
+
+.tv-key { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1999; padding: 14px 0 22px; background: linear-gradient(transparent, rgba(2,6,23,.85)); display: flex; justify-content: center; gap: 22px; font-size: 16px; font-weight: 600; color: #cbd5e1; pointer-events: none; }
+.tv-key i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+
+/* The arriving card's holo card and the explorer's name under it. On the TV its foil is softer
+   than on phones (a realistic rainbow sheen, no hard contrast); the glitter is gentler too. */
+.tv-holo .holo__foil {
+  background: repeating-linear-gradient(55deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.1) 1.5%, rgba(255,255,255,0) 3%),
+    linear-gradient(115deg, hsl(0 90% 75%), hsl(45 90% 72%) 17%, hsl(120 70% 70%) 33%, hsl(190 90% 72%) 50%, hsl(260 85% 76%) 67%, hsl(320 85% 75%) 83%, hsl(0 90% 75%));
+  background-size: 160% 160%, 300% 300%; background-position: calc(100% - var(--px)) var(--py), var(--px) var(--py);
+  mix-blend-mode: soft-light; filter: none; opacity: calc(.55 + var(--hyp) * .35); }
+.tv-holo .holo__sparkle { mix-blend-mode: screen; opacity: calc(.1 + var(--hyp) * .35); }
+.tv-holo { position: relative; }
+.tv-holo p { margin: 18px 0 0; text-align: center; white-space: nowrap; position: absolute; left: 50%; transform: translateX(-50%); }
+.tv-holo p b { display: block; font-size: 40px; font-weight: 900; color: #fff; line-height: 1.1; }
+.tv-holo p span { display: block; font-size: 22px; font-weight: 800; color: var(--c); }
+
+/* Key hints (when the mouse moves) and the settings screen (` key) */
+.tv-hint { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 4000; padding: 8px 14px; border-radius: 99px; background: rgba(2,6,23,.85);
+  font-size: 15px; font-weight: 700; color: #cbd5e1; opacity: 0; transition: opacity .4s; pointer-events: none; display: flex; gap: 8px; align-items: center; }
+.tv-hint.on { opacity: 1; }
+.tv-root kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fff; font: 800 13px Inter, sans-serif; text-align: center; }
+.tv-set { position: absolute; inset: 0; z-index: 5000; display: grid; place-items: center; background: rgba(2,6,23,.6); backdrop-filter: blur(6px); }
+.tv-set[hidden] { display: none; }
+.tv-set__in { width: min(760px, 92vw); max-height: 92vh; overflow: auto; padding: 22px 26px; border-radius: 18px; background: #0b1224; border: 1px solid rgba(148,163,184,.2); color: #e2e8f0; }
+.tv-set h2 { margin: 0 0 10px; font-size: 22px; font-weight: 900; }
+.tv-set__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 0; border-top: 1px solid rgba(148,163,184,.16); }
+.tv-set__row > b, .tv-set__row > label { min-width: 190px; font-weight: 800; }
+.tv-set__row small { color: #94a3b8; font-size: 14px; flex: 1 1 220px; }
+.tv-set input[type=range] { width: min(320px, 60vw); accent-color: #f97316; height: 30px; }
+.tv-set__val { min-width: 90px; font-weight: 800; font-size: 17px; }
+.tv-btn { min-height: 44px; padding: 0 16px; border-radius: 99px; border: 1px solid rgba(148,163,184,.25); background: #0f172a; color: #e2e8f0; font: 700 14px Inter, sans-serif; cursor: pointer; }
+.tv-btn:disabled { opacity: .5; cursor: default; }
+.tv-btn--go { background: #f97316; border-color: #f97316; color: #1a0a00; font-weight: 900; }
+.tv-btn[aria-pressed=true] { border-color: #fdba74; background: #1e293b; color: #fff; }
+.tv-btn:focus-visible, .tv-set input:focus-visible { outline: 3px solid #fdba74; outline-offset: 2px; }
+.tv-set__music { flex: 1 1 360px; display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 16px; background: rgba(15,23,42,.8); }
+.tv-error { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 4000; font-size: 13px; font-weight: 700; color: #fbbf24; }
+.tv-lyrics { position: absolute; top: 18px; left: 0; right: 0; margin: 0 auto; width: min(900px, 50vw); z-index: 3500; pointer-events: none; }
+
+/* ---------------------------------------------------------------- the growing tree */
+.tvt { background: radial-gradient(1px 1px at 20% 30%, #334155 50%, transparent 51%) 0 0/90px 90px, radial-gradient(1px 1px at 70% 60%, #1e293b 50%, transparent 51%) 0 0/130px 130px, #020617; }
+.tvt.is-paused *, .tvt.is-paused *::before, .tvt.is-paused *::after { animation-play-state: paused !important; transition: none !important; }
+.tvt-scene { position: absolute; inset: 0; z-index: 0; isolation: isolate; overflow: hidden; }
+.tvt-world { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+.tvt-world canvas { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+.tvt-labels { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.tvt-labels > div { position: absolute; left: 0; top: 0; }
+.tvt-cip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; z-index: 3; color: #fff;
+  width: 290px; min-height: 104px; padding: 12px 18px; border-radius: 24px; background: linear-gradient(#f97316, #c2410c); box-shadow: 0 0 40px 10px rgba(249,115,22,.5); animation: tvt-cp 3s ease-in-out infinite; }
+@keyframes tvt-cp { 50% { box-shadow: 0 0 60px 16px rgba(249,115,22,.7), 0 0 160px 50px rgba(249,115,22,.3); } }
+.tvt-cip i { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .25em; text-transform: uppercase; color: #fff7ed; opacity: .85; }
+.tvt-cip b { font-size: 54px; font-weight: 900; font-style: italic; letter-spacing: -.04em; line-height: 1; color: #fff; }
+.tvt-cip span { font-size: 12px; font-weight: 800; line-height: 1.2; color: #ffedd5; max-width: 150px; }
+.tvt-dip { min-width: 150px; max-width: 210px; padding: 10px 14px; border-radius: 16px; background: rgba(2,6,23,.85); border: 2px solid var(--c); box-shadow: 0 0 24px color-mix(in srgb, var(--c) 55%, transparent); text-align: center; z-index: 2; transition: box-shadow .4s, opacity .5s, filter .5s; }
+.tvt-dip.hit { box-shadow: 0 0 50px 8px color-mix(in srgb, var(--c) 80%, transparent); }
+.tvt-dip span { display: block; font-size: 10px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: #94a3b8; }
+.tvt-dip b { display: block; font-size: 16px; font-weight: 900; line-height: 1.15; color: #fff; }
+.tvt-job { max-width: 138px; padding: 5px 10px; border-radius: 99px; background: color-mix(in srgb, var(--c) 18%, #020617); border: 1px solid var(--c); box-shadow: 0 0 12px color-mix(in srgb, var(--c) 45%, transparent);
+  text-align: center; font-size: 12px; font-weight: 800; line-height: 1.15; color: #fff; z-index: 2; transition: box-shadow .4s, background .4s, opacity .5s, filter .5s; }
+.tvt-job i { position: absolute; top: -9px; right: -8px; font-style: normal; font-size: 10px; font-weight: 900; padding: 1px 6px; border-radius: 99px; background: var(--c); color: #020617; }
+.tvt-job.hit { background: color-mix(in srgb, var(--c) 55%, #020617); box-shadow: 0 0 40px 10px color-mix(in srgb, var(--c) 70%, transparent); }
+.tvt-fut { padding: 3px 9px; border-radius: 99px; border: 1px dashed color-mix(in srgb, var(--c) 70%, transparent); background: rgba(2,6,23,.75); font-size: 11px; font-weight: 700;
+  color: color-mix(in srgb, var(--c) 55%, #fff); white-space: nowrap; opacity: 0; transition: opacity 1.2s ease; z-index: 1; }
+.tvt-fut.on { opacity: 1; }
+.tvt .dim { opacity: .22 !important; filter: blur(1.6px); }
+.tvt .gone { opacity: 0 !important; }
+.tvt-hello { position: absolute; left: 50%; bottom: 40px; z-index: 40; transform: translate(-50%, 0) scale(.9); opacity: 0; padding: 16px 30px; border-radius: 22px; background: rgba(2,6,23,.9);
+  border: 2px solid var(--c, #f97316); box-shadow: 0 0 50px color-mix(in srgb, var(--c, #f97316) 50%, transparent); text-align: center; transition: opacity .4s, transform .4s; white-space: nowrap; }
+.tvt-hello.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.tvt-hello small { display: block; font-size: 13px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: #94a3b8; }
+.tvt-hello b { display: block; font-size: 34px; font-weight: 900; color: #fff; line-height: 1.15; }
+.tvt-hello span { display: block; font-size: 15px; font-weight: 700; color: var(--c, #f97316); }
+.tvt-trail { position: absolute; left: 36px; bottom: 36px; z-index: 9; max-width: 640px; background: rgba(2,6,23,.8); padding: 16px 20px; border-radius: 16px; opacity: 0; transition: opacity .5s; color: #fff; }
+.tvt-trail.on { opacity: 1; }
+.tvt-trail small { display: block; font-size: 9.35px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: #94a3b8; margin-bottom: 6px; }
+.tvt-trail .pp { font-size: 11.9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #cbd5e1; }
+.tvt-trail .pp i { font-style: normal; color: #64748b; margin: 0 .3em; }
+.tvt-trail .pt { font-size: 25.5px; font-weight: 900; font-style: italic; line-height: 1.1; margin-top: 4px; color: var(--c); }
+.tvt-trail p { margin: 8px 0 0; font-size: 14.45px; font-weight: 500; line-height: 1.4; color: #e2e8f0; white-space: normal; }
+.tvt-clock { position: absolute; left: 44px; top: 128px; background: rgba(2,6,23,.8); padding: 12px 18px; border-radius: 16px; z-index: 9; text-align: left; opacity: 0; transition: opacity .4s; white-space: nowrap; }
+.tvt-clock.on { opacity: 1; }
+.tvt-clock b { display: block; font-size: 32px; font-weight: 900; font-style: italic; color: #fff; line-height: 1; }
+.tvt-clock span { font-size: 12px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; color: #fdba74; }
+.tvt-focus { position: absolute; left: 50%; top: 50%; z-index: 30; width: 360px; opacity: 0; pointer-events: none; perspective: 1200px; margin: -320px 0 0 -180px; }
+
+/* ---------------------------------------------------------------- the card sphere */
+.tvs { background: radial-gradient(900px 600px at 50% 55%, rgba(249,115,22,.10), transparent 70%), radial-gradient(1px 1px at 20% 30%, #334155 50%, transparent 51%) 0 0/90px 90px, #020617; }
+.tvs-space { position: absolute; inset: 0; transition: opacity .6s; }
+.tvs-space.on { opacity: .25; }
+.tvs-rig { position: absolute; left: 0; top: 0; }
+.tvs-card { position: absolute; left: 0; top: 0; width: 120px; height: 180px; margin: -90px 0 0 -60px; border-radius: 9px; overflow: hidden; padding: 4px; background: linear-gradient(160deg, var(--ed), var(--ed2) 55%, var(--ed)); }
+.tvs-card img { display: block; width: 100%; height: 100%; border-radius: 6px; object-fit: cover; }
+.tvs-card { box-shadow: 0 6px 14px rgba(0,0,0,.55); }
+.tvs-card[data-ed=epic] { box-shadow: 0 6px 14px rgba(0,0,0,.55), 0 0 8px rgba(192,132,252,.22); }
+.tvs-card[data-ed=legendary] { box-shadow: 0 6px 14px rgba(0,0,0,.55), 0 0 10px rgba(253,224,71,.25); }
+/* A soft light passes over the card now and then, like light on a real card's gloss. */
+.tvs-card i { position: absolute; inset: 4px; border-radius: 6px; pointer-events: none; opacity: .85;
+  background: linear-gradient(115deg, transparent 42%, rgba(255,255,255,.16) 50%, transparent 58%) 0 0/250% 100% no-repeat; mix-blend-mode: screen; animation: tvs-sheen 7s ease-in-out infinite; }
+/* Epic and Legendary: the light plus a soft rainbow foil that keeps moving (stronger than Rare, never harsh). */
+.tvs-card[data-ed=epic] i, .tvs-card[data-ed=legendary] i {
+  background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.22) 50%, transparent 60%) 0 0/250% 100% no-repeat,
+    linear-gradient(115deg, hsl(0 90% 75%), hsl(45 90% 72%) 17%, hsl(120 70% 70%) 33%, hsl(190 90% 72%) 50%, hsl(260 85% 76%) 67%, hsl(320 85% 75%) 83%, hsl(0 90% 75%)) 0 0/300% 100%;
+  mix-blend-mode: soft-light; opacity: .95; animation: tvs-foil 8s ease-in-out infinite alternate; }
+@keyframes tvs-foil { 0% { background-position: 150% 0, 0% 0; } 55% { background-position: -150% 0, 55% 0; } 100% { background-position: -150% 0, 100% 0; } }
+@keyframes tvs-sheen { 0% { background-position: 150% 0, 0 0; } 55%, 100% { background-position: -150% 0, 0 0; } }
+.tvs-card.new { box-shadow: 0 0 0 2px rgba(255,255,255,.75), 0 0 18px 3px color-mix(in srgb, var(--ed) 55%, transparent), 0 6px 14px rgba(0,0,0,.55); }
+.tvs-focus { position: absolute; left: 960px; top: 560px; z-index: 3000; width: 360px; margin: -276px 0 0 -180px; opacity: 0; pointer-events: none; perspective: 1100px; transform-origin: 50% 50%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-root *, .tv-root *::before, .tv-root *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

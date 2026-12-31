@@ -271,6 +271,28 @@
   opacity: calc(0.15 + var(--hyp) * 0.85);
 }
 
+/* ---------- Foils by grade (phones and the TV alike) ----------
+   Each grade has its own foil, bright only where the light falls, so the art keeps its own
+   colours: Uncommon a gloss band, Rare rainbow light bars, Epic rainbow glitter with a light
+   streak, Legendary gold foil with twinkling glitter. These come after the light layers above,
+   so they replace their looks for those grades. */
+/* Uncommon: a gloss band that moves with the light */
+.holo[data-edition='uncommon'] .holo__shine { display: block; background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.3) 48%, rgba(255,255,255,.06) 53%, transparent 63%) 0 0/300% 100% no-repeat; background-position: calc(var(--px) * 1.3 - 15%) 0; mix-blend-mode: screen; opacity: .75 !important; filter: none; -webkit-mask-image: none; mask-image: none; }
+/* Rare: classic holo, rainbow light bars where the light falls */
+.holo[data-edition='rare'] .holo__shine { display: block; background: repeating-linear-gradient(110deg, hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%), hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%)), repeating-linear-gradient(90deg, #000 0 1px, #555 1px 2px); background-size: 400% 400%, auto; background-position: calc((50% - var(--px)) * 2.6 + 50%) calc((50% - var(--py)) * 3.5 + 50%), center;
+  background-blend-mode: overlay; mix-blend-mode: color-dodge; filter: brightness(.85) contrast(1.2) saturate(1.1); opacity: 1 !important; -webkit-mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); }
+/* Epic: rainbow glitter over the whole card, and a light streak */
+.holo[data-edition='epic'] .holo__shine { display: block; background: radial-gradient(circle at 30% 40%, #fff 0 .9px, transparent 1.5px) 0 0/9px 11px, radial-gradient(circle at 70% 70%, #fff 0 .7px, transparent 1.3px) 0 0/7px 13px, radial-gradient(circle at 50% 10%, #fff 0 1.1px, transparent 1.8px) 0 0/15px 17px, linear-gradient(-30deg, hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%), hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%), hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%)) 0 0/400% 400%;
+  background-position: 0 0, 0 0, 0 0, calc(25% + var(--px) / 2) calc(25% + var(--py) / 2); background-blend-mode: overlay, overlay, overlay, normal;
+  mix-blend-mode: color-dodge; filter: brightness(.72) contrast(1.35) saturate(1.1); opacity: .9 !important; -webkit-mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); }
+.holo[data-edition='epic'] .holo__foil { display: block; background: repeating-linear-gradient(-45deg, transparent 0 7%, rgba(255,255,255,.22) 8.5%, transparent 10%) 0 0/200% 200%; background-position: calc(var(--px) * -1) calc(var(--py) * -1); mix-blend-mode: screen; filter: none; opacity: calc(.25 + var(--hyp) * .5) !important; -webkit-mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); }
+/* Legendary: gold foil with twinkling glitter, the whole card */
+.holo[data-edition='legendary'] .holo__shine { display: block; background: radial-gradient(circle at 30% 40%, #fff 0 .9px, transparent 1.6px) 0 0/8px 10px, radial-gradient(circle at 60% 80%, #fff7cc 0 .8px, transparent 1.4px) 0 0/11px 9px, linear-gradient(45deg, hsl(40 90% 42%), hsl(52 100% 70%) 35%, hsl(44 95% 50%) 60%, hsl(55 100% 78%) 80%, hsl(38 90% 45%)) 0 0/250% 250%; background-position: 0 0, 0 0, calc(var(--px) * 1.5) calc(var(--py) * 1.5); background-blend-mode: soft-light, soft-light, normal;
+  mix-blend-mode: color-dodge; filter: brightness(.8) saturate(1.3); opacity: 1 !important; -webkit-mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.6) 40%, transparent 85%); mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.6) 40%, transparent 85%); }
+.holo[data-edition='legendary'] .holo__sparkle { display: block; background: radial-gradient(circle at 20% 30%, #fff .08em, transparent .16em) 0 0/2.1em 2.3em, radial-gradient(circle at 70% 60%, #fff .06em, transparent .13em) 0 0/1.7em 1.9em, radial-gradient(circle at 40% 80%, #fde68a .09em, transparent .17em) 0 0/2.7em 2.5em; background-position: calc(var(--px) * -.3) calc(var(--py) * -.3), calc(var(--px) * .4) calc(var(--py) * .2), calc(var(--px) * -.2) calc(var(--py) * .5);
+  mix-blend-mode: screen; filter: none; opacity: calc(.3 + var(--hyp) * .6) !important; -webkit-mask-image: none; mask-image: none; }
+.holo[data-edition='legendary'] .holo__foil { display: none; }
+
 /* ---------- Back ---------- */
 
 .holo__backart {

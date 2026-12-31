@@ -40,15 +40,25 @@
 .tv-key { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1999; padding: 14px 0 22px; background: linear-gradient(transparent, rgba(2,6,23,.85)); display: flex; justify-content: center; gap: 22px; font-size: 16px; font-weight: 600; color: #cbd5e1; pointer-events: none; }
 .tv-key i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
 
-/* The arriving card's holo card and the explorer's name under it. On the TV its foil is softer
-   than on phones (a realistic rainbow sheen, no hard contrast); the glitter is gentler too. */
-.tv-holo .holo__foil {
-  background: repeating-linear-gradient(55deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.1) 1.5%, rgba(255,255,255,0) 3%),
-    linear-gradient(115deg, hsl(0 90% 75%), hsl(45 90% 72%) 17%, hsl(120 70% 70%) 33%, hsl(190 90% 72%) 50%, hsl(260 85% 76%) 67%, hsl(320 85% 75%) 83%, hsl(0 90% 75%));
-  background-size: 160% 160%, 300% 300%; background-position: calc(100% - var(--px)) var(--py), var(--px) var(--py);
-  mix-blend-mode: soft-light; filter: none; opacity: calc(.55 + var(--hyp) * .35); }
-.tv-holo .holo__sparkle { mix-blend-mode: screen; opacity: calc(.1 + var(--hyp) * .35); }
+/* The arriving card's holo card and the explorer's name under it. */
 .tv-holo { position: relative; }
+/* The holo card on the TV: a foil for each grade, bright only where the light falls (no tint over the art). */
+/* Uncommon: a gloss band that moves with the light */
+.tv-holo .holo[data-edition='uncommon'] .holo__shine { display: block; background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.3) 48%, rgba(255,255,255,.06) 53%, transparent 63%) 0 0/300% 100% no-repeat; background-position: calc(var(--px) * 1.3 - 15%) 0; mix-blend-mode: screen; opacity: .75 !important; filter: none; -webkit-mask-image: none; mask-image: none; }
+/* Rare: classic holo, rainbow light bars where the light falls */
+.tv-holo .holo[data-edition='rare'] .holo__shine { display: block; background: repeating-linear-gradient(110deg, hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%), hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%)), repeating-linear-gradient(90deg, #000 0 1px, #555 1px 2px); background-size: 400% 400%, auto; background-position: calc((50% - var(--px)) * 2.6 + 50%) calc((50% - var(--py)) * 3.5 + 50%), center;
+  background-blend-mode: overlay; mix-blend-mode: color-dodge; filter: brightness(.85) contrast(1.2) saturate(1.1); opacity: 1 !important; -webkit-mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); }
+/* Epic: rainbow glitter over the whole card, and a light streak */
+.tv-holo .holo[data-edition='epic'] .holo__shine { display: block; background: radial-gradient(circle at 30% 40%, #fff 0 .9px, transparent 1.5px) 0 0/9px 11px, radial-gradient(circle at 70% 70%, #fff 0 .7px, transparent 1.3px) 0 0/7px 13px, radial-gradient(circle at 50% 10%, #fff 0 1.1px, transparent 1.8px) 0 0/15px 17px, linear-gradient(-30deg, hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%), hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%), hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%)) 0 0/400% 400%;
+  background-position: 0 0, 0 0, 0 0, calc(25% + var(--px) / 2) calc(25% + var(--py) / 2); background-blend-mode: overlay, overlay, overlay, normal;
+  mix-blend-mode: color-dodge; filter: brightness(.72) contrast(1.35) saturate(1.1); opacity: .9 !important; -webkit-mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); }
+.tv-holo .holo[data-edition='epic'] .holo__foil { display: block; background: repeating-linear-gradient(-45deg, transparent 0 7%, rgba(255,255,255,.22) 8.5%, transparent 10%) 0 0/200% 200%; background-position: calc(var(--px) * -1) calc(var(--py) * -1); mix-blend-mode: screen; filter: none; opacity: calc(.25 + var(--hyp) * .5) !important; -webkit-mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); }
+/* Legendary: gold foil with twinkling glitter, the whole card */
+.tv-holo .holo[data-edition='legendary'] .holo__shine { display: block; background: radial-gradient(circle at 30% 40%, #fff 0 .9px, transparent 1.6px) 0 0/8px 10px, radial-gradient(circle at 60% 80%, #fff7cc 0 .8px, transparent 1.4px) 0 0/11px 9px, linear-gradient(45deg, hsl(40 90% 42%), hsl(52 100% 70%) 35%, hsl(44 95% 50%) 60%, hsl(55 100% 78%) 80%, hsl(38 90% 45%)) 0 0/250% 250%; background-position: 0 0, 0 0, calc(var(--px) * 1.5) calc(var(--py) * 1.5); background-blend-mode: soft-light, soft-light, normal;
+  mix-blend-mode: color-dodge; filter: brightness(.8) saturate(1.3); opacity: 1 !important; -webkit-mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.6) 40%, transparent 85%); mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.6) 40%, transparent 85%); }
+.tv-holo .holo[data-edition='legendary'] .holo__sparkle { display: block; background: radial-gradient(circle at 20% 30%, #fff .08em, transparent .16em) 0 0/2.1em 2.3em, radial-gradient(circle at 70% 60%, #fff .06em, transparent .13em) 0 0/1.7em 1.9em, radial-gradient(circle at 40% 80%, #fde68a .09em, transparent .17em) 0 0/2.7em 2.5em; background-position: calc(var(--px) * -.3) calc(var(--py) * -.3), calc(var(--px) * .4) calc(var(--py) * .2), calc(var(--px) * -.2) calc(var(--py) * .5);
+  mix-blend-mode: screen; filter: none; opacity: calc(.3 + var(--hyp) * .6) !important; -webkit-mask-image: none; mask-image: none; }
+.tv-holo .holo[data-edition='legendary'] .holo__foil { display: none; }
 .tv-holo p { margin: 18px 0 0; text-align: center; white-space: nowrap; position: absolute; left: 50%; transform: translateX(-50%); }
 .tv-holo p b { display: block; font-size: 40px; font-weight: 900; color: #fff; line-height: 1.1; }
 .tv-holo p span { display: block; font-size: 22px; font-weight: 800; color: var(--c); }
@@ -129,19 +139,33 @@
 .tvs-rig { position: absolute; left: 0; top: 0; }
 .tvs-card { position: absolute; left: 0; top: 0; width: 120px; height: 180px; margin: -90px 0 0 -60px; border-radius: 9px; overflow: hidden; padding: 4px; background: linear-gradient(160deg, var(--ed), var(--ed2) 55%, var(--ed)); }
 .tvs-card img { display: block; width: 100%; height: 100%; border-radius: 6px; object-fit: cover; }
-.tvs-card { box-shadow: 0 6px 14px rgba(0,0,0,.55); }
-.tvs-card[data-ed=epic] { box-shadow: 0 6px 14px rgba(0,0,0,.55), 0 0 8px rgba(192,132,252,.22); }
-.tvs-card[data-ed=legendary] { box-shadow: 0 6px 14px rgba(0,0,0,.55), 0 0 10px rgba(253,224,71,.25); }
-/* A soft light passes over the card now and then, like light on a real card's gloss. */
-.tvs-card i { position: absolute; inset: 4px; border-radius: 6px; pointer-events: none; opacity: .85;
-  background: linear-gradient(115deg, transparent 42%, rgba(255,255,255,.16) 50%, transparent 58%) 0 0/250% 100% no-repeat; mix-blend-mode: screen; animation: tvs-sheen 7s ease-in-out infinite; }
-/* Epic and Legendary: the light plus a soft rainbow foil that keeps moving (stronger than Rare, never harsh). */
-.tvs-card[data-ed=epic] i, .tvs-card[data-ed=legendary] i {
-  background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.22) 50%, transparent 60%) 0 0/250% 100% no-repeat,
-    linear-gradient(115deg, hsl(0 90% 75%), hsl(45 90% 72%) 17%, hsl(120 70% 70%) 33%, hsl(190 90% 72%) 50%, hsl(260 85% 76%) 67%, hsl(320 85% 75%) 83%, hsl(0 90% 75%)) 0 0/300% 100%;
-  mix-blend-mode: soft-light; opacity: .95; animation: tvs-foil 8s ease-in-out infinite alternate; }
-@keyframes tvs-foil { 0% { background-position: 150% 0, 0% 0; } 55% { background-position: -150% 0, 55% 0; } 100% { background-position: -150% 0, 100% 0; } }
-@keyframes tvs-sheen { 0% { background-position: 150% 0, 0 0; } 55%, 100% { background-position: -150% 0, 0 0; } }
+@property --lx { syntax: '<percentage>'; inherits: true; initial-value: 50%; }
+@property --ly { syntax: '<percentage>'; inherits: true; initial-value: 50%; }
+.tvs-card { box-shadow: 0 6px 14px rgba(0,0,0,.55); --lx: 50%; --ly: 50%; --hyp: .6; animation: tvs-drift 7s ease-in-out infinite alternate; }
+.tvs-card[data-ed=epic] { box-shadow: 0 6px 14px rgba(0,0,0,.55), 0 0 0 1px rgba(233,213,255,.45), 0 0 10px rgba(192,132,252,.22); }
+.tvs-card[data-ed=legendary] { box-shadow: 0 6px 14px rgba(0,0,0,.55), 0 0 0 1px rgba(255,240,180,.5), 0 0 12px rgba(253,224,71,.25); }
+.tvs-card[data-ed=common] { animation: none; }
+/* On the sphere the light drifts across each card by itself, so the foil keeps shimmering. */
+@keyframes tvs-drift { 0% { --lx: 15%; --ly: 20%; } 50% { --lx: 80%; --ly: 45%; } 100% { --lx: 35%; --ly: 85%; } }
+.tvs-card u { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; display: none; }
+
+/* Uncommon: a gloss band that moves with the light */
+.tvs-card[data-ed=uncommon] .fa { display: block; background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.3) 48%, rgba(255,255,255,.06) 53%, transparent 63%) 0 0/300% 100% no-repeat; background-position: calc(var(--lx) * 1.3 - 15%) 0; mix-blend-mode: screen; opacity: .75 !important; filter: none; -webkit-mask-image: none; mask-image: none; }
+/* Rare: classic holo, rainbow light bars where the light falls */
+.tvs-card[data-ed=rare] .fa { display: block; background: repeating-linear-gradient(110deg, hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%), hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%)), repeating-linear-gradient(90deg, #000 0 1px, #555 1px 2px); background-size: 400% 400%, auto; background-position: calc((50% - var(--lx)) * 2.6 + 50%) calc((50% - var(--ly)) * 3.5 + 50%), center;
+  background-blend-mode: overlay; mix-blend-mode: color-dodge; filter: brightness(.85) contrast(1.2) saturate(1.1); opacity: 1 !important; -webkit-mask-image: radial-gradient(farthest-corner circle at var(--lx) var(--ly), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); mask-image: radial-gradient(farthest-corner circle at var(--lx) var(--ly), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); }
+/* Epic: rainbow glitter over the whole card, and a light streak */
+.tvs-card[data-ed=epic] .fa { display: block; background: radial-gradient(circle at 30% 40%, #fff 0 .9px, transparent 1.5px) 0 0/9px 11px, radial-gradient(circle at 70% 70%, #fff 0 .7px, transparent 1.3px) 0 0/7px 13px, radial-gradient(circle at 50% 10%, #fff 0 1.1px, transparent 1.8px) 0 0/15px 17px, linear-gradient(-30deg, hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%), hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%), hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%)) 0 0/400% 400%;
+  background-position: 0 0, 0 0, 0 0, calc(25% + var(--lx) / 2) calc(25% + var(--ly) / 2); background-blend-mode: overlay, overlay, overlay, normal;
+  mix-blend-mode: color-dodge; filter: brightness(.85) contrast(1.4) saturate(1.1); opacity: 1 !important; -webkit-mask-image: radial-gradient(farthest-corner circle at var(--lx) var(--ly), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); mask-image: radial-gradient(farthest-corner circle at var(--lx) var(--ly), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); }
+.tvs-card[data-ed=epic] .fb { display: block; background: repeating-linear-gradient(-45deg, transparent 0 7%, rgba(255,255,255,.22) 8.5%, transparent 10%) 0 0/200% 200%; background-position: calc(var(--lx) * -1) calc(var(--ly) * -1); mix-blend-mode: screen; filter: none; opacity: calc(.25 + var(--hyp) * .5) !important; -webkit-mask-image: radial-gradient(farthest-corner circle at var(--lx) var(--ly), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); mask-image: radial-gradient(farthest-corner circle at var(--lx) var(--ly), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); }
+/* Legendary: gold foil with twinkling glitter, the whole card */
+.tvs-card[data-ed=legendary] .fa { display: block; background: radial-gradient(circle at 30% 40%, #fff 0 .9px, transparent 1.6px) 0 0/8px 10px, radial-gradient(circle at 60% 80%, #fff7cc 0 .8px, transparent 1.4px) 0 0/11px 9px, linear-gradient(45deg, hsl(40 90% 42%), hsl(52 100% 70%) 35%, hsl(44 95% 50%) 60%, hsl(55 100% 78%) 80%, hsl(38 90% 45%)) 0 0/250% 250%; background-position: 0 0, 0 0, calc(var(--lx) * 1.5) calc(var(--ly) * 1.5); background-blend-mode: soft-light, soft-light, normal;
+  mix-blend-mode: color-dodge; filter: brightness(.8) saturate(1.3); opacity: 1 !important; -webkit-mask-image: radial-gradient(farthest-corner circle at var(--lx) var(--ly), #000 0%, rgba(0,0,0,.6) 40%, transparent 85%); mask-image: radial-gradient(farthest-corner circle at var(--lx) var(--ly), #000 0%, rgba(0,0,0,.6) 40%, transparent 85%); }
+.tvs-card[data-ed=legendary] .fb { display: block; background: radial-gradient(circle at 20% 30%, #fff .08em, transparent .16em) 0 0/2.1em 2.3em, radial-gradient(circle at 70% 60%, #fff .06em, transparent .13em) 0 0/1.7em 1.9em, radial-gradient(circle at 40% 80%, #fde68a .09em, transparent .17em) 0 0/2.7em 2.5em; background-position: calc(var(--lx) * -.3) calc(var(--ly) * -.3), calc(var(--lx) * .4) calc(var(--ly) * .2), calc(var(--lx) * -.2) calc(var(--ly) * .5);
+  mix-blend-mode: screen; filter: none; opacity: calc(.3 + var(--hyp) * .6) !important; -webkit-mask-image: none; mask-image: none; }
+/* Rare on the sphere: the gloss band (the light bars are too fine to see at this size). */
+.tvs-card[data-ed=rare] .fa { display: block; background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.3) 48%, rgba(255,255,255,.06) 53%, transparent 63%) 0 0/300% 100% no-repeat; background-position: calc(var(--lx) * 1.3 - 15%) 0; mix-blend-mode: screen; opacity: .8 !important; filter: none; -webkit-mask-image: none; mask-image: none; }
 .tvs-card.new { box-shadow: 0 0 0 2px rgba(255,255,255,.75), 0 0 18px 3px color-mix(in srgb, var(--ed) 55%, transparent), 0 6px 14px rgba(0,0,0,.55); }
 .tvs-focus { position: absolute; left: 960px; top: 560px; z-index: 3000; width: 360px; margin: -276px 0 0 -180px; opacity: 0; pointer-events: none; perspective: 1100px; transform-origin: 50% 50%; }
 

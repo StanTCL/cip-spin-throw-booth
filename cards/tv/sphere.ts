@@ -244,7 +244,13 @@ export class CardSphere {
     };
     img.src = srcs[0];
     s.el.appendChild(img);
-    if (card.edition !== 'common') s.el.appendChild(document.createElement('i')); // the shimmer
+    if (card.edition !== 'common')
+      for (const cls of ['fa', 'fb']) {
+        const u = document.createElement('u'); // the foil (tv.css: one look for each grade)
+        u.className = cls;
+        s.el.appendChild(u);
+      }
+    s.el.style.animationDelay = `${-(Math.random() * 14).toFixed(1)}s`; // each card's light drifts on its own
   }
 
   private project(p: V3) {

@@ -272,26 +272,56 @@
 }
 
 /* ---------- Foils by grade (phones and the TV alike) ----------
-   Each grade has its own foil, bright only where the light falls, so the art keeps its own
-   colours: Uncommon a gloss band, Rare rainbow light bars, Epic rainbow glitter with a light
-   streak, Legendary gold foil with twinkling glitter. These come after the light layers above,
-   so they replace their looks for those grades. */
-/* Uncommon: a gloss band that moves with the light */
-.holo[data-edition='uncommon'] .holo__shine { display: block; background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.3) 48%, rgba(255,255,255,.06) 53%, transparent 63%) 0 0/300% 100% no-repeat; background-position: calc(var(--px) * 1.3 - 15%) 0; mix-blend-mode: screen; opacity: .75 !important; filter: none; -webkit-mask-image: none; mask-image: none; }
-/* Rare: classic holo, rainbow light bars where the light falls */
-.holo[data-edition='rare'] .holo__shine { display: block; background: repeating-linear-gradient(110deg, hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%), hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%)), repeating-linear-gradient(90deg, #000 0 1px, #555 1px 2px); background-size: 400% 400%, auto; background-position: calc((50% - var(--px)) * 2.6 + 50%) calc((50% - var(--py)) * 3.5 + 50%), center;
-  background-blend-mode: overlay; mix-blend-mode: color-dodge; filter: brightness(.85) contrast(1.2) saturate(1.1); opacity: 1 !important; -webkit-mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); }
-/* Epic: rainbow glitter over the whole card, and a light streak */
-.holo[data-edition='epic'] .holo__shine { display: block; background: radial-gradient(circle at 30% 40%, #fff 0 .9px, transparent 1.5px) 0 0/9px 11px, radial-gradient(circle at 70% 70%, #fff 0 .7px, transparent 1.3px) 0 0/7px 13px, radial-gradient(circle at 50% 10%, #fff 0 1.1px, transparent 1.8px) 0 0/15px 17px, linear-gradient(-30deg, hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%), hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%), hsl(275 80% 62%), hsl(215 90% 62%), hsl(175 70% 52%), hsl(48 95% 62%), hsl(350 85% 64%)) 0 0/400% 400%;
-  background-position: 0 0, 0 0, 0 0, calc(25% + var(--px) / 2) calc(25% + var(--py) / 2); background-blend-mode: overlay, overlay, overlay, normal;
-  mix-blend-mode: color-dodge; filter: brightness(.72) contrast(1.35) saturate(1.1); opacity: .9 !important; -webkit-mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); }
-.holo[data-edition='epic'] .holo__foil { display: block; background: repeating-linear-gradient(-45deg, transparent 0 7%, rgba(255,255,255,.22) 8.5%, transparent 10%) 0 0/200% 200%; background-position: calc(var(--px) * -1) calc(var(--py) * -1); mix-blend-mode: screen; filter: none; opacity: calc(.25 + var(--hyp) * .5) !important; -webkit-mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.55) 35%, transparent 75%); }
-/* Legendary: gold foil with twinkling glitter, the whole card */
-.holo[data-edition='legendary'] .holo__shine { display: block; background: radial-gradient(circle at 30% 40%, #fff 0 .9px, transparent 1.6px) 0 0/8px 10px, radial-gradient(circle at 60% 80%, #fff7cc 0 .8px, transparent 1.4px) 0 0/11px 9px, linear-gradient(45deg, hsl(40 90% 42%), hsl(52 100% 70%) 35%, hsl(44 95% 50%) 60%, hsl(55 100% 78%) 80%, hsl(38 90% 45%)) 0 0/250% 250%; background-position: 0 0, 0 0, calc(var(--px) * 1.5) calc(var(--py) * 1.5); background-blend-mode: soft-light, soft-light, normal;
-  mix-blend-mode: color-dodge; filter: brightness(.8) saturate(1.3); opacity: 1 !important; -webkit-mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.6) 40%, transparent 85%); mask-image: radial-gradient(farthest-corner circle at var(--px) var(--py), #000 0%, rgba(0,0,0,.6) 40%, transparent 85%); }
-.holo[data-edition='legendary'] .holo__sparkle { display: block; background: radial-gradient(circle at 20% 30%, #fff .08em, transparent .16em) 0 0/2.1em 2.3em, radial-gradient(circle at 70% 60%, #fff .06em, transparent .13em) 0 0/1.7em 1.9em, radial-gradient(circle at 40% 80%, #fde68a .09em, transparent .17em) 0 0/2.7em 2.5em; background-position: calc(var(--px) * -.3) calc(var(--py) * -.3), calc(var(--px) * .4) calc(var(--py) * .2), calc(var(--px) * -.2) calc(var(--py) * .5);
-  mix-blend-mode: screen; filter: none; opacity: calc(.3 + var(--hyp) * .6) !important; -webkit-mask-image: none; mask-image: none; }
-.holo[data-edition='legendary'] .holo__foil { display: none; }
+   Each grade has its own foil, bright only where the light falls, with the name and skills left
+   matte: Common faint stardust, Uncommon stardust, Rare rainbow holo, Epic a prism rainbow on the
+   picture and frame with star glints, Legendary a gold frame with gold star glints. Every card has
+   a clear-coat gloss. Strength: --k (.55, medium).
+   Adapted from prism-holo-pack (https://github.com/Lone3m-tech/prism-holo-pack).
+   MIT License, Copyright (c) 2026 SimpleMkt. Permission is hereby granted, free of charge, to any
+   person obtaining a copy of this software and associated documentation files (the "Software"), to
+   deal in the Software without restriction, including without limitation the rights to use, copy,
+   modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+   persons to whom the Software is furnished to do so, subject to the following conditions: The above
+   copyright notice and this permission notice shall be included in all copies or substantial portions
+   of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. */
+.holo { --k: .55; }
+.holo .holo__pa, .holo .holo__pg, .holo .holo__pr, .holo .holo__pf, .holo .holo__cc { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; }
+.holo .holo__pa, .holo .holo__pg, .holo .holo__pr, .holo .holo__pf { display: none; }
+/* the rainbow on the picture only: the lower half of the card (name, skills) stays matte and sharp */
+.holo .holo__pa { background: repeating-linear-gradient(112deg, #ff75a8 0%, #ffd166 5%, #8ff0d0 10%, #66e3ff 15%, #9c8aff 20%, #ff75a8 25%) var(--px) var(--py) / 400% 400%; mix-blend-mode: color-dodge; filter: brightness(.7) contrast(1.3) saturate(1.15);
+  opacity: calc((.28 + var(--hyp) * .62) * var(--k)); -webkit-mask: linear-gradient(#000 0 50%, transparent 60%); mask: linear-gradient(#000 0 50%, transparent 60%); }
+/* stardust: a random glitter texture lit by the same rainbow */
+.holo .holo__pg { background: repeating-linear-gradient(112deg, #ff75a8 0%, #ffd166 5%, #8ff0d0 10%, #66e3ff 15%, #9c8aff 20%, #ff75a8 25%) var(--px) var(--py) / 400% 400%; mix-blend-mode: color-dodge; filter: brightness(1.3);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='156' height='156'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 14 0 0 0 -8.5'/%3E%3C/filter%3E%3Crect width='156' height='156' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 140px 140px, linear-gradient(#000 0 50%, transparent 60%); -webkit-mask-composite: source-in; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='156' height='156'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 14 0 0 0 -8.5'/%3E%3C/filter%3E%3Crect width='156' height='156' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 140px 140px, linear-gradient(#000 0 50%, transparent 60%); mask-composite: intersect;
+  opacity: calc((.35 + var(--hyp) * .5) * var(--k)); }
+/* the metal frame's foil: a ring round the card */
+.holo .holo__pf { border: .5em solid transparent; background: repeating-linear-gradient(112deg, #ff75a8 0%, #ffd166 5%, #8ff0d0 10%, #66e3ff 15%, #9c8aff 20%, #ff75a8 25%) var(--px) var(--py) / 400% 400% border-box; mix-blend-mode: color-dodge; filter: brightness(.75) contrast(1.25) saturate(1.2);
+  opacity: calc((.35 + var(--hyp) * .55) * var(--k)); -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0); }
+/* clear coat: the laminated gloss of a printed card (every grade) */
+.holo .holo__cc { z-index: 3; box-shadow: inset 0 0 0 1px rgba(255,255,255,.34), inset 0 1.5px 1.5px rgba(255,255,255,.72), inset 0 -2px 4px rgba(0,0,0,.22);
+  background: radial-gradient(40% 24% at var(--px) var(--py), rgba(255,255,255,calc((.06 + var(--hyp) * .34) * var(--k))), transparent), linear-gradient(rgba(255,255,255,.2), transparent 14%); }
+.holo .holo__cc::before { content: ""; position: absolute; inset: 0; border-radius: inherit; -webkit-mask: linear-gradient(#000 32%, transparent 78%); mask: linear-gradient(#000 32%, transparent 78%);
+  background: linear-gradient(112deg, transparent 44%, rgba(255,255,255,.36) 44.4%, rgba(255,255,255,.11) 52%, transparent 52.4%, transparent 54%, rgba(255,255,255,.2) 54.3%, rgba(255,255,255,.04) 56.4%, transparent 56.7%) calc(100% - var(--px)) 0 / 220% 100%; }
+/* star glints (Epic and Legendary): small four-point stars that drift as the card tilts */
+.holo .holo__pr { mix-blend-mode: screen; -webkit-mask: linear-gradient(#000 0 50%, transparent 60%); mask: linear-gradient(#000 0 50%, transparent 60%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='170'%3E%3Cpath d='M26.0 132.4L27.0 137.5L32.1 138.5L27.0 139.5L26.0 144.6L25.0 139.5L19.9 138.5L25.0 137.5Z' fill='%23fff'/%3E%3Cpath d='M42.2 79.5L42.9 83.5L47.0 84.3L42.9 85.1L42.2 89.1L41.4 85.1L37.4 84.3L41.4 83.5Z' fill='%23fff'/%3E%3Cpath d='M95.3 126.1L95.9 128.9L98.7 129.5L95.9 130.0L95.3 132.8L94.8 130.0L91.9 129.5L94.8 128.9Z' fill='%23fff'/%3E%3Cpath d='M11.8 132.0L12.6 136.0L16.5 136.7L12.6 137.5L11.8 141.4L11.0 137.5L7.1 136.7L11.0 136.0Z' fill='%23fff'/%3E%3Cpath d='M110.1 3.5L110.9 7.6L114.9 8.3L110.9 9.1L110.1 13.1L109.4 9.1L105.4 8.3L109.4 7.6Z' fill='%23fff'/%3E%3Cpath d='M104.7 36.4L105.8 42.1L111.5 43.2L105.8 44.3L104.7 50.0L103.6 44.3L97.9 43.2L103.6 42.1Z' fill='%23fff'/%3E%3Cpath d='M128.8 9.6L129.3 12.2L131.9 12.7L129.3 13.2L128.8 15.8L128.3 13.2L125.7 12.7L128.3 12.2Z' fill='%23fff'/%3E%3C/svg%3E") 0 0 / 150px 170px, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='110' height='120'%3E%3Cpath d='M97.9 104.4L98.2 106.2L100.0 106.6L98.2 106.9L97.9 108.7L97.5 106.9L95.7 106.6L97.5 106.2Z' fill='%23fff'/%3E%3Cpath d='M16.0 91.1L16.6 94.3L19.8 94.9L16.6 95.5L16.0 98.7L15.4 95.5L12.1 94.9L15.4 94.3Z' fill='%23fff'/%3E%3Cpath d='M71.0 36.5L71.5 39.5L74.5 40.0L71.5 40.6L71.0 43.6L70.4 40.6L67.4 40.0L70.4 39.5Z' fill='%23fff'/%3E%3Cpath d='M65.0 66.0L65.4 68.1L67.4 68.4L65.4 68.8L65.0 70.8L64.7 68.8L62.6 68.4L64.7 68.1Z' fill='%23fff'/%3E%3Cpath d='M48.5 45.1L49.1 48.3L52.3 48.9L49.1 49.5L48.5 52.7L47.9 49.5L44.7 48.9L47.9 48.3Z' fill='%23fff'/%3E%3Cpath d='M101.5 103.4L102.1 106.2L104.9 106.7L102.1 107.3L101.5 110.1L101.0 107.3L98.2 106.7L101.0 106.2Z' fill='%23fff'/%3E%3C/svg%3E") 0 0 / 110px 120px, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='190' height='210'%3E%3Cpath d='M49.4 107.1L50.4 112.5L55.9 113.6L50.4 114.6L49.4 120.1L48.4 114.6L42.9 113.6L48.4 112.5Z' fill='%23fff'/%3E%3Cpath d='M113.1 124.1L113.9 128.5L118.3 129.4L113.9 130.2L113.1 134.7L112.2 130.2L107.8 129.4L112.2 128.5Z' fill='%23fff'/%3E%3Cpath d='M10.3 164.4L11.3 169.5L16.3 170.5L11.3 171.4L10.3 176.5L9.3 171.4L4.3 170.5L9.3 169.5Z' fill='%23fff'/%3E%3Cpath d='M48.8 194.3L49.9 200.1L55.7 201.2L49.9 202.3L48.8 208.0L47.7 202.3L41.9 201.2L47.7 200.1Z' fill='%23fff'/%3E%3C/svg%3E") 0 0 / 190px 210px;
+  background-position: calc(var(--nx) * -.6px) calc(var(--ny) * -.4px), calc(var(--nx) * .5px) calc(var(--ny) * .3px), calc(var(--nx) * -.3px) calc(var(--ny) * .7px); }
+/* Common: faint stardust on the picture */
+.holo[data-edition='common'] .holo__pg { display: block; opacity: calc((.2 + var(--hyp) * .3) * var(--k)); }
+/* Uncommon: stardust */
+.holo[data-edition='uncommon'] .holo__pg { display: block; }
+/* Rare: rainbow holo and stardust on the picture */
+.holo[data-edition='rare'] .holo__pa, .holo[data-edition='rare'] .holo__pg { display: block; }
+/* Epic: brighter rainbow on the picture and the frame, with white star glints */
+.holo[data-edition='epic'] .holo__pa, .holo[data-edition='epic'] .holo__pg, .holo[data-edition='epic'] .holo__pf, .holo[data-edition='epic'] .holo__pr { display: block; }
+.holo[data-edition='epic'] .holo__pa { filter: brightness(.78) contrast(1.35) saturate(1.25); }
+.holo[data-edition='epic'] .holo__pr { opacity: calc((.3 + var(--hyp) * .4) * var(--k) * 1.6); }
+/* Legendary: rainbow on the picture, a gold frame, and gold star glints */
+.holo[data-edition='legendary'] .holo__pa, .holo[data-edition='legendary'] .holo__pg, .holo[data-edition='legendary'] .holo__pf, .holo[data-edition='legendary'] .holo__pr { display: block; }
+.holo[data-edition='legendary'] .holo__pa { filter: brightness(.75) contrast(1.3) saturate(1.25); opacity: calc((.45 + var(--hyp) * .45) * var(--k)); }
+.holo[data-edition='legendary'] .holo__pf { background: linear-gradient(45deg, hsl(40 90% 42%), hsl(52 100% 70%) 35%, hsl(44 95% 50%) 60%, hsl(55 100% 78%) 80%, hsl(38 90% 45%)) var(--px) var(--py) / 250% 250% border-box; filter: brightness(.82) saturate(1.2); }
+.holo[data-edition='legendary'] .holo__pr { opacity: calc((.35 + var(--hyp) * .4) * var(--k) * 1.6); filter: sepia(1) saturate(3) hue-rotate(-12deg) brightness(1.15); }
 
 /* ---------- Back ---------- */
 

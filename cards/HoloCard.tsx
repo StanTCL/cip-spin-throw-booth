@@ -299,6 +299,8 @@ const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped 
         el.style.setProperty('--px', `${s.px.toFixed(1)}%`);
         el.style.setProperty('--py', `${s.py.toFixed(1)}%`);
         el.style.setProperty('--hyp', hyp.toFixed(3));
+        el.style.setProperty('--nx', s.px.toFixed(1)); // the same, as plain numbers (the star glints drift by these)
+        el.style.setProperty('--ny', s.py.toFixed(1));
         el.style.setProperty('--flip', `${s.flip.toFixed(2)}deg`);
       }
       raf = requestAnimationFrame(tick);
@@ -363,17 +365,23 @@ const HoloCard = forwardRef<HoloCardHandle, Props>(({ card, width, startFlipped 
               ) : (
                 <PlaceholderFront role={role} track={track} />
               )}
-              {card.edition === 'epic' && <div className="holo__foil" style={{ opacity: 'calc(0.12 + var(--hyp) * 0.3)' }} />}
+              {!starter && (
+                <>
+                  <span className="holo__pa" />
+                  <span className="holo__pg" />
+                  <span className="holo__pr" />
+                </>
+              )}
             </div>
             <div className="holo__strip">
               <b>{ed.name}</b>
               <span>{starter ? 'Card 00' : explorer ? 'Unlocked by quiz' : formatSerial(card.serial)}</span>
             </div>
           </div>
-          {(starter || card.edition !== 'common') && <div className="holo__shine" />}
-          {card.edition === 'legendary' && <div className="holo__foil" style={{ opacity: 'calc(0.06 + var(--hyp) * 0.2)' }} />}
-          {card.edition === 'legendary' && <div className="holo__sparkle" />}
+          {starter && <div className="holo__shine" />}
+          {!starter && <span className="holo__pf" />}
           <div className="holo__glare" />
+          {!starter && <span className="holo__cc" />}
         </div>
         <div className="holo__face holo__back">
           <div className="holo__frame">
